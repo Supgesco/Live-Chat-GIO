@@ -1,0 +1,437 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { chatApi } from '@/api/chatApi';
+import { ChatCanvas } from '@/components/ChatCanvas';
+import { ContractDrawer } from '@/components/ContractDrawer';
+import { ConversationList } from '@/components/ConversationList';
+import { EmpresasGioView } from '@/components/EmpresasGioView';
+import { ModalConcluir } from '@/components/ModalConcluir';
+import { ModalEncaminhar } from '@/components/ModalEncaminhar';
+import { ModalNovaEmpresa } from '@/components/ModalNovaEmpresa';
+import { ObrasGioView } from '@/components/ObrasGioView';
+import { PrintMemoSeiop } from '@/components/PrintMemoSeiop';
+import { SidebarGio } from '@/components/SidebarGio';
+import { TopBarGio } from '@/components/TopBarGio';
+import type {
+  ActiveView,
+  ChatMessage,
+  Conversation,
+  EcosystemApp,
+  FilterSectorKey,
+  GioSummary,
+  PreselectedCompanyPayload,
+  SectorCounts,
+  SectorKey,
+} from '@/types';
+
+const EMPTY_COUNTS: SectorCounts = {
+  todos: 0,
+  subfisco: 0,
+  financas: 0,
+  projetos: 0,
+  juridico: 0,
+  protocolo: 0,
+};
+
+const FALLBACK_ECOSYSTEM_APPS: EcosystemApp[] = [
+  {
+    slug: 'gio',
+    sigla: 'GIO',
+    nome: 'Gio',
+    descricao: 'Acompanhamento integrado de obras, projetos e demandas',
+    icone: '/assets/O-GIO.png',
+    cor_hex: '#2563eb',
+    url: 'https://subtsi.obras.rj.gov.br/visao-executiva',
+    atual: false,
+  },
+  {
+    slug: 'giofin',
+    sigla: 'GIOFINANÇAS',
+    nome: 'GioFinanças',
+    descricao: 'Execução orçamentária, financeira e contratos SIAFE',
+    icone: '/assets/O-GIOFIN.png',
+    cor_hex: '#d97706',
+    url: 'https://subtsi.obras.rj.gov.br/giofinancas',
+    atual: false,
+  },
+  {
+    slug: 'convenios',
+    sigla: 'CONVÊNIOS',
+    nome: 'GioConvênios',
+    descricao: 'Gestão e monitoramento integrado de convênios municipais e estaduais',
+    icone: '/assets/O-CONVENIOS.png',
+    cor_hex: '#059669',
+    url: 'https://subtsi.obras.rj.gov.br/gioconvenios',
+    atual: false,
+  },
+  {
+    slug: 'empresas',
+    sigla: 'GIO EMPRESAS',
+    nome: 'GIO Empresas',
+    descricao: 'Portal de atendimento online entre empresas contratadas e a SUBFISCO',
+    icone: '/assets/O-GIO.png',
+    cor_hex: '#005a92',
+    url: '/',
+    atual: true,
+  },
+];
+
+export default function App() {
+  const [darkMode, setDarkMode] = useState<boolean>(() =>
+    document.documentElement.classList.contains('dark')
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+
+  const [activeView, setActiveView] = useState<ActiveView>('chat');
+  const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [counts, setCounts] = useState<SectorCounts>(EMPTY_COUNTS);
+  const [gioSummary, setGioSummary] = useState<GioSummary | null>(null);
+  const [ecosystemApps, setEcosystemApps] = useState<EcosystemApp[]>(FALLBACK_ECOSYSTEM_APPS);
+
+  const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  // Modais
+  const [modalNewCompanyOpen, setModalNewCompanyOpen] = useState(false);
+  const [preselectedCompany, setPreselectedCompany] = useState<PreselectedCompanyPayload | null>(
+    null
+  );
+  const [modalForwardState, setModalForwardState] = useState<{
+    open: boolean;
+    sector: SectorKey;
+    reason: string;
+  }>({ open: false, sector: 'financas', reason: '' });
+  const [modalCloseOpen, setModalCloseOpen] = useState(false);
+
+  // Notificação discreta (Toast)
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
+  }, []);
+
+  // Debounce na busca da fila do chat
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search), 250);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  // Carrega detalhes de uma conversa
+  const loadConversationDetail = useCallback(async (id: number, silent = false) => {
+    if (!silent) setLoadingMessages(true);
+    try {
+      const data = await chatApi.getConversation(id);
+      setActiveConversation(data.conversation);
+      setMessages(data.messages);
+    } finally {
+      if (!silent) setLoadingMessages(false);
+    }
+  }, []);
+
+  // Bootstrap inicial + recarga ao mudar setor/busca
+  useEffect(() => {
+    let active = true;
+    const fetchAll = async () => {
+      setLoadingList(true);
+      try {
+        const data = await chatApi.bootstrap(activeSector, debouncedSearch);
+        if (!active) return;
+        setConversations(data.conversations);
+        setCounts(data.counts);
+        setGioSummary(data.gio);
+        if (data.ecosystem_apps?.length) {
+          setEcosystemApps(data.ecosystem_apps);
+        }
+
+        setActiveConversation((prev) => {
+          const stillExists = prev && data.conversations.some((c) => c.id === prev.id);
+          const nextConv = stillExists ? prev : (data.conversations[0] ?? null);
+          if (nextConv) {
+            void loadConversationDetail(nextConv.id, Boolean(stillExists));
+          } else {
+            setMessages([]);
+          }
+          return nextConv;
+        });
+      } finally {
+        if (active) setLoadingList(false);
+      }
+    };
+
+    void fetchAll();
+    return () => {
+      active = false;
+    };
+  }, [activeSector, debouncedSearch, loadConversationDetail]);
+
+  // Polling leve (4.5s) para novas mensagens sem recarregar a página
+  useEffect(() => {
+    if (activeView !== 'chat') return;
+    const interval = window.setInterval(async () => {
+      try {
+        const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+        setConversations(listData.conversations);
+        setCounts(listData.counts);
+        if (activeConversation) {
+          const detail = await chatApi.getConversation(activeConversation.id);
+          setActiveConversation(detail.conversation);
+          setMessages(detail.messages);
+        }
+      } catch {
+        // Ignora falhas transitórias durante atualização em segundo plano
+      }
+    }, 4500);
+
+    return () => window.clearInterval(interval);
+  }, [activeView, activeSector, debouncedSearch, activeConversation?.id]);
+
+  const handleOpenNewCompanyModal = (preset: PreselectedCompanyPayload | null = null) => {
+    setPreselectedCompany(preset);
+    setModalNewCompanyOpen(true);
+  };
+
+  const handleSelectConversation = (conv: Conversation) => {
+    setActiveConversation(conv);
+    void loadConversationDetail(conv.id);
+  };
+
+  const handleCompanyIntake = async (formData: FormData) => {
+    const result = await chatApi.companyIntake(formData);
+    setCounts(result.counts);
+    setActiveSector('todos');
+    setSearch('');
+    setActiveView('chat');
+    const listData = await chatApi.listConversations('todos', '');
+    setConversations(listData.conversations);
+    setActiveConversation(result.conversation);
+    setMessages(result.messages);
+    showToast(`Protocolo ${result.conversation.protocol} recebido pela SUBFISCO.`);
+  };
+
+  const handleSendMessage = async (text: string, asCompany: boolean, file: File | null) => {
+    if (!activeConversation) return;
+    setSending(true);
+    try {
+      const fd = new FormData();
+      if (text) fd.append('content', text);
+      fd.append('as_company', asCompany ? '1' : '0');
+      if (file) fd.append('attachment', file);
+
+      const res = await chatApi.sendMessage(activeConversation.id, fd);
+      setMessages((prev) => [...prev, res.message]);
+      setActiveConversation(res.conversation);
+
+      const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+      setConversations(listData.conversations);
+      setCounts(listData.counts);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleForwardSector = async (targetSector: SectorKey, reason: string) => {
+    if (!activeConversation) return;
+    const res = await chatApi.forwardSector(activeConversation.id, targetSector, reason);
+    setActiveConversation(res.conversation);
+    setMessages((prev) => [...prev, res.audit_message]);
+    setCounts(res.counts);
+
+    const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+    setConversations(listData.conversations);
+    showToast(`Atendimento encaminhado para ${targetSector.toUpperCase()} com auditoria SEIOP.`);
+  };
+
+  const handleCloseTicket = async (notes: string) => {
+    if (!activeConversation) return;
+    const res = await chatApi.closeTicket(activeConversation.id, notes);
+    setActiveConversation(res.conversation);
+    setMessages((prev) => [...prev, res.audit_message]);
+    setCounts(res.counts);
+
+    const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+    setConversations(listData.conversations);
+    showToast(`Atendimento ${res.conversation.protocol} concluído.`);
+  };
+
+  const handleClearAll = async () => {
+    if (!window.confirm('Deseja limpar todos os atendimentos do chat para iniciar novos testes?')) {
+      return;
+    }
+    const res = await chatApi.clearAll();
+    setConversations(res.conversations);
+    setCounts(res.counts);
+    setActiveConversation(null);
+    setMessages([]);
+    showToast('Atendimentos limpos. Canal pronto para novos contatos.');
+  };
+
+  const handleRefreshGioStatus = async () => {
+    try {
+      const res = await chatApi.getGioStatus();
+      setGioSummary(res.gio);
+      if (res.ecosystem_apps?.length) setEcosystemApps(res.ecosystem_apps);
+      showToast(
+        res.gio.database.connected
+          ? `Conectado ao GIO (${res.gio.stats.total_empresas} empresas disponíveis).`
+          : 'Banco do GIO em stand-by (verifique conexão SEIOP).'
+      );
+    } catch {
+      showToast('Não foi possível consultar o status do GIO.');
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen bg-gelo text-slate-900 transition-colors duration-200 dark:bg-gray-950 dark:text-slate-100">
+      {/* Fundos Blueprint oficiais do GIO (claro e escuro, idênticos ao sgo/web) */}
+      <div
+        aria-hidden="true"
+        className="nao-imprimir pointer-events-none fixed inset-0 z-0 bg-cover bg-center opacity-30 transition-opacity duration-200 dark:hidden"
+        style={{ backgroundImage: 'url("/white_blueprint_sheets_bg.jpg")' }}
+      />
+      <div
+        aria-hidden="true"
+        className="nao-imprimir pointer-events-none fixed inset-0 z-0 hidden bg-cover bg-center opacity-35 transition-opacity duration-200 dark:block"
+        style={{ backgroundImage: 'url("/blueprint_bg.jpg")' }}
+      />
+
+      {/* Sidebar Padrão GIO / GioConvênios */}
+      <SidebarGio
+        activeView={activeView}
+        onSelectView={setActiveView}
+        activeSector={activeSector}
+        onSelectSector={setActiveSector}
+        counts={counts}
+        gioStats={gioSummary?.stats ?? null}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        darkMode={darkMode}
+        onSetDarkMode={setDarkMode}
+      />
+
+      {/* Área Principal: Topbar Azul + Tela Ativa + Rodapé GIO */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <TopBarGio
+          activeView={activeView}
+          gio={gioSummary}
+          ecosystemApps={ecosystemApps}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
+          onRefreshGioStatus={handleRefreshGioStatus}
+        />
+
+        <main className="nao-imprimir flex flex-1 flex-col p-3 sm:p-5 lg:p-6">
+          {activeView === 'chat' && (
+            <div className="cartao-gio mx-auto flex h-[calc(100vh-140px)] min-h-[600px] w-full max-w-[1600px] overflow-hidden">
+              <ConversationList
+                conversations={conversations}
+                activeId={activeConversation?.id ?? null}
+                search={search}
+                onSearchChange={setSearch}
+                onSelect={handleSelectConversation}
+                onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
+                onClearAll={handleClearAll}
+                loading={loadingList}
+              />
+
+              <ChatCanvas
+                conversation={activeConversation}
+                messages={messages}
+                loadingMessages={loadingMessages}
+                sending={sending}
+                drawerOpen={drawerOpen}
+                onToggleDrawer={() => setDrawerOpen((d) => !d)}
+                onOpenForward={(sector = 'financas', reason = '') =>
+                  setModalForwardState({ open: true, sector, reason })
+                }
+                onOpenClose={() => setModalCloseOpen(true)}
+                onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
+                onSendMessage={handleSendMessage}
+              />
+
+              {activeConversation && (
+                <div className="hidden xl:flex">
+                  <ContractDrawer
+                    conversation={activeConversation}
+                    open={drawerOpen}
+                    onClose={() => setDrawerOpen(false)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeView === 'empresas' && (
+            <EmpresasGioView
+              stats={gioSummary?.stats ?? null}
+              onStartChat={(payload) => handleOpenNewCompanyModal(payload)}
+            />
+          )}
+
+          {activeView === 'obras' && (
+            <ObrasGioView onStartChat={(payload) => handleOpenNewCompanyModal(payload)} />
+          )}
+        </main>
+
+        {/* Rodapé institucional padrão GIO */}
+        <footer className="nao-imprimir border-t border-gray-200/80 bg-white/75 px-6 py-3 text-center text-xs text-gray-500 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/75 dark:text-gray-400">
+          Copyright © 2026, Todos os direitos reservados · SEIOP · Governo do Estado do Rio de
+          Janeiro · GIO Empresas
+        </footer>
+      </div>
+
+      {/* Modais React */}
+      <ModalNovaEmpresa
+        open={modalNewCompanyOpen}
+        preselected={preselectedCompany}
+        onClose={() => {
+          setModalNewCompanyOpen(false);
+          setPreselectedCompany(null);
+        }}
+        onSubmit={handleCompanyIntake}
+      />
+
+      <ModalEncaminhar
+        open={modalForwardState.open}
+        conversation={activeConversation}
+        initialSector={modalForwardState.sector}
+        initialReason={modalForwardState.reason}
+        onClose={() => setModalForwardState((s) => ({ ...s, open: false }))}
+        onConfirm={handleForwardSector}
+      />
+
+      <ModalConcluir
+        open={modalCloseOpen}
+        conversation={activeConversation}
+        onClose={() => setModalCloseOpen(false)}
+        onConfirm={handleCloseTicket}
+      />
+
+      {/* Memorando Oficial SEIOP (visível apenas na impressão) */}
+      <PrintMemoSeiop conversation={activeConversation} messages={messages} />
+
+      {/* Toast discreto */}
+      {toast && (
+        <div
+          role="status"
+          className="nao-imprimir fixed bottom-5 right-5 z-[70] flex items-center gap-2 rounded-xl border border-[#005a92]/30 bg-[#005a92] px-4 py-2.5 text-xs font-bold text-white shadow-xl dark:border-sky-500/30 dark:bg-[#084b7a] animate-[surgir_0.25s_ease-out_both]"
+        >
+          <i className="bi bi-check-circle-fill text-emerald-300" />
+          <span>{toast}</span>
+        </div>
+      )}
+    </div>
+  );
+}

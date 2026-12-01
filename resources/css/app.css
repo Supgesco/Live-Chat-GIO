@@ -1,0 +1,302 @@
+@import "tailwindcss";
+
+/* Variante dark baseada em classe .dark (padrão oficial GIO) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens oficiais de cores, sombras e animações do Ecossistema GIO (sgo/web/src/index.css) */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-gray-850: #1a2234;
+  --color-gray-950: #0a0f1d;
+  --color-sgo-blue: #005a92;
+  --color-sgo-orange: #d97706;
+  --color-sgo-green: #198754;
+  --color-sgo-red: #dc3545;
+  --color-sgo-sky: #0ea5e9;
+  --color-sgo-purple: #905bc9;
+
+  /* Cores institucionais do GIO / GioConvênios */
+  --color-gelo: #f9fafb;
+  --color-marca-50: #eff6ff;
+  --color-marca-100: #dbeafe;
+  --color-marca-200: #bae6fd;
+  --color-marca-300: #7dd3fc;
+  --color-marca-400: #38bdf8;
+  --color-marca-500: #075f9a;
+  --color-marca-600: #005a92;
+  --color-marca-700: #084b7a;
+  --color-marca-800: #083b66;
+  --color-marca-900: #062c4d;
+  --color-marca-950: #041d33;
+
+  --shadow-cartao: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.06);
+  --shadow-cartao-alto: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 28px -8px rgb(15 23 42 / 0.12);
+
+  --animate-surgir: surgir 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: #f9fafb;
+  color: #0f172a;
+}
+
+.dark body {
+  background-color: #0a0f1d;
+  color: #f1f5f9;
+}
+
+/* Garante opções de <select> nativo sempre visíveis (fundo branco e texto escuro) no modo escuro */
+select option,
+select optgroup {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  color-scheme: light;
+}
+
+/* =============================================================================
+ * GIO-TOPBAR — Barra Superior Azul do Ecossistema GIO (padrão GioConvênios)
+ * ========================================================================== */
+.gio-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 64px;
+  padding: 0.7rem 1.5rem;
+  background: linear-gradient(135deg, #005a92 0%, #003d6b 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 20px rgba(0, 61, 107, 0.32);
+  color: #fff;
+}
+
+.dark .gio-topbar {
+  background: linear-gradient(135deg, #083b66 0%, #062544 100%);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+.gio-topbar-crumb {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  line-height: 1;
+}
+
+.gio-topbar-heading {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.gio-topbar-avatar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.25);
+}
+
+.gio-topbar-avatar-btn:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: scale(1.06);
+}
+
+/* Cartão institucional padrão GIO / GioConvênios */
+.cartao-gio {
+  border-radius: 1rem;
+  border: 1px solid #e5e7eb;
+  background-color: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-cartao);
+}
+
+.dark .cartao-gio {
+  border-color: #1f2937;
+  background-color: rgba(17, 24, 39, 0.96);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 8px 22px -6px rgb(0 0 0 / 0.45);
+}
+
+/* Card de indicador (KPI) padrão GioConvênios */
+.cartao-kpi {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid #e5e7eb;
+  background-color: rgba(255, 255, 255, 0.96);
+  padding: 1rem 1.25rem;
+  box-shadow: var(--shadow-cartao);
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.cartao-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-cartao-alto);
+}
+
+.dark .cartao-kpi {
+  border-color: #374151;
+  background-color: rgba(17, 24, 39, 0.95);
+}
+
+.cartao-kpi::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background-color: var(--cor, #005a92);
+}
+
+/* =============================================================================
+ * View Transitions API — Troca de Tema Circular (padrão oficial GIO)
+ * ========================================================================== */
+::view-transition-old(root) {
+  animation: none;
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+  animation: tema-revelar-tela 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tema-revelar-tela {
+  0% {
+    clip-path: circle(0% at 0% 100%);
+  }
+  100% {
+    clip-path: circle(150% at 0% 100%);
+  }
+}
+
+::view-transition-old(tema-icone-btn) {
+  animation: tema-icone-sair 380ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  overflow: visible;
+  z-index: 10;
+}
+
+::view-transition-new(tema-icone-btn) {
+  animation: tema-icone-entrar 460ms cubic-bezier(0, 0, 0.2, 1) 340ms both;
+  overflow: visible;
+  z-index: 10;
+}
+
+::view-transition-image-pair(tema-icone-btn) {
+  overflow: visible;
+}
+
+@keyframes tema-icone-sair {
+  0% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(70px, 60px) scale(0.2) rotate(140deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tema-icone-entrar {
+  0% {
+    transform: translate(-70px, 60px) scale(0.2) rotate(-140deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.tema-icone-btn {
+  view-transition-name: tema-icone-btn;
+  overflow: visible;
+}
+
+/* Scrollbar padrão GIO (modo claro e escuro) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #111827;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #374151;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #4b5563;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.dark * {
+  scrollbar-color: #374151 #111827;
+}
+
+/* Impressão Oficial SEIOP (Memorando de Atendimento) */
+@media print {
+  .nao-imprimir {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
+  }
+  .area-impressao {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

@@ -1,0 +1,211 @@
+import React, { useEffect, useState } from 'react';
+import { chatApi } from '@/api/chatApi';
+import type { GioProject, PreselectedCompanyPayload } from '@/types';
+
+interface ObrasGioViewProps {
+  onStartChat: (payload: PreselectedCompanyPayload) => void;
+}
+
+export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ onStartChat }) => {
+  const [search, setSearch] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [page, setPage] = useState(1);
+  const [projects, setProjects] = useState<GioProject[]>([]);
+  const [total, setTotal] = useState(0);
+  const [lastPage, setLastPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setDebounced(search);
+      setPage(1);
+    }, 280);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await chatApi.listGioProjects(debounced, page, 20);
+        if (!active) return;
+        setProjects(res.data);
+        setTotal(res.total);
+        setLastPage(res.last_page);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [debounced, page]);
+
+  const faseBadge = (fase?: string | null) => {
+    const f = (fase ?? '').toUpperCase();
+    if (f.includes('EXECU')) {
+      return 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300';
+    }
+    if (f.includes('CONCLU')) {
+      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+    }
+    if (f.includes('PARALIS') || f.includes('CANCEL')) {
+      return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+    }
+    return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-7xl animate-[surgir_0.35s_ease-out_both]">
+      <div className="cartao-gio p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Obras & Contratos Cadastrados no GIO
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Consulte qualquer obra da SEIOP em tempo real no banco do GIO e abra atendimento
+              direto para a empresa contratada.
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-88">
+            <i className="bi bi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar obra, empresa, município, contrato ou SEI…"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300">
+                <th className="px-3.5 py-3">Empresa Contratada</th>
+                <th className="px-3.5 py-3">Objeto / Obra</th>
+                <th className="px-3.5 py-3">Município</th>
+                <th className="px-3.5 py-3">Contrato / SEI</th>
+                <th className="px-3.5 py-3">Fase</th>
+                <th className="px-3.5 py-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                    <i className="bi bi-arrow-repeat mr-2 animate-spin" />
+                    Consultando obras no banco do GIO…
+                  </td>
+                </tr>
+              ) : projects.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                    Nenhuma obra encontrada para o filtro informado.
+                  </td>
+                </tr>
+              ) : (
+                projects.map((p) => (
+                  <tr
+                    key={p.id_obra}
+                    className="transition hover:bg-sky-50/50 dark:hover:bg-gray-800/60"
+                  >
+                    <td className="max-w-[210px] px-3.5 py-3 align-top">
+                      <p className="font-bold text-slate-900 dark:text-white">{p.nome_empresa}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-slate-400">{p.cnpj}</p>
+                    </td>
+                    <td className="max-w-[300px] px-3.5 py-3 align-top">
+                      <p className="line-clamp-2 text-slate-700 dark:text-slate-200">
+                        {p.objeto || p.titulo}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 align-top text-slate-600 dark:text-slate-300">
+                      {p.municipio || '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 align-top font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                      <div>{p.numero_contrato || `Obra #${p.id_obra}`}</div>
+                      {p.processo_sei && (
+                        <div className="text-[10px] text-slate-400">{p.processo_sei}</div>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${faseBadge(
+                          p.fase
+                        )}`}
+                      >
+                        {p.fase || 'EM ACOMPANHAMENTO'}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 text-right align-top">
+                      <div className="inline-flex items-center gap-1.5">
+                        <a
+                          href={p.portal_obra_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Abrir obra no Portal GIO"
+                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
+                        >
+                          <i className="bi bi-box-arrow-up-right" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onStartChat({
+                              gio_empresa_id: p.id_empresa,
+                              obra_id: p.id_obra,
+                              company_name: p.nome_empresa || 'Empresa Contratada',
+                              cnpj: p.cnpj,
+                              processo_sei: p.processo_sei
+                                ? `${p.processo_sei}${p.numero_contrato ? ` (${p.numero_contrato})` : ''}`
+                                : p.numero_contrato ?? undefined,
+                              municipio: p.municipio ?? undefined,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#005a92] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#075f9a] cursor-pointer"
+                        >
+                          <i className="bi bi-chat-dots-fill" />
+                          <span>Chat SUBFISCO</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Paginação */}
+        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs dark:border-gray-800">
+          <span className="text-slate-500 dark:text-slate-400">
+            Página <strong>{page}</strong> de <strong>{lastPage}</strong> ({total.toLocaleString('pt-BR')} obras)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:border-gray-700 dark:text-slate-200 dark:hover:bg-gray-800 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              disabled={page >= lastPage}
+              onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:border-gray-700 dark:text-slate-200 dark:hover:bg-gray-800 cursor-pointer"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

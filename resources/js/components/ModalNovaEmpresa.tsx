@@ -1,0 +1,385 @@
+import React, { useEffect, useState } from 'react';
+import { chatApi } from '@/api/chatApi';
+import { SelectGio, type SelectOption } from '@/components/SelectGio';
+import type { GioCompany, GioProject, PreselectedCompanyPayload } from '@/types';
+
+const SUBJECT_OPTIONS: SelectOption[] = [
+  { value: 'Dúvida sobre Medição / Pagamento', label: 'Dúvida sobre Medição / Pagamento' },
+  { value: 'Agendamento de Vistoria de Canteiro', label: 'Agendamento de Vistoria de Canteiro' },
+  { value: 'Revisão de Projeto Executivo / Prazos', label: 'Revisão de Projeto Executivo / Prazos' },
+  { value: 'Termo Aditivo / Minuta Contratual', label: 'Termo Aditivo / Minuta Contratual' },
+  { value: 'Protocolo Geral', label: 'Protocolo Geral' },
+];
+
+interface ModalNovaEmpresaProps {
+  open: boolean;
+  preselected: PreselectedCompanyPayload | null;
+  onClose: () => void;
+  onSubmit: (formData: FormData) => Promise<void>;
+}
+
+export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
+  open,
+  preselected,
+  onClose,
+  onSubmit,
+}) => {
+  const [gioEmpresaId, setGioEmpresaId] = useState<number | null>(null);
+  const [obraId, setObraId] = useState<number | null>(null);
+  const [companyName, setCompanyName] = useState('');
+  const [cnpj, setCnpj] = useState('');
+  const [processoSei, setProcessoSei] = useState('');
+  const [municipio, setMunicipio] = useState('');
+  const [contactPerson, setContactPerson] = useState('');
+  const [subject, setSubject] = useState('Dúvida sobre Medição / Pagamento');
+  const [message, setMessage] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Busca ao vivo nas 118+ empresas cadastradas no banco do GIO
+  const [companySearch, setCompanySearch] = useState('');
+  const [gioCompanies, setGioCompanies] = useState<GioCompany[]>([]);
+  const [loadingCompanies, setLoadingCompanies] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Obras/contratos reais da empresa selecionada no GIO
+  const [companyProjects, setCompanyProjects] = useState<GioProject[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+
+  // Carrega dados pré-selecionados (ex.: ao clicar "Iniciar Chat" no Diretório de Empresas ou Obras)
+  useEffect(() => {
+    if (!open) return;
+    if (preselected) {
+      setGioEmpresaId(preselected.gio_empresa_id ?? null);
+      setObraId(preselected.obra_id ?? null);
+      setCompanyName(preselected.company_name);
+      setCompanySearch(preselected.company_name);
+      setCnpj(preselected.cnpj ?? '');
+      setProcessoSei(preselected.processo_sei ?? '');
+      setMunicipio(preselected.municipio ?? '');
+      if (preselected.subject) setSubject(preselected.subject);
+      setDropdownOpen(false);
+    } else {
+      setGioEmpresaId(null);
+      setObraId(null);
+      setCompanyName('');
+      setCompanySearch('');
+      setCnpj('');
+      setProcessoSei('');
+      setMunicipio('');
+      setCompanyProjects([]);
+    }
+  }, [open, preselected]);
+
+  // Busca empresas no banco PostgreSQL do GIO conforme digitação
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        setLoadingCompanies(true);
+        const res = await chatApi.listGioCompanies(companySearch, 1, 15);
+        setGioCompanies(res.data);
+      } catch {
+        setGioCompanies([]);
+      } finally {
+        setLoadingCompanies(false);
+      }
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [companySearch, open]);
+
+  // Busca obras reais vinculadas quando uma empresa do GIO é selecionada
+  useEffect(() => {
+    if (!open || !gioEmpresaId) {
+      setCompanyProjects([]);
+      return;
+    }
+    let active = true;
+    const loadProjects = async () => {
+      try {
+        setLoadingProjects(true);
+        const projects = await chatApi.getCompanyProjects(gioEmpresaId);
+        if (active) setCompanyProjects(projects);
+      } catch {
+        if (active) setCompanyProjects([]);
+      } finally {
+        if (active) setLoadingProjects(false);
+      }
+    };
+    void loadProjects();
+    return () => {
+      active = false;
+    };
+  }, [gioEmpresaId, open]);
+
+  if (!open) return null;
+
+  const selectGioCompany = (emp: GioCompany) => {
+    setGioEmpresaId(emp.id_empresa);
+    setObraId(null);
+    setCompanyName(emp.nome_empresa);
+    setCompanySearch(emp.nome_empresa);
+    setCnpj(emp.cnpj);
+    setProcessoSei(emp.ultimo_sei ?? emp.ultimo_contrato ?? '');
+    setMunicipio(emp.municipios[0] ?? '');
+    setDropdownOpen(false);
+  };
+
+  const handleSelectProject = (idStr: string) => {
+    if (!idStr) {
+      setObraId(null);
+      return;
+    }
+    const id = Number(idStr);
+    const proj = companyProjects.find((p) => p.id_obra === id);
+    if (!proj) return;
+    setObraId(proj.id_obra);
+    setProcessoSei(
+      proj.processo_sei
+        ? `${proj.processo_sei}${proj.numero_contrato ? ` (${proj.numero_contrato})` : ''}`
+        : proj.numero_contrato ?? ''
+    );
+    if (proj.municipio) setMunicipio(proj.municipio);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const finalName = (companyName || companySearch).trim();
+    if (!finalName || !message.trim() || submitting) return;
+
+    setSubmitting(true);
+    try {
+      const fd = new FormData();
+      if (gioEmpresaId) fd.append('gio_empresa_id', String(gioEmpresaId));
+      if (obraId) fd.append('obra_id', String(obraId));
+      fd.append('company_name', finalName);
+      if (cnpj.trim()) fd.append('cnpj', cnpj.trim());
+      if (processoSei.trim()) fd.append('processo_sei', processoSei.trim());
+      if (municipio.trim()) fd.append('municipio', municipio.trim());
+      if (contactPerson.trim()) fd.append('contact_person', contactPerson.trim());
+      fd.append('subject', subject);
+      fd.append('message', message.trim());
+      if (file) fd.append('attachment', file);
+
+      await onSubmit(fd);
+      setMessage('');
+      setContactPerson('');
+      setFile(null);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="nao-imprimir fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 animate-[surgir_0.25s_ease-out_both]">
+        <div className="flex items-center justify-between bg-gradient-to-r from-[#005a92] to-[#003d6b] px-5 py-3.5 text-white">
+          <div className="flex items-center gap-2">
+            <i className="bi bi-buildings-fill text-sky-300" />
+            <div>
+              <h3 className="text-sm font-bold leading-tight">
+                GIO Empresas · Iniciar Atendimento com a SUBFISCO
+              </h3>
+              <p className="text-[10.5px] text-sky-200/90">
+                Integrado ao cadastro oficial de empresas do banco do GIO
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar modal"
+            className="rounded-lg p-1 text-white/80 transition hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <i className="bi bi-x-lg text-xs" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5 p-5">
+          {/* Seletor de Empresa cadastrada no banco PostgreSQL do GIO */}
+          <div className="relative">
+            <label className="mb-1 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span>Empresa Cadastrada no GIO (Razão Social ou CNPJ) *</span>
+              {loadingCompanies && (
+                <span className="text-[10px] font-medium text-[#005a92] dark:text-sky-400">
+                  <i className="bi bi-arrow-repeat mr-1 animate-spin" />
+                  Consultando GIO…
+                </span>
+              )}
+            </label>
+            <input
+              type="text"
+              required
+              value={companySearch}
+              onFocus={() => setDropdownOpen(true)}
+              onChange={(e) => {
+                setCompanySearch(e.target.value);
+                setCompanyName(e.target.value);
+                setGioEmpresaId(null);
+                setDropdownOpen(true);
+              }}
+              placeholder="Clique ou digite o nome / CNPJ da empresa no GIO…"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100"
+            />
+
+            {dropdownOpen && gioCompanies.length > 0 && (
+              <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-2xl ring-1 ring-black/5">
+                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Empresas cadastradas no GIO (db_sgo_homo)
+                </div>
+                {gioCompanies.map((emp) => (
+                  <button
+                    key={emp.id_empresa}
+                    type="button"
+                    onClick={() => selectGioCompany(emp)}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-sky-50 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900">
+                        {emp.nome_empresa}
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-500">
+                        CNPJ: {emp.cnpj}
+                        {emp.municipios.length > 0 ? ` · ${emp.municipios[0]}` : ''}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92]">
+                      {emp.total_obras} {emp.total_obras === 1 ? 'obra' : 'obras'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Seletor automático de obras/contratos reais da empresa selecionada no GIO */}
+          {gioEmpresaId && (
+            <div className="rounded-xl border border-sky-200/80 bg-sky-50/70 p-3 dark:border-sky-900/60 dark:bg-sky-950/30">
+              <label className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-[#005a92] dark:text-sky-300">
+                <span>
+                  <i className="bi bi-cone-striped mr-1" />
+                  Vincular Obra / Contrato do GIO ({companyProjects.length} disponíveis)
+                </span>
+                {loadingProjects && <i className="bi bi-arrow-repeat animate-spin" />}
+              </label>
+              <SelectGio
+                value={obraId ? String(obraId) : ''}
+                onChange={handleSelectProject}
+                placeholder="— Selecione uma obra/contrato da empresa (opcional) —"
+                options={[
+                  { value: '', label: '— Nenhuma obra específica (atendimento geral) —' },
+                  ...companyProjects.map((p) => ({
+                    value: String(p.id_obra),
+                    label: `[${p.numero_contrato || `Obra #${p.id_obra}`}] ${
+                      p.municipio ? `${p.municipio} — ` : ''
+                    }${p.titulo}`,
+                    helper: p.processo_sei ? `SEI: ${p.processo_sei}` : undefined,
+                  })),
+                ]}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                CNPJ
+              </label>
+              <input
+                type="text"
+                value={cnpj}
+                onChange={(e) => setCnpj(e.target.value)}
+                placeholder="00.000.000/0001-00"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Processo SEI / Contrato
+              </label>
+              <input
+                type="text"
+                value={processoSei}
+                onChange={(e) => setProcessoSei(e.target.value)}
+                placeholder="Ex: SEI-330001/001275/2024"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Engenheiro / Representante
+              </label>
+              <input
+                type="text"
+                value={contactPerson}
+                onChange={(e) => setContactPerson(e.target.value)}
+                placeholder="Ex: Eng. Residente"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Assunto Inicial
+              </label>
+              <SelectGio
+                value={subject}
+                onChange={setSubject}
+                options={SUBJECT_OPTIONS}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Mensagem Inicial para a SUBFISCO *
+            </label>
+            <textarea
+              required
+              rows={3}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Descreva a solicitação da empresa para a equipe da SUBFISCO…"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Anexar Documento / Folha de Medição (Opcional)
+            </label>
+            <input
+              type="file"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="w-full text-xs text-slate-500 file:mr-2.5 file:rounded-xl file:border-0 file:bg-[#005a92] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-[#075f9a] dark:text-slate-400"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-gray-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-gray-800 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-orange-600 disabled:opacity-50 cursor-pointer"
+            >
+              <i className={`bi ${submitting ? 'bi-arrow-repeat animate-spin' : 'bi-send-fill'}`} />
+              <span>{submitting ? 'Enviando…' : 'Iniciar Atendimento SUBFISCO'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
