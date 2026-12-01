@@ -1,0 +1,25 @@
+<?php
+
+use App\Http\Controllers\ChatApiController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function () {
+    Route::prefix('chat')->group(function () {
+        Route::get('/bootstrap', [ChatApiController::class, 'bootstrap'])->name('api.chat.bootstrap');
+        Route::get('/conversations', [ChatApiController::class, 'index'])->name('api.chat.index');
+        Route::get('/conversations/{id}', [ChatApiController::class, 'show'])->name('api.chat.show');
+        Route::post('/company-intake', [ChatApiController::class, 'companyIntake'])->name('api.chat.intake');
+        Route::post('/conversations/{id}/messages', [ChatApiController::class, 'sendMessage'])->name('api.chat.message');
+        Route::post('/conversations/{id}/forward', [ChatApiController::class, 'forwardSector'])->name('api.chat.forward');
+        Route::post('/conversations/{id}/close', [ChatApiController::class, 'closeTicket'])->name('api.chat.close');
+        Route::post('/conversations/clear', [ChatApiController::class, 'clearAll'])->name('api.chat.clear');
+    });
+
+    Route::prefix('gio')->group(function () {
+        Route::get('/status', [ChatApiController::class, 'gioStatus'])->name('api.gio.status');
+        Route::get('/companies', [ChatApiController::class, 'gioCompanies'])->name('api.gio.companies');
+        Route::get('/companies/{empresaId}/projects', [ChatApiController::class, 'gioCompanyProjects'])->name('api.gio.company.projects');
+        Route::get('/projects', [ChatApiController::class, 'gioProjects'])->name('api.gio.projects');
+        Route::get('/contracts', [ChatApiController::class, 'gioContracts'])->name('api.gio.contracts');
+    });
+});
