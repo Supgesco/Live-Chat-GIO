@@ -60,9 +60,18 @@ body {
   color: #f1f5f9;
 }
 
-/* Garante opções de <select> nativo sempre visíveis (fundo branco e texto escuro) no modo escuro */
+/* Regra de contraste invertido para <select><option> nativo:
+ * - Modo claro: fundo escuro (#0f172a) com letras claras (#ffffff)
+ * - Modo escuro: fundo claro (#ffffff) com letras escuras (#0f172a) */
 select option,
 select optgroup {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  color-scheme: dark;
+}
+
+.dark select option,
+.dark select optgroup {
   background-color: #ffffff !important;
   color: #0f172a !important;
   color-scheme: light;

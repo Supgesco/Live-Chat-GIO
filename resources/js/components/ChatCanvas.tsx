@@ -339,21 +339,9 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   'Favor informar o número do boletim de medição e o processo SEI para conferência na SUBFISCO.'
                 )
               }
-              className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+              className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
             >
               Solicitar SEI
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                onOpenForward(
-                  'financas',
-                  'Fiscalização aprovou o ateste da medição. Encaminhado à SUBFIN para conferência de saldo e liquidação no SIAFE.'
-                )
-              }
-              className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-pointer"
-            >
-              Encaminhar Finanças
             </button>
           </div>
         </div>
@@ -408,7 +396,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 ? `Responder como representante da empresa ${conversation.title}…`
                 : `Responder à empresa como Atendente (${conversation.current_sector.toUpperCase()})…`
             }
-            className="h-10 flex-1 rounded-xl border border-slate-200/80 bg-slate-50 px-4 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-sky-500 sm:text-sm"
+            className="h-10 flex-1 rounded-xl border border-slate-200/80 bg-slate-50 px-4 text-xs text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:text-sm"
           />
 
           <button
