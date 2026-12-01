@@ -12,6 +12,7 @@ import { ConversationList } from '@/components/ConversationList';
 import { EmpresasGioView } from '@/components/EmpresasGioView';
 import { ModalConcluir } from '@/components/ModalConcluir';
 import { ModalEncaminhar } from '@/components/ModalEncaminhar';
+import { ModalLimparConversa } from '@/components/ModalLimparConversa';
 import { ModalNovaEmpresa } from '@/components/ModalNovaEmpresa';
 import { ObrasGioView } from '@/components/ObrasGioView';
 import { PrintMemoSeiop } from '@/components/PrintMemoSeiop';
@@ -20,6 +21,7 @@ import { TopBarGio } from '@/components/TopBarGio';
 import type {
   ActiveView,
   ChatMessage,
+  ClearConversationMode,
   Conversation,
   EcosystemApp,
   FilterSectorKey,
@@ -85,6 +87,7 @@ export default function App() {
     reason: string;
   }>({ open: false, sector: 'financas', reason: '' });
   const [modalCloseOpen, setModalCloseOpen] = useState(false);
+  const [clearModalScope, setClearModalScope] = useState<'single' | 'all' | null>(null);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -278,17 +281,39 @@ export default function App() {
     showToast(`Atendimento ${res.conversation.protocol} concluído.`);
   };
 
+  const handleClearConversation = async (mode: ClearConversationMode) => {
+    if (!activeConversation || !access?.permissions.can_clear_conversation) return;
+    const targetProtocol = activeConversation.protocol || `#${activeConversation.id}`;
+    const res = await chatApi.clearConversation(activeConversation.id, mode);
+    setCounts(res.counts);
+
+    const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+    setConversations(listData.conversations);
+
+    if (res.deleted) {
+      const nextConv = listData.conversations[0] ?? null;
+      setActiveConversation(nextConv);
+      if (nextConv) {
+        void loadConversationDetail(nextConv.id);
+      } else {
+        setMessages([]);
+      }
+      showToast(`Conversa ${targetProtocol} excluída da lista.`);
+    } else {
+      setActiveConversation(res.conversation);
+      setMessages([]);
+      showToast(`Mensagens da conversa ${targetProtocol} limpas.`);
+    }
+  };
+
   const handleClearAll = async () => {
     if (!access?.permissions.can_clear_all) return;
-    if (!window.confirm('Deseja limpar todos os atendimentos do chat para iniciar novos testes?')) {
-      return;
-    }
     const res = await chatApi.clearAll();
     setConversations(res.conversations);
     setCounts(res.counts);
     setActiveConversation(null);
     setMessages([]);
-    showToast('Atendimentos limpos. Canal pronto para novos contatos.');
+    showToast('Todos os atendimentos foram limpos. Canal pronto para novos contatos.');
   };
 
   const handleRefreshGioStatus = async () => {
@@ -388,7 +413,7 @@ export default function App() {
                 onSearchChange={setSearch}
                 onSelect={handleSelectConversation}
                 onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
-                onClearAll={handleClearAll}
+                onClearAll={() => setClearModalScope('all')}
                 loading={loadingList}
               />
 
@@ -404,6 +429,7 @@ export default function App() {
                   setModalForwardState({ open: true, sector, reason })
                 }
                 onOpenClose={() => setModalCloseOpen(true)}
+                onOpenClearConversation={() => setClearModalScope('single')}
                 onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
                 onSendMessage={handleSendMessage}
               />
@@ -470,6 +496,18 @@ export default function App() {
           conversation={activeConversation}
           onClose={() => setModalCloseOpen(false)}
           onConfirm={handleCloseTicket}
+        />
+      )}
+
+      {(access?.permissions.can_clear_conversation || access?.permissions.can_clear_all) && (
+        <ModalLimparConversa
+          open={clearModalScope !== null}
+          scope={clearModalScope ?? 'single'}
+          conversation={activeConversation}
+          totalCount={conversations.length}
+          onClose={() => setClearModalScope(null)}
+          onConfirmSingle={handleClearConversation}
+          onConfirmAll={handleClearAll}
         />
       )}
 

@@ -11,6 +11,8 @@ export type SimProfileKey =
   | 'protocolo'
   | 'empresa';
 
+export type ClearConversationMode = 'messages' | 'delete';
+
 export interface AccessPermissions {
   can_view_all_conversations: boolean;
   can_view_sector_queue: boolean;
@@ -18,6 +20,7 @@ export interface AccessPermissions {
   can_open_chat: boolean;
   can_forward_sector: boolean;
   can_close_ticket: boolean;
+  can_clear_conversation: boolean;
   can_clear_all: boolean;
   can_view_companies_directory: boolean;
   can_view_all_projects: boolean;

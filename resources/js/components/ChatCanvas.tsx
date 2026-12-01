@@ -13,6 +13,7 @@ interface ChatCanvasProps {
   onToggleDrawer: () => void;
   onOpenForward: (defaultSector?: 'financas' | 'projetos', defaultReason?: string) => void;
   onOpenClose: () => void;
+  onOpenClearConversation: () => void;
   onOpenNewCompany: () => void;
   onSendMessage: (content: string, asCompany: boolean, file: File | null) => Promise<void>;
 }
@@ -27,12 +28,14 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onToggleDrawer,
   onOpenForward,
   onOpenClose,
+  onOpenClearConversation,
   onOpenNewCompany,
   onSendMessage,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const canForward = access?.permissions.can_forward_sector ?? false;
   const canClose = access?.permissions.can_close_ticket ?? false;
+  const canClearConversation = access?.permissions.can_clear_conversation ?? false;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
   const canSwitchSender = Boolean(access?.profile === 'admin' && access?.simulation_enabled);
 
@@ -174,6 +177,18 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             </button>
           )}
 
+          {canClearConversation && (
+            <button
+              type="button"
+              onClick={onOpenClearConversation}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
+              title="Limpar mensagens ou excluir esta conversa (SUBFISCO / Administrador)"
+            >
+              <i className="bi bi-trash3" />
+              <span className="hidden lg:inline">Limpar Conversa</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => window.print()}
@@ -206,6 +221,19 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           <div className="flex h-full items-center justify-center text-xs text-slate-400">
             <i className="bi bi-arrow-repeat mr-2 animate-spin" />
             Carregando histórico do atendimento…
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+            <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-2xs dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-500">
+              <i className="bi bi-chat-square-text text-lg" />
+            </div>
+            <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              Conversa sem mensagens
+            </p>
+            <p className="mt-1 max-w-xs text-[11px] text-slate-500 dark:text-slate-400">
+              O histórico desta conversa está limpo. Envie uma nova mensagem abaixo para continuar o
+              atendimento.
+            </p>
           </div>
         ) : (
           messages.map((msg) => {

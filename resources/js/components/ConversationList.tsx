@@ -40,8 +40,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             <button
               type="button"
               onClick={onClearAll}
-              title="Limpar atendimentos (exclusivo Administrador)"
-              className="rounded-lg px-2 py-1 text-[10.5px] font-semibold text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer"
+              title="Limpar todos os atendimentos (SUBFISCO / Administrador)"
+              className="rounded-lg border border-red-200/80 px-2 py-1 text-[10.5px] font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
             >
               <i className="bi bi-trash3 mr-1" />
               Limpar

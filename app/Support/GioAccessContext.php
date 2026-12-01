@@ -88,9 +88,14 @@ class GioAccessContext
         return $this->isStaff();
     }
 
+    public function canClearConversation(): bool
+    {
+        return $this->isAdmin() || $this->isSubfisco();
+    }
+
     public function canClearAll(): bool
     {
-        return $this->isAdmin();
+        return $this->isAdmin() || $this->isSubfisco();
     }
 
     public function canViewCompaniesDirectory(): bool
@@ -185,6 +190,7 @@ class GioAccessContext
                 'can_open_chat' => $this->canOpenChat(),
                 'can_forward_sector' => $this->canForwardSector(),
                 'can_close_ticket' => $this->canCloseTicket(),
+                'can_clear_conversation' => $this->canClearConversation(),
                 'can_clear_all' => $this->canClearAll(),
                 'can_view_companies_directory' => $this->canViewCompaniesDirectory(),
                 'can_view_all_projects' => $this->canViewAllProjects(),

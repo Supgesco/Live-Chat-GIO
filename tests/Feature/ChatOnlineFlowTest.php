@@ -253,6 +253,10 @@ class ChatOnlineFlowTest extends TestCase
             ->assertStatus(403);
 
         $this->withHeaders($headersMarenge)
+            ->postJson("/api/v1/chat/conversations/{$convMarenge->id}/clear", ['mode' => 'messages'])
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
             ->postJson('/api/v1/chat/conversations/clear')
             ->assertStatus(403);
 
@@ -341,6 +345,15 @@ class ChatOnlineFlowTest extends TestCase
             ->getJson('/api/v1/gio/companies')
             ->assertStatus(403);
 
+        // Setor não pode limpar conversa individual nem todos os atendimentos (exclusivo SUBFISCO e Admin)
+        $this->withHeaders($headersFin)
+            ->postJson("/api/v1/chat/conversations/{$convFinancas->id}/clear", ['mode' => 'messages'])
+            ->assertStatus(403);
+
+        $this->withHeaders($headersFin)
+            ->postJson('/api/v1/chat/conversations/clear')
+            ->assertStatus(403);
+
         // Pode responder no chat da própria fila como Atendente (FINANCAS)
         $msg = $this->withHeaders($headersFin)->postJson("/api/v1/chat/conversations/{$convFinancas->id}/messages", [
             'content' => 'Saldo empenhado conferido no SIAFE.',
@@ -349,9 +362,9 @@ class ChatOnlineFlowTest extends TestCase
         $msg->assertJsonPath('message.author_name', 'Atendente (FINANCAS)');
     }
 
-    public function test_apenas_admin_pode_limpar_historico_e_subfisco_acessa_empresas_e_obras_gio(): void
+    public function test_subfisco_e_admin_podem_limpar_conversa_individual_e_todos_os_atendimentos(): void
     {
-        // SUBFISCO acessa empresas e obras paginadas, mas não pode limpar todo o histórico
+        // SUBFISCO acessa empresas e obras paginadas
         $empRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/companies');
         $empRes->assertStatus(200);
         $empRes->assertJsonStructure(['data', 'total', 'page', 'per_page', 'last_page', 'connected']);
@@ -360,11 +373,73 @@ class ChatOnlineFlowTest extends TestCase
         $projRes->assertStatus(200);
         $projRes->assertJsonStructure(['data', 'total', 'page', 'per_page', 'last_page', 'connected']);
 
+        $conv1 = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-30001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        $msg1 = Message::create([
+            'conversation_id' => $conv1->id,
+            'user_id' => 999,
+            'author_name' => 'MARENGE',
+            'author_role' => 'Empresa Contratada',
+            'content' => 'Mensagem 1 da MARENGE',
+        ]);
+        MessageAttachment::create([
+            'message_id' => $msg1->id,
+            'file_name' => 'anexo.pdf',
+            'file_type' => 'pdf',
+            'file_size' => '10 KB',
+            'file_path' => 'chat_attachments/anexo.pdf',
+        ]);
+
+        $conv2 = Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Vistoria',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-30002',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        Message::create([
+            'conversation_id' => $conv2->id,
+            'user_id' => 999,
+            'author_name' => 'ENEX',
+            'author_role' => 'Empresa Contratada',
+            'content' => 'Mensagem da ENEX',
+        ]);
+
+        // 1. SUBFISCO limpa apenas as mensagens da conversa 1 (mantém protocolo aberto e conversa 2 intacta)
+        $clearMsgs = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
+            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'messages']);
+        $clearMsgs->assertStatus(200);
+        $clearMsgs->assertJsonPath('deleted', false);
+        $clearMsgs->assertJsonPath('messages', []);
+        $this->assertDatabaseHas('conversations', ['id' => $conv1->id]);
+        $this->assertEquals(0, Message::where('conversation_id', $conv1->id)->count());
+        $this->assertEquals(0, MessageAttachment::where('message_id', $msg1->id)->count());
+        $this->assertEquals(1, Message::where('conversation_id', $conv2->id)->count());
+
+        // 2. SUBFISCO exclui a conversa 1 da lista (conversa 2 permanece)
+        $deleteOne = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
+            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'delete']);
+        $deleteOne->assertStatus(200);
+        $deleteOne->assertJsonPath('deleted', true);
+        $this->assertDatabaseMissing('conversations', ['id' => $conv1->id]);
+        $this->assertDatabaseHas('conversations', ['id' => $conv2->id]);
+
+        // 3. SUBFISCO limpa todos os atendimentos restantes
         $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
             ->postJson('/api/v1/chat/conversations/clear')
-            ->assertStatus(403);
+            ->assertStatus(200)
+            ->assertJsonPath('counts.todos', 0);
 
-        // Admin consegue limpar histórico de testes
+        // 4. Admin também pode limpar todos os atendimentos
         $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
             ->postJson('/api/v1/chat/conversations/clear')
             ->assertStatus(200);

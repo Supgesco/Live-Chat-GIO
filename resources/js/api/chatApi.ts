@@ -2,6 +2,7 @@ import axios from 'axios';
 import type {
   BootstrapResponse,
   ChatMessage,
+  ClearConversationMode,
   Conversation,
   EcosystemApp,
   FilterSectorKey,
@@ -177,6 +178,21 @@ export const chatApi = {
     const { data } = await http.post(`/chat/conversations/${conversationId}/close`, {
       resolution_notes,
     });
+    return data;
+  },
+
+  async clearConversation(
+    conversationId: number,
+    mode: ClearConversationMode = 'messages'
+  ): Promise<{
+    mode: ClearConversationMode;
+    deleted: boolean;
+    conversation_id: number;
+    conversation: Conversation | null;
+    messages: ChatMessage[];
+    counts: SectorCounts;
+  }> {
+    const { data } = await http.post(`/chat/conversations/${conversationId}/clear`, { mode });
     return data;
   },
 

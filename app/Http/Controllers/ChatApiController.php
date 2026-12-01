@@ -444,7 +444,65 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Limpa atendimentos (somente Administrador GIO).
+     * Limpa uma conversa específica (mensagens ou exclusão completa).
+     * Permitido exclusivamente para SUBFISCO e Administrador GIO.
+     */
+    public function clearConversation(Request $request, int $id): JsonResponse
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $conversation = Conversation::findOrFail($id);
+        if (!$ctx->canClearConversation() || !$ctx->canViewConversation($conversation)) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas a SUBFISCO ou administradores do GIO podem limpar conversas.'
+            );
+        }
+
+        $validated = $request->validate([
+            'mode' => 'nullable|string|in:messages,delete',
+        ]);
+        $mode = (string) ($validated['mode'] ?? 'messages');
+
+        $messageIds = Message::withTrashed()
+            ->where('conversation_id', $conversation->id)
+            ->pluck('id');
+
+        if ($messageIds->isNotEmpty()) {
+            MessageAttachment::whereIn('message_id', $messageIds)->delete();
+            Message::withTrashed()->where('conversation_id', $conversation->id)->forceDelete();
+        }
+
+        if ($mode === 'delete') {
+            $conversationId = $conversation->id;
+            $conversation->forceDelete();
+
+            return response()->json([
+                'mode' => 'delete',
+                'deleted' => true,
+                'conversation_id' => $conversationId,
+                'conversation' => null,
+                'messages' => [],
+                'counts' => $this->sectorCounts($ctx),
+            ]);
+        }
+
+        $conversation->touch();
+
+        return response()->json([
+            'mode' => 'messages',
+            'deleted' => false,
+            'conversation_id' => $conversation->id,
+            'conversation' => $this->serializeConversation($conversation->fresh()),
+            'messages' => [],
+            'counts' => $this->sectorCounts($ctx),
+        ]);
+    }
+
+    /**
+     * Limpa todos os atendimentos (permitido exclusivamente para SUBFISCO e Administrador GIO).
      */
     public function clearAll(Request $request): JsonResponse
     {
@@ -454,7 +512,7 @@ class ChatApiController extends Controller
         }
         if (!$ctx->canClearAll()) {
             return $this->forbiddenResponse(
-                'Acesso negado: apenas administradores do GIO podem limpar o histórico de testes.'
+                'Acesso negado: apenas a SUBFISCO ou administradores do GIO podem limpar atendimentos.'
             );
         }
 

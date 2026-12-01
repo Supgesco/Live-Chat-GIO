@@ -12,6 +12,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/conversations/{id}/messages', [ChatApiController::class, 'sendMessage'])->name('api.chat.message');
         Route::post('/conversations/{id}/forward', [ChatApiController::class, 'forwardSector'])->name('api.chat.forward');
         Route::post('/conversations/{id}/close', [ChatApiController::class, 'closeTicket'])->name('api.chat.close');
+        Route::post('/conversations/{id}/clear', [ChatApiController::class, 'clearConversation'])->name('api.chat.clear.one');
         Route::post('/conversations/clear', [ChatApiController::class, 'clearAll'])->name('api.chat.clear');
     });
 
