@@ -39,6 +39,7 @@ return [
         'portal_url' => env('GIO_PORTAL_URL', 'https://subtsi.obras.rj.gov.br'),
         'api_url' => env('GIO_API_URL', 'https://subtsi.obras.rj.gov.br/api'),
         'api_timeout' => env('GIO_API_TIMEOUT', 3),
+        'access_simulation' => filter_var(env('GIO_ACCESS_SIMULATION', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
 ];

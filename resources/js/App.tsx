@@ -1,5 +1,11 @@
+import axios from 'axios';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { chatApi } from '@/api/chatApi';
+import {
+  captureRedirectToken,
+  chatApi,
+  loadSimulationState,
+  saveSimulationState,
+} from '@/api/chatApi';
 import { ChatCanvas } from '@/components/ChatCanvas';
 import { ContractDrawer } from '@/components/ContractDrawer';
 import { ConversationList } from '@/components/ConversationList';
@@ -17,10 +23,12 @@ import type {
   Conversation,
   EcosystemApp,
   FilterSectorKey,
+  GioAccessContext,
   GioSummary,
   PreselectedCompanyPayload,
   SectorCounts,
   SectorKey,
+  SimulationState,
 } from '@/types';
 
 const EMPTY_COUNTS: SectorCounts = {
@@ -32,56 +40,23 @@ const EMPTY_COUNTS: SectorCounts = {
   protocolo: 0,
 };
 
-const FALLBACK_ECOSYSTEM_APPS: EcosystemApp[] = [
-  {
-    slug: 'gio',
-    sigla: 'GIO',
-    nome: 'Gio',
-    descricao: 'Acompanhamento integrado de obras, projetos e demandas',
-    icone: '/assets/O-GIO.png',
-    cor_hex: '#2563eb',
-    url: 'https://subtsi.obras.rj.gov.br/visao-executiva',
-    atual: false,
-  },
-  {
-    slug: 'giofin',
-    sigla: 'GIOFINANÇAS',
-    nome: 'GioFinanças',
-    descricao: 'Execução orçamentária, financeira e contratos SIAFE',
-    icone: '/assets/O-GIOFIN.png',
-    cor_hex: '#d97706',
-    url: 'https://subtsi.obras.rj.gov.br/giofinancas',
-    atual: false,
-  },
-  {
-    slug: 'convenios',
-    sigla: 'CONVÊNIOS',
-    nome: 'GioConvênios',
-    descricao: 'Gestão e monitoramento integrado de convênios municipais e estaduais',
-    icone: '/assets/O-CONVENIOS.png',
-    cor_hex: '#059669',
-    url: 'https://subtsi.obras.rj.gov.br/gioconvenios',
-    atual: false,
-  },
-  {
-    slug: 'empresas',
-    sigla: 'GIO EMPRESAS',
-    nome: 'GIO Empresas',
-    descricao: 'Portal de atendimento online entre empresas contratadas e a SUBFISCO',
-    icone: '/assets/O-GIO.png',
-    cor_hex: '#005a92',
-    url: '/',
-    atual: true,
-  },
-];
-
 export default function App() {
+  // Captura token Sanctum vindo do redirecionamento do site base do GIO (?token=...) antes da 1ª requisição
+  const [tokenReady] = useState<boolean>(() => {
+    captureRedirectToken();
+    return true;
+  });
+
   const [darkMode, setDarkMode] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
+
+  const [simulation, setSimulation] = useState<SimulationState>(() => loadSimulationState());
+  const [access, setAccess] = useState<GioAccessContext | null>(null);
+  const [authBlocked, setAuthBlocked] = useState<{ message: string; loginUrl: string } | null>(null);
 
   const [activeView, setActiveView] = useState<ActiveView>('chat');
   const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
@@ -91,7 +66,7 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [counts, setCounts] = useState<SectorCounts>(EMPTY_COUNTS);
   const [gioSummary, setGioSummary] = useState<GioSummary | null>(null);
-  const [ecosystemApps, setEcosystemApps] = useState<EcosystemApp[]>(FALLBACK_ECOSYSTEM_APPS);
+  const [ecosystemApps, setEcosystemApps] = useState<EcosystemApp[]>([]);
 
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -111,7 +86,6 @@ export default function App() {
   }>({ open: false, sector: 'financas', reason: '' });
   const [modalCloseOpen, setModalCloseOpen] = useState(false);
 
-  // Notificação discreta (Toast)
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -121,37 +95,66 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
-  // Debounce na busca da fila do chat
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(search), 250);
     return () => window.clearTimeout(t);
   }, [search]);
 
-  // Carrega detalhes de uma conversa
   const loadConversationDetail = useCallback(async (id: number, silent = false) => {
     if (!silent) setLoadingMessages(true);
     try {
       const data = await chatApi.getConversation(id);
       setActiveConversation(data.conversation);
       setMessages(data.messages);
+    } catch {
+      setActiveConversation(null);
+      setMessages([]);
     } finally {
       if (!silent) setLoadingMessages(false);
     }
   }, []);
 
-  // Bootstrap inicial + recarga ao mudar setor/busca
+  // Troca de perfil simulado (somente em ambiente local/homologação)
+  const handleChangeSimulation = (next: SimulationState) => {
+    saveSimulationState(next);
+    setSimulation(next);
+    setActiveConversation(null);
+    setMessages([]);
+    setSearch('');
+    setDebouncedSearch('');
+    setActiveSector(
+      next.profile === 'financas' ||
+        next.profile === 'projetos' ||
+        next.profile === 'juridico' ||
+        next.profile === 'protocolo'
+        ? next.profile
+        : 'todos'
+    );
+    if (next.profile === 'empresa' || next.profile === 'financas' || next.profile === 'projetos') {
+      setActiveView((v) => (v === 'empresas' ? 'chat' : v));
+    }
+  };
+
+  // Bootstrap + recarga sempre que perfil, setor ou busca mudam
   useEffect(() => {
+    if (!tokenReady) return;
     let active = true;
     const fetchAll = async () => {
       setLoadingList(true);
       try {
         const data = await chatApi.bootstrap(activeSector, debouncedSearch);
         if (!active) return;
+
+        setAuthBlocked(null);
+        setAccess(data.access);
         setConversations(data.conversations);
         setCounts(data.counts);
         setGioSummary(data.gio);
-        if (data.ecosystem_apps?.length) {
-          setEcosystemApps(data.ecosystem_apps);
+        setEcosystemApps(data.ecosystem_apps ?? []);
+
+        // Garante que uma empresa ou setor nunca permaneça na aba proibida "empresas"
+        if (!data.access.permissions.can_view_companies_directory) {
+          setActiveView((prev) => (prev === 'empresas' ? 'chat' : prev));
         }
 
         setActiveConversation((prev) => {
@@ -164,6 +167,16 @@ export default function App() {
           }
           return nextConv;
         });
+      } catch (err) {
+        if (!active) return;
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
+          setAuthBlocked({
+            message:
+              err.response.data?.message ||
+              'Sessão do GIO necessária. Acesse o GIO Empresas através do site base do GIO.',
+            loginUrl: err.response.data?.login_url || 'https://subtsi.obras.rj.gov.br/login',
+          });
+        }
       } finally {
         if (active) setLoadingList(false);
       }
@@ -173,11 +186,11 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [activeSector, debouncedSearch, loadConversationDetail]);
+  }, [tokenReady, simulation, activeSector, debouncedSearch, loadConversationDetail]);
 
-  // Polling leve (4.5s) para novas mensagens sem recarregar a página
+  // Polling leve (4.5s) para novas mensagens
   useEffect(() => {
-    if (activeView !== 'chat') return;
+    if (activeView !== 'chat' || authBlocked) return;
     const interval = window.setInterval(async () => {
       try {
         const listData = await chatApi.listConversations(activeSector, debouncedSearch);
@@ -189,14 +202,15 @@ export default function App() {
           setMessages(detail.messages);
         }
       } catch {
-        // Ignora falhas transitórias durante atualização em segundo plano
+        // Ignora falhas transitórias
       }
     }, 4500);
 
     return () => window.clearInterval(interval);
-  }, [activeView, activeSector, debouncedSearch, activeConversation?.id]);
+  }, [activeView, activeSector, debouncedSearch, activeConversation?.id, authBlocked]);
 
   const handleOpenNewCompanyModal = (preset: PreselectedCompanyPayload | null = null) => {
+    if (!access?.permissions.can_open_chat) return;
     setPreselectedCompany(preset);
     setModalNewCompanyOpen(true);
   };
@@ -265,6 +279,7 @@ export default function App() {
   };
 
   const handleClearAll = async () => {
+    if (!access?.permissions.can_clear_all) return;
     if (!window.confirm('Deseja limpar todos os atendimentos do chat para iniciar novos testes?')) {
       return;
     }
@@ -279,11 +294,12 @@ export default function App() {
   const handleRefreshGioStatus = async () => {
     try {
       const res = await chatApi.getGioStatus();
+      setAccess(res.access);
       setGioSummary(res.gio);
-      if (res.ecosystem_apps?.length) setEcosystemApps(res.ecosystem_apps);
+      setEcosystemApps(res.ecosystem_apps ?? []);
       showToast(
         res.gio.database.connected
-          ? `Conectado ao GIO (${res.gio.stats.total_empresas} empresas disponíveis).`
+          ? `Conectado ao GIO (${res.access.role_label}).`
           : 'Banco do GIO em stand-by (verifique conexão SEIOP).'
       );
     } catch {
@@ -291,9 +307,36 @@ export default function App() {
     }
   };
 
+  // Tela de bloqueio de acesso (produção sem token Sanctum do site base do GIO)
+  if (authBlocked) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0a0f1d] px-6 text-white">
+        <div className="w-full max-w-md rounded-2xl border border-slate-700/70 bg-slate-900/95 p-8 text-center shadow-2xl">
+          <img
+            src="/assets/LogoGioBranca.png"
+            alt="GIO Empresas"
+            className="mx-auto mb-4 h-10 w-auto object-contain"
+          />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400">
+            <i className="bi bi-shield-lock-fill text-2xl" />
+          </div>
+          <h1 className="text-lg font-extrabold text-white">Acesso Restrito — GIO Empresas</h1>
+          <p className="mt-2 text-xs leading-relaxed text-slate-300">{authBlocked.message}</p>
+          <a
+            href={authBlocked.loginUrl}
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-orange-400"
+          >
+            <i className="bi bi-box-arrow-in-right" />
+            <span>Entrar pelo Portal Base do GIO</span>
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex min-h-screen bg-gelo text-slate-900 transition-colors duration-200 dark:bg-gray-950 dark:text-slate-100">
-      {/* Fundos Blueprint oficiais do GIO (claro e escuro, idênticos ao sgo/web) */}
+      {/* Fundos Blueprint oficiais do GIO */}
       <div
         aria-hidden="true"
         className="nao-imprimir pointer-events-none fixed inset-0 z-0 bg-cover bg-center opacity-30 transition-opacity duration-200 dark:hidden"
@@ -305,8 +348,8 @@ export default function App() {
         style={{ backgroundImage: 'url("/blueprint_bg.jpg")' }}
       />
 
-      {/* Sidebar Padrão GIO / GioConvênios */}
       <SidebarGio
+        access={access}
         activeView={activeView}
         onSelectView={setActiveView}
         activeSector={activeSector}
@@ -321,12 +364,14 @@ export default function App() {
         onSetDarkMode={setDarkMode}
       />
 
-      {/* Área Principal: Topbar Azul + Tela Ativa + Rodapé GIO */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <TopBarGio
+          access={access}
           activeView={activeView}
           gio={gioSummary}
           ecosystemApps={ecosystemApps}
+          simulation={simulation}
+          onChangeSimulation={handleChangeSimulation}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
           onRefreshGioStatus={handleRefreshGioStatus}
@@ -336,6 +381,7 @@ export default function App() {
           {activeView === 'chat' && (
             <div className="cartao-gio mx-auto flex h-[calc(100vh-140px)] min-h-[600px] w-full max-w-[1600px] overflow-hidden">
               <ConversationList
+                access={access}
                 conversations={conversations}
                 activeId={activeConversation?.id ?? null}
                 search={search}
@@ -347,6 +393,7 @@ export default function App() {
               />
 
               <ChatCanvas
+                access={access}
                 conversation={activeConversation}
                 messages={messages}
                 loadingMessages={loadingMessages}
@@ -373,7 +420,7 @@ export default function App() {
             </div>
           )}
 
-          {activeView === 'empresas' && (
+          {activeView === 'empresas' && access?.permissions.can_view_companies_directory && (
             <EmpresasGioView
               stats={gioSummary?.stats ?? null}
               onStartChat={(payload) => handleOpenNewCompanyModal(payload)}
@@ -381,20 +428,23 @@ export default function App() {
           )}
 
           {activeView === 'obras' && (
-            <ObrasGioView onStartChat={(payload) => handleOpenNewCompanyModal(payload)} />
+            <ObrasGioView
+              access={access}
+              onStartChat={(payload) => handleOpenNewCompanyModal(payload)}
+            />
           )}
         </main>
 
-        {/* Rodapé institucional padrão GIO */}
         <footer className="nao-imprimir border-t border-gray-200/80 bg-white/75 px-6 py-3 text-center text-xs text-gray-500 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/75 dark:text-gray-400">
           Copyright © 2026, Todos os direitos reservados · SEIOP · Governo do Estado do Rio de
           Janeiro · GIO Empresas
         </footer>
       </div>
 
-      {/* Modais React */}
+      {/* Modais */}
       <ModalNovaEmpresa
         open={modalNewCompanyOpen}
+        access={access}
         preselected={preselectedCompany}
         onClose={() => {
           setModalNewCompanyOpen(false);
@@ -403,26 +453,28 @@ export default function App() {
         onSubmit={handleCompanyIntake}
       />
 
-      <ModalEncaminhar
-        open={modalForwardState.open}
-        conversation={activeConversation}
-        initialSector={modalForwardState.sector}
-        initialReason={modalForwardState.reason}
-        onClose={() => setModalForwardState((s) => ({ ...s, open: false }))}
-        onConfirm={handleForwardSector}
-      />
+      {access?.permissions.can_forward_sector && (
+        <ModalEncaminhar
+          open={modalForwardState.open}
+          conversation={activeConversation}
+          initialSector={modalForwardState.sector}
+          initialReason={modalForwardState.reason}
+          onClose={() => setModalForwardState((s) => ({ ...s, open: false }))}
+          onConfirm={handleForwardSector}
+        />
+      )}
 
-      <ModalConcluir
-        open={modalCloseOpen}
-        conversation={activeConversation}
-        onClose={() => setModalCloseOpen(false)}
-        onConfirm={handleCloseTicket}
-      />
+      {access?.permissions.can_close_ticket && (
+        <ModalConcluir
+          open={modalCloseOpen}
+          conversation={activeConversation}
+          onClose={() => setModalCloseOpen(false)}
+          onConfirm={handleCloseTicket}
+        />
+      )}
 
-      {/* Memorando Oficial SEIOP (visível apenas na impressão) */}
       <PrintMemoSeiop conversation={activeConversation} messages={messages} />
 
-      {/* Toast discreto */}
       {toast && (
         <div
           role="status"

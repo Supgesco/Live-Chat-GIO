@@ -488,8 +488,9 @@ class GioIntegrationService
 
     /**
      * Lista paginada de obras & contratos do GIO com a empresa contratada vinculada (somente leitura).
+     * Quando $onlyEmpresaId é informado (perfil empresa), restringe estritamente às obras daquela empresa.
      */
-    public function listProjects(string $search = '', int $page = 1, int $perPage = 20): array
+    public function listProjects(string $search = '', int $page = 1, int $perPage = 20, ?int $onlyEmpresaId = null): array
     {
         $search = trim($search);
         $page = max(1, $page);
@@ -513,6 +514,10 @@ class GioIntegrationService
                 ->join('empresa as e', 'e.id_empresa', '=', 'p.id_empresa')
                 ->leftJoin('municipio as m', 'm.id_municipio', '=', 'p.id_municipio')
                 ->leftJoin('fases as f', 'f.id_fase', '=', 'p.id_fases');
+
+            if ($onlyEmpresaId !== null) {
+                $query->where('p.id_empresa', $onlyEmpresaId);
+            }
 
             if ($search !== '') {
                 $query->where(function ($q) use ($search) {
@@ -585,16 +590,37 @@ class GioIntegrationService
     }
 
     /**
+     * Verifica se uma obra pertence à empresa especificada no banco do GIO.
+     */
+    public function projectBelongsToCompany(int $obraId, int $empresaId): bool
+    {
+        if (!$this->checkDatabaseStatus()['connected']) {
+            return true;
+        }
+
+        try {
+            return DB::connection('gio')
+                ->table('projetos_seiop')
+                ->where('id_obra', $obraId)
+                ->where('id_empresa', $empresaId)
+                ->exists();
+        } catch (Exception $e) {
+            Log::warning("Falha ao validar vínculo obra {$obraId} / empresa {$empresaId}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Mantém busca de contratos compatível para autocompletar por SEI ou número.
      */
-    public function searchContracts(string $term): array
+    public function searchContracts(string $term, ?int $onlyEmpresaId = null): array
     {
         $term = trim($term);
         if ($term === '') {
             return [];
         }
 
-        $projects = $this->listProjects($term, 1, 10);
+        $projects = $this->listProjects($term, 1, 10, $onlyEmpresaId);
         if (!empty($projects['data'])) {
             return array_map(fn ($p) => [
                 'id_obra' => $p['id_obra'],

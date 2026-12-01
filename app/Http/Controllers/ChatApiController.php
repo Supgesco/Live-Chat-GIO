@@ -7,7 +7,9 @@ namespace App\Http\Controllers;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Services\GioAccessService;
 use App\Services\GioIntegrationService;
+use App\Support\GioAccessContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -48,49 +50,94 @@ class ChatApiController extends Controller
     ];
 
     public function __construct(
-        protected GioIntegrationService $gioService
+        protected GioIntegrationService $gioService,
+        protected GioAccessService $accessService,
     ) {
     }
 
+    protected function unauthorizedResponse(): JsonResponse
+    {
+        $portalUrl = rtrim((string) config('services.gio.portal_url', env('GIO_PORTAL_URL', 'https://subtsi.obras.rj.gov.br')), '/');
+
+        return response()->json([
+            'message' => 'Sessão do GIO necessária. Acesse o GIO Empresas a partir do site base do GIO.',
+            'login_url' => "{$portalUrl}/login",
+        ], 401);
+    }
+
+    protected function forbiddenResponse(string $message): JsonResponse
+    {
+        return response()->json(['message' => $message], 403);
+    }
+
     /**
-     * Retorna estado inicial consolidado para a SPA React (conversas, contagens, setores, status GIO e apps do ecossistema).
+     * Retorna estado inicial consolidado para a SPA React, já filtrado pelo perfil de acesso do GIO.
      */
     public function bootstrap(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
         $filtroSetor = (string) $request->query('setor', 'todos');
         $busca = trim((string) $request->query('busca', ''));
 
-        $conversations = $this->queryConversations($filtroSetor, $busca);
+        $conversations = $this->queryConversations($ctx, $filtroSetor, $busca);
+        $gioSummary = $this->buildScopedGioSummary($ctx, false);
+
+        $allApps = $this->gioService->getEcosystemApps();
+        $authorizedApps = array_values(array_filter(
+            $allApps,
+            fn (array $app) => in_array($app['slug'], $ctx->authorizedAppSlugs, true)
+        ));
 
         return response()->json([
+            'access' => $ctx->toArray(),
             'conversations' => $conversations,
-            'counts' => $this->sectorCounts(),
+            'counts' => $this->sectorCounts($ctx),
             'sectors' => self::SECTORS,
-            'gio' => $this->gioService->getIntegrationSummary(),
-            'ecosystem_apps' => $this->gioService->getEcosystemApps(),
+            'gio' => $gioSummary,
+            'ecosystem_apps' => $authorizedApps,
         ]);
     }
 
     /**
-     * Lista atendimentos com filtro por setor e termo de busca.
+     * Lista atendimentos respeitando o isolamento de empresa/setor resolvido no servidor.
      */
     public function index(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
         $filtroSetor = (string) $request->query('setor', 'todos');
         $busca = trim((string) $request->query('busca', ''));
 
         return response()->json([
-            'conversations' => $this->queryConversations($filtroSetor, $busca),
-            'counts' => $this->sectorCounts(),
+            'conversations' => $this->queryConversations($ctx, $filtroSetor, $busca),
+            'counts' => $this->sectorCounts($ctx),
         ]);
     }
 
     /**
-     * Retorna detalhes de um atendimento e todas as suas mensagens com anexos.
+     * Retorna detalhes e mensagens de um atendimento somente se o usuário tiver acesso a ele.
      */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
         $conversation = Conversation::findOrFail($id);
+        if (!$ctx->canViewConversation($conversation)) {
+            return $this->forbiddenResponse(
+                'Acesso negado: você não tem permissão para visualizar este atendimento.'
+            );
+        }
+
         $messages = Message::with('attachments')
             ->where('conversation_id', $conversation->id)
             ->oldest()
@@ -104,32 +151,70 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Empresa cadastrada no GIO entra em contato online -> Ponto de entrada obrigatório SUBFISCO.
+     * Abertura de atendimento (sempre entra na SUBFISCO).
+     * Para perfil Empresa, trava obrigatoriamente na própria empresa autenticada e valida posse da obra.
      */
     public function companyIntake(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'gio_empresa_id' => 'nullable|integer',
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canOpenChat()) {
+            return $this->forbiddenResponse(
+                'Seu perfil setorial não pode abrir novos atendimentos em nome de empresas.'
+            );
+        }
+
+        $rules = [
             'obra_id' => 'nullable|integer',
-            'company_name' => 'required|string|max:255',
-            'cnpj' => 'nullable|string|max:30',
             'processo_sei' => 'nullable|string|max:160',
             'municipio' => 'nullable|string|max:120',
             'contact_person' => 'nullable|string|max:150',
             'subject' => 'nullable|string|max:200',
             'message' => 'required|string|max:5000',
             'attachment' => 'nullable|file|max:25600',
-        ]);
+        ];
+
+        if ($ctx->canOpenForAnyCompany()) {
+            $rules['gio_empresa_id'] = 'nullable|integer';
+            $rules['company_name'] = 'required|string|max:255';
+            $rules['cnpj'] = 'nullable|string|max:30';
+        }
+
+        $validated = $request->validate($rules);
+
+        if ($ctx->isEmpresa()) {
+            // Trava 100% no servidor para a empresa da sessão — ignora qualquer tentativa de fraude no payload
+            $gioEmpresaId = $ctx->empresaId;
+            $companyName = (string) $ctx->empresaNome;
+            $cnpjFormatted = (string) ($ctx->empresaCnpj ?: 'Não informado');
+
+            if (!empty($validated['obra_id']) && $gioEmpresaId !== null) {
+                if (!$this->gioService->projectBelongsToCompany((int) $validated['obra_id'], $gioEmpresaId)) {
+                    return $this->forbiddenResponse(
+                        'A obra selecionada não está vinculada à sua empresa no GIO.'
+                    );
+                }
+            }
+        } else {
+            $gioEmpresaId = $validated['gio_empresa_id'] ?? null;
+            $companyName = (string) $validated['company_name'];
+            $cnpjFormatted = !empty($validated['cnpj'])
+                ? GioIntegrationService::formatCnpj($validated['cnpj'])
+                : 'Não informado';
+        }
 
         $protocol = 'EMP-' . date('Y') . '-' . str_pad((string) random_int(10000, 99999), 5, '0', STR_PAD_LEFT);
         $contactPerson = trim((string) ($validated['contact_person'] ?? '')) ?: 'Representante';
         $subject = trim((string) ($validated['subject'] ?? '')) ?: 'Atendimento Online';
-        $cnpjFormatted = !empty($validated['cnpj']) ? GioIntegrationService::formatCnpj($validated['cnpj']) : 'Não informado';
         $municipio = trim((string) ($validated['municipio'] ?? ''));
+
+        $processoSei = trim((string) ($validated['processo_sei'] ?? '')) ?: null;
 
         $descParts = [
             'CNPJ: ' . $cnpjFormatted,
-            'SEI/Contrato: ' . ($validated['processo_sei'] ?: 'Não informado'),
+            'SEI/Contrato: ' . ($processoSei ?: 'Não informado'),
         ];
         if ($municipio !== '') {
             $descParts[] = 'Município: ' . $municipio;
@@ -137,17 +222,17 @@ class ChatApiController extends Controller
 
         $conversation = Conversation::create([
             'type' => !empty($validated['obra_id']) ? 'obra' : 'direta',
-            'title' => $validated['company_name'],
+            'title' => $companyName,
             'subtitle' => "{$contactPerson} • {$subject}",
             'description' => implode(' | ', $descParts),
             'obra_id' => $validated['obra_id'] ?? null,
-            'gio_empresa_id' => $validated['gio_empresa_id'] ?? null,
-            'cnpj' => !empty($validated['cnpj']) ? $cnpjFormatted : null,
+            'gio_empresa_id' => $gioEmpresaId,
+            'cnpj' => $cnpjFormatted !== 'Não informado' ? $cnpjFormatted : null,
             'municipio' => $municipio !== '' ? $municipio : null,
             'protocol' => $protocol,
             'current_sector' => 'subfisco',
             'status' => 'triagem_subfisco',
-            'processo_sei' => $validated['processo_sei'] ?: null,
+            'processo_sei' => $processoSei,
             'forwarding_history' => [],
         ]);
 
@@ -156,13 +241,13 @@ class ChatApiController extends Controller
             'user_id' => 0,
             'author_name' => 'GIO Empresas — Sistema de Atendimento',
             'author_role' => 'Sistema',
-            'content' => "Protocolo #{$protocol} gerado.\nO primeiro contato da empresa {$validated['company_name']} foi recebido pela SUBFISCO. A equipe realizará a triagem inicial e prestará as orientações técnicas ou encaminhará ao setor competente (Finanças, Projetos, Jurídico ou Protocolo).",
+            'content' => "Protocolo #{$protocol} gerado.\nO primeiro contato da empresa {$companyName} foi recebido pela SUBFISCO. A equipe realizará a triagem inicial e prestará as orientações técnicas ou encaminhará ao setor competente (Finanças, Projetos, Jurídico ou Protocolo).",
         ]);
 
         $companyMsg = Message::create([
             'conversation_id' => $conversation->id,
             'user_id' => 999,
-            'author_name' => "{$contactPerson} ({$validated['company_name']})",
+            'author_name' => "{$contactPerson} ({$companyName})",
             'author_role' => 'Empresa Contratada',
             'content' => $validated['message'],
         ]);
@@ -180,15 +265,27 @@ class ChatApiController extends Controller
         return response()->json([
             'conversation' => $this->serializeConversation($conversation->fresh()),
             'messages' => $messages,
-            'counts' => $this->sectorCounts(),
+            'counts' => $this->sectorCounts($ctx),
         ], 201);
     }
 
     /**
-     * Envia mensagem no atendimento (como Atendente do setor atual ou como Empresa Contratada).
+     * Envia mensagem no atendimento respeitando o papel do remetente (Empresa nunca personifica Atendente).
      */
     public function sendMessage(Request $request, int $id): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $conversation = Conversation::findOrFail($id);
+        if (!$ctx->canViewConversation($conversation)) {
+            return $this->forbiddenResponse(
+                'Acesso negado: você não tem permissão para enviar mensagens neste atendimento.'
+            );
+        }
+
         $validated = $request->validate([
             'content' => 'nullable|string|max:5000',
             'as_company' => 'nullable|boolean',
@@ -199,12 +296,23 @@ class ChatApiController extends Controller
             return response()->json(['message' => 'Informe uma mensagem ou anexe um arquivo.'], 422);
         }
 
-        $conversation = Conversation::findOrFail($id);
-        $setor = strtoupper($conversation->current_sector);
-        $asCompany = $request->boolean('as_company');
+        $setor = strtoupper((string) $conversation->current_sector);
+
+        // Regra estrita de identidade:
+        // - Empresa SEMPRE envia como Empresa (ignora as_company=0)
+        // - Staff SEMPRE envia como Atendente do setor (exceto se admin em simulação optar por testar)
+        if ($ctx->isEmpresa()) {
+            $asCompany = true;
+        } elseif ($ctx->isAdmin() && $ctx->simulationEnabled) {
+            $asCompany = $request->boolean('as_company');
+        } else {
+            $asCompany = false;
+        }
 
         if ($asCompany) {
-            $authorName = $conversation->subtitle ? trim(explode('•', $conversation->subtitle)[0]) : $conversation->title;
+            $authorName = $conversation->subtitle
+                ? trim(explode('•', $conversation->subtitle)[0]) . " ({$conversation->title})"
+                : $conversation->title;
             $authorRole = 'Empresa Contratada';
             $userId = 999;
         } else {
@@ -218,7 +326,8 @@ class ChatApiController extends Controller
             'user_id' => $userId,
             'author_name' => $authorName,
             'author_role' => $authorRole,
-            'content' => trim((string) ($validated['content'] ?? '')) ?: ($asCompany ? 'Documento enviado pela empresa.' : 'Arquivo enviado pelo atendente.'),
+            'content' => trim((string) ($validated['content'] ?? ''))
+                ?: ($asCompany ? 'Documento enviado pela empresa.' : 'Arquivo enviado pelo atendente.'),
         ]);
 
         if ($request->hasFile('attachment')) {
@@ -235,17 +344,28 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Encaminha atendimento da SUBFISCO (ou setor atual) para outro setor SEIOP com trilha de auditoria.
+     * Encaminha atendimento entre setores SEIOP (bloqueado para Empresas).
      */
     public function forwardSector(Request $request, int $id): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $conversation = Conversation::findOrFail($id);
+        if (!$ctx->canForwardSector() || !$ctx->canViewConversation($conversation)) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas servidores autorizados da SEIOP podem encaminhar atendimentos entre setores.'
+            );
+        }
+
         $validated = $request->validate([
             'target_sector' => 'required|string|in:subfisco,financas,projetos,juridico,protocolo',
             'reason' => 'required|string|max:1000',
         ]);
 
-        $conversation = Conversation::findOrFail($id);
-        $origem = strtoupper($conversation->current_sector);
+        $origem = strtoupper((string) $conversation->current_sector);
         $destinoNome = self::SECTORS[$validated['target_sector']]['nome'] ?? strtoupper($validated['target_sector']);
 
         $history = $conversation->forwarding_history ?: [];
@@ -275,22 +395,34 @@ class ChatApiController extends Controller
         return response()->json([
             'conversation' => $this->serializeConversation($conversation->fresh()),
             'audit_message' => $this->serializeMessage($auditMsg),
-            'counts' => $this->sectorCounts(),
+            'counts' => $this->sectorCounts($ctx),
         ]);
     }
 
     /**
-     * Encerra / conclui atendimento registrando despacho final na auditoria.
+     * Encerra / conclui atendimento (bloqueado para Empresas).
      */
     public function closeTicket(Request $request, int $id): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $conversation = Conversation::findOrFail($id);
+        if (!$ctx->canCloseTicket() || !$ctx->canViewConversation($conversation)) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas servidores autorizados podem concluir atendimentos.'
+            );
+        }
+
         $validated = $request->validate([
             'resolution_notes' => 'nullable|string|max:1000',
         ]);
 
-        $conversation = Conversation::findOrFail($id);
-        $setor = strtoupper($conversation->current_sector);
-        $notes = trim((string) ($validated['resolution_notes'] ?? '')) ?: 'Demanda atendida e orientações prestadas à empresa contratada.';
+        $setor = strtoupper((string) $conversation->current_sector);
+        $notes = trim((string) ($validated['resolution_notes'] ?? ''))
+            ?: 'Demanda atendida e orientações prestadas à empresa contratada.';
 
         $conversation->update([
             'status' => 'concluido',
@@ -307,41 +439,96 @@ class ChatApiController extends Controller
         return response()->json([
             'conversation' => $this->serializeConversation($conversation->fresh()),
             'audit_message' => $this->serializeMessage($auditMsg),
-            'counts' => $this->sectorCounts(),
+            'counts' => $this->sectorCounts($ctx),
         ]);
     }
 
     /**
-     * Limpa atendimentos para reinício de testes.
+     * Limpa atendimentos (somente Administrador GIO).
      */
-    public function clearAll(): JsonResponse
+    public function clearAll(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canClearAll()) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas administradores do GIO podem limpar o histórico de testes.'
+            );
+        }
+
         MessageAttachment::truncate();
         Message::truncate();
         Conversation::truncate();
 
         return response()->json([
             'conversations' => [],
-            'counts' => $this->sectorCounts(),
+            'counts' => $this->sectorCounts($ctx),
         ]);
     }
 
     /**
      * Status da conexão com o PostgreSQL e API do GIO.
      */
-    public function gioStatus(): JsonResponse
+    public function gioStatus(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $allApps = $this->gioService->getEcosystemApps();
+        $authorizedApps = array_values(array_filter(
+            $allApps,
+            fn (array $app) => in_array($app['slug'], $ctx->authorizedAppSlugs, true)
+        ));
+
         return response()->json([
-            'gio' => $this->gioService->getIntegrationSummary(true),
-            'ecosystem_apps' => $this->gioService->getEcosystemApps(),
+            'access' => $ctx->toArray(),
+            'gio' => $this->buildScopedGioSummary($ctx, true),
+            'ecosystem_apps' => $authorizedApps,
         ]);
     }
 
     /**
-     * Lista paginada de TODAS as empresas cadastradas no GIO (db_sgo_homo.empresa).
+     * Retorna resumo de integração GIO mascarando métricas globais para o perfil Empresa.
+     */
+    protected function buildScopedGioSummary(GioAccessContext $ctx, bool $forceRefresh = false): array
+    {
+        $gioSummary = $this->gioService->getIntegrationSummary($forceRefresh);
+
+        if ($ctx->isEmpresa()) {
+            $ownProjectsCount = $ctx->empresaId
+                ? count($this->gioService->getCompanyProjects($ctx->empresaId))
+                : 0;
+            $gioSummary['stats'] = [
+                'total_empresas' => 1,
+                'total_projetos' => $ownProjectsCount,
+                'total_contratos' => $ownProjectsCount,
+                'total_municipios' => 0,
+                'live' => $gioSummary['database']['connected'],
+            ];
+        }
+
+        return $gioSummary;
+    }
+
+    /**
+     * Lista paginada de empresas do GIO (restrito a SUBFISCO e Admin — bloqueado para Empresas).
      */
     public function gioCompanies(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canViewCompaniesDirectory()) {
+            return $this->forbiddenResponse(
+                'Acesso restrito: empresas não podem visualizar o cadastro ou atendimentos de outras empresas.'
+            );
+        }
+
         $search = (string) $request->query('q', '');
         $page = max(1, (int) $request->query('page', 1));
         $perPage = min(100, max(6, (int) $request->query('per_page', 24)));
@@ -350,47 +537,79 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Obras e contratos vinculados a uma empresa específica do GIO.
+     * Obras e contratos vinculados a uma empresa do GIO (Empresa só acessa o próprio ID).
      */
-    public function gioCompanyProjects(int $empresaId): JsonResponse
+    public function gioCompanyProjects(Request $request, int $empresaId): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if ($ctx->isEmpresa() && $ctx->empresaId !== $empresaId) {
+            return $this->forbiddenResponse(
+                'Acesso negado: sua empresa só pode consultar obras vinculadas ao próprio cadastro.'
+            );
+        }
+
         return response()->json([
             'projects' => $this->gioService->getCompanyProjects($empresaId),
         ]);
     }
 
     /**
-     * Lista paginada de obras & contratos do GIO (projetos_seiop + empresa + municipio + fases).
+     * Lista paginada de obras & contratos do GIO (filtrado automaticamente para a própria empresa se perfil=empresa).
      */
     public function gioProjects(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
         $search = (string) $request->query('q', '');
         $page = max(1, (int) $request->query('page', 1));
         $perPage = min(50, max(5, (int) $request->query('per_page', 20)));
+        $onlyEmpresaId = $ctx->isEmpresa() ? $ctx->empresaId : null;
 
-        return response()->json($this->gioService->listProjects($search, $page, $perPage));
+        return response()->json($this->gioService->listProjects($search, $page, $perPage, $onlyEmpresaId));
     }
 
     /**
-     * Busca contratos e obras do GIO para preenchimento rápido.
+     * Busca contratos do GIO (filtrado automaticamente para a própria empresa se perfil=empresa).
      */
     public function gioContracts(Request $request): JsonResponse
     {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
         $term = (string) $request->query('q', '');
+        $onlyEmpresaId = $ctx->isEmpresa() ? $ctx->empresaId : null;
 
         return response()->json([
-            'results' => array_values($this->gioService->searchContracts($term)),
+            'results' => array_values($this->gioService->searchContracts($term, $onlyEmpresaId)),
         ]);
     }
 
     /**
-     * Visualização/download seguro de anexo.
+     * Visualização/download seguro de anexo — exige permissão sobre o atendimento dono do arquivo.
      */
-    public function downloadAttachment(int $id): BinaryFileResponse
+    public function downloadAttachment(Request $request, int $id): BinaryFileResponse
     {
-        $attachment = MessageAttachment::findOrFail($id);
-        $fullPath = storage_path('app/public/' . $attachment->file_path);
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            abort(401, 'Sessão GIO necessária para acessar anexos.');
+        }
 
+        $attachment = MessageAttachment::with('message.conversation')->findOrFail($id);
+        $conversation = $attachment->message?->conversation;
+
+        if (!$conversation || !$ctx->canViewConversation($conversation)) {
+            abort(403, 'Acesso negado: você não tem permissão para acessar este anexo.');
+        }
+
+        $fullPath = storage_path('app/public/' . $attachment->file_path);
         if (!file_exists($fullPath)) {
             abort(404, 'Arquivo não localizado no servidor.');
         }
@@ -400,9 +619,12 @@ class ChatApiController extends Controller
         ]);
     }
 
-    protected function queryConversations(string $filtroSetor, string $busca): array
+    protected function queryConversations(GioAccessContext $ctx, string $filtroSetor, string $busca): array
     {
         $query = Conversation::with(['messages' => fn ($q) => $q->latest()->limit(1)])->latest('updated_at');
+
+        // Aplica isolamento obrigatório de empresa / setor
+        $ctx->applyConversationScope($query);
 
         if ($filtroSetor !== '' && $filtroSetor !== 'todos') {
             $query->where('current_sector', $filtroSetor);
@@ -425,15 +647,17 @@ class ChatApiController extends Controller
             ->all();
     }
 
-    protected function sectorCounts(): array
+    protected function sectorCounts(GioAccessContext $ctx): array
     {
+        $base = fn () => $ctx->applyConversationScope(Conversation::query());
+
         return [
-            'todos' => Conversation::count(),
-            'subfisco' => Conversation::where('current_sector', 'subfisco')->count(),
-            'financas' => Conversation::where('current_sector', 'financas')->count(),
-            'projetos' => Conversation::where('current_sector', 'projetos')->count(),
-            'juridico' => Conversation::where('current_sector', 'juridico')->count(),
-            'protocolo' => Conversation::where('current_sector', 'protocolo')->count(),
+            'todos' => $base()->count(),
+            'subfisco' => $base()->where('current_sector', 'subfisco')->count(),
+            'financas' => $base()->where('current_sector', 'financas')->count(),
+            'projetos' => $base()->where('current_sector', 'projetos')->count(),
+            'juridico' => $base()->where('current_sector', 'juridico')->count(),
+            'protocolo' => $base()->where('current_sector', 'protocolo')->count(),
         ];
     }
 

@@ -5,13 +5,81 @@ import type {
   Conversation,
   EcosystemApp,
   FilterSectorKey,
+  GioAccessContext,
   GioCompany,
   GioProject,
   GioSummary,
   PaginatedResponse,
   SectorCounts,
   SectorKey,
+  SimulationState,
 } from '@/types';
+
+const SIM_STORAGE_KEY = 'gio_empresas_sim_profile';
+const TOKEN_STORAGE_KEY = 'token';
+
+/**
+ * Captura token Sanctum passado via redirecionamento do site base do GIO (?token=...)
+ * e remove imediatamente o parâmetro da URL para segurança.
+ */
+export function captureRedirectToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    const urlToken = url.searchParams.get('token');
+    if (urlToken) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, urlToken);
+      url.searchParams.delete('token');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
+  } catch {
+    // Ignora caso URL não seja manipulável
+  }
+}
+
+export function getGioToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function clearGioToken(): void {
+  if (typeof window === 'undefined') return;
+  sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+}
+
+export function loadSimulationState(): SimulationState {
+  if (typeof window === 'undefined') return { profile: 'subfisco' };
+  try {
+    const raw = localStorage.getItem(SIM_STORAGE_KEY);
+    if (!raw) return { profile: 'subfisco' };
+    const parsed = JSON.parse(raw) as SimulationState;
+    return parsed?.profile ? parsed : { profile: 'subfisco' };
+  } catch {
+    return { profile: 'subfisco' };
+  }
+}
+
+export function saveSimulationState(sim: SimulationState): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(sim));
+}
+
+/**
+ * Monta URL autenticada de anexo (preservando token ou simulação ativa).
+ */
+export function buildAttachmentUrl(baseUrl: string): string {
+  const token = getGioToken();
+  const sim = loadSimulationState();
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  if (token) {
+    return `${baseUrl}${sep}token=${encodeURIComponent(token)}`;
+  }
+  const params = new URLSearchParams({ sim_profile: sim.profile });
+  if (sim.profile === 'empresa' && sim.empresaId) {
+    params.set('sim_empresa_id', String(sim.empresaId));
+  }
+  return `${baseUrl}${sep}${params.toString()}`;
+}
 
 const http = axios.create({
   baseURL: '/api/v1',
@@ -19,6 +87,21 @@ const http = axios.create({
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
   },
+});
+
+// Interceptor: injeta automaticamente o token real do GIO (ou headers de simulação em local/homologação)
+http.interceptors.request.use((config) => {
+  const token = getGioToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  } else {
+    const sim = loadSimulationState();
+    config.headers['X-GIO-Sim-Profile'] = sim.profile;
+    if (sim.profile === 'empresa' && sim.empresaId) {
+      config.headers['X-GIO-Sim-Empresa-Id'] = String(sim.empresaId);
+    }
+  }
+  return config;
 });
 
 export const chatApi = {
@@ -102,7 +185,11 @@ export const chatApi = {
     return data;
   },
 
-  async getGioStatus(): Promise<{ gio: GioSummary; ecosystem_apps: EcosystemApp[] }> {
+  async getGioStatus(): Promise<{
+    access: GioAccessContext;
+    gio: GioSummary;
+    ecosystem_apps: EcosystemApp[];
+  }> {
     const { data } = await http.get('/gio/status');
     return data;
   },

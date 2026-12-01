@@ -1,6 +1,53 @@
 export type SectorKey = 'subfisco' | 'financas' | 'projetos' | 'juridico' | 'protocolo';
 export type FilterSectorKey = 'todos' | SectorKey;
 export type ActiveView = 'chat' | 'empresas' | 'obras';
+export type AccessProfileType = 'admin' | 'subfisco' | 'setor' | 'empresa';
+export type SimProfileKey =
+  | 'subfisco'
+  | 'admin'
+  | 'financas'
+  | 'projetos'
+  | 'juridico'
+  | 'protocolo'
+  | 'empresa';
+
+export interface AccessPermissions {
+  can_view_all_conversations: boolean;
+  can_view_sector_queue: boolean;
+  can_open_for_any_company: boolean;
+  can_open_chat: boolean;
+  can_forward_sector: boolean;
+  can_close_ticket: boolean;
+  can_clear_all: boolean;
+  can_view_companies_directory: boolean;
+  can_view_all_projects: boolean;
+  can_view_own_projects: boolean;
+  can_send_as_attendant: boolean;
+  can_send_as_company: boolean;
+}
+
+export interface GioAccessContext {
+  authenticated: boolean;
+  source: 'sanctum_token' | 'gio_api' | 'simulation' | 'guest' | string;
+  profile: AccessProfileType;
+  role_label: string;
+  actor_display_name: string;
+  user_id: number | null;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+  } | null;
+  allowed_sectors: SectorKey[];
+  authorized_apps: string[];
+  simulation_enabled: boolean;
+  permissions: AccessPermissions;
+}
+
+export interface SimulationState {
+  profile: SimProfileKey;
+  empresaId?: number;
+}
 
 export interface SectorInfo {
   id: SectorKey;
@@ -153,6 +200,7 @@ export interface PaginatedResponse<T> {
 }
 
 export interface BootstrapResponse {
+  access: GioAccessContext;
   conversations: Conversation[];
   counts: SectorCounts;
   sectors: Record<SectorKey, SectorInfo>;

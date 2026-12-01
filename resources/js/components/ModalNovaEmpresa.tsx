@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { chatApi } from '@/api/chatApi';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
-import type { GioCompany, GioProject, PreselectedCompanyPayload } from '@/types';
+import type {
+  GioAccessContext,
+  GioCompany,
+  GioProject,
+  PreselectedCompanyPayload,
+} from '@/types';
 
 const SUBJECT_OPTIONS: SelectOption[] = [
   { value: 'Dúvida sobre Medição / Pagamento', label: 'Dúvida sobre Medição / Pagamento' },
@@ -13,6 +18,7 @@ const SUBJECT_OPTIONS: SelectOption[] = [
 
 interface ModalNovaEmpresaProps {
   open: boolean;
+  access: GioAccessContext | null;
   preselected: PreselectedCompanyPayload | null;
   onClose: () => void;
   onSubmit: (formData: FormData) => Promise<void>;
@@ -20,10 +26,13 @@ interface ModalNovaEmpresaProps {
 
 export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   open,
+  access,
   preselected,
   onClose,
   onSubmit,
 }) => {
+  const isEmpresaProfile = access?.profile === 'empresa' && Boolean(access.empresa);
+
   const [gioEmpresaId, setGioEmpresaId] = useState<number | null>(null);
   const [obraId, setObraId] = useState<number | null>(null);
   const [companyName, setCompanyName] = useState('');
@@ -36,19 +45,31 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Busca ao vivo nas 118+ empresas cadastradas no banco do GIO
   const [companySearch, setCompanySearch] = useState('');
   const [gioCompanies, setGioCompanies] = useState<GioCompany[]>([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Obras/contratos reais da empresa selecionada no GIO
   const [companyProjects, setCompanyProjects] = useState<GioProject[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
 
-  // Carrega dados pré-selecionados (ex.: ao clicar "Iniciar Chat" no Diretório de Empresas ou Obras)
+  // Inicializa campos respeitando o bloqueio de perfil Empresa
   useEffect(() => {
     if (!open) return;
+
+    if (isEmpresaProfile && access?.empresa) {
+      setGioEmpresaId(access.empresa.id_empresa);
+      setCompanyName(access.empresa.nome_empresa);
+      setCompanySearch(access.empresa.nome_empresa);
+      setCnpj(access.empresa.cnpj);
+      setObraId(preselected?.obra_id ?? null);
+      setProcessoSei(preselected?.processo_sei ?? '');
+      setMunicipio(preselected?.municipio ?? '');
+      if (preselected?.subject) setSubject(preselected.subject);
+      setDropdownOpen(false);
+      return;
+    }
+
     if (preselected) {
       setGioEmpresaId(preselected.gio_empresa_id ?? null);
       setObraId(preselected.obra_id ?? null);
@@ -69,11 +90,14 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       setMunicipio('');
       setCompanyProjects([]);
     }
-  }, [open, preselected]);
+  }, [open, preselected, isEmpresaProfile, access?.empresa]);
 
-  // Busca empresas no banco PostgreSQL do GIO conforme digitação
+  // Busca empresas no GIO (apenas para SUBFISCO / Admin; empresas nunca consultam outras empresas)
   useEffect(() => {
-    if (!open) return;
+    if (!open || isEmpresaProfile) {
+      setGioCompanies([]);
+      return;
+    }
     const timer = window.setTimeout(async () => {
       try {
         setLoadingCompanies(true);
@@ -87,9 +111,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     }, 220);
 
     return () => window.clearTimeout(timer);
-  }, [companySearch, open]);
+  }, [companySearch, open, isEmpresaProfile]);
 
-  // Busca obras reais vinculadas quando uma empresa do GIO é selecionada
+  // Carrega obras reais vinculadas à empresa selecionada (ou da própria empresa autenticada)
   useEffect(() => {
     if (!open || !gioEmpresaId) {
       setCompanyProjects([]);
@@ -145,7 +169,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const finalName = (companyName || companySearch).trim();
+    const finalName = isEmpresaProfile
+      ? (access?.empresa?.nome_empresa ?? companyName)
+      : (companyName || companySearch).trim();
     if (!finalName || !message.trim() || submitting) return;
 
     setSubmitting(true);
@@ -183,7 +209,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
                 GIO Empresas · Iniciar Atendimento com a SUBFISCO
               </h3>
               <p className="text-[10.5px] text-sky-200/90">
-                Integrado ao cadastro oficial de empresas do banco do GIO
+                {isEmpresaProfile
+                  ? 'Canal autenticado diretamente pela sua sessão do GIO'
+                  : 'Integrado ao cadastro oficial de empresas do banco do GIO'}
               </p>
             </div>
           </div>
@@ -198,76 +226,93 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 p-5">
-          {/* Seletor de Empresa cadastrada no banco PostgreSQL do GIO */}
-          <div className="relative">
-            <label className="mb-1 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-              <span>Empresa Cadastrada no GIO (Razão Social ou CNPJ) *</span>
-              {loadingCompanies && (
-                <span className="text-[10px] font-medium text-[#005a92] dark:text-sky-400">
-                  <i className="bi bi-arrow-repeat mr-1 animate-spin" />
-                  Consultando GIO…
+          {/* Empresa travada automaticamente quando perfil = empresa; pesquisável para SUBFISCO/Admin */}
+          {isEmpresaProfile && access?.empresa ? (
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  <i className="bi bi-lock-fill mr-1" />
+                  Empresa Autenticada pelo GIO
                 </span>
-              )}
-            </label>
-            <input
-              type="text"
-              required
-              value={companySearch}
-              onFocus={() => setDropdownOpen(true)}
-              onChange={(e) => {
-                setCompanySearch(e.target.value);
-                setCompanyName(e.target.value);
-                setGioEmpresaId(null);
-                setDropdownOpen(true);
-              }}
-              placeholder="Clique ou digite o nome / CNPJ da empresa no GIO…"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
-            />
-
-            {dropdownOpen && gioCompanies.length > 0 && (
-              <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-white shadow-2xl ring-1 ring-black/20 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:ring-black/10">
-                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300 dark:text-slate-500">
-                  Empresas cadastradas no GIO (db_sgo_homo)
-                </div>
-                {gioCompanies.map((emp) => (
-                  <button
-                    key={emp.id_empresa}
-                    type="button"
-                    onClick={() => selectGioCompany(emp)}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-slate-800 dark:hover:bg-sky-50 cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-bold text-white dark:text-slate-900">
-                        {emp.nome_empresa}
-                      </p>
-                      <p className="font-mono text-[10px] text-slate-300 dark:text-slate-600">
-                        CNPJ: {emp.cnpj}
-                        {emp.municipios.length > 0 ? ` · ${emp.municipios[0]}` : ''}
-                      </p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200 dark:bg-sky-100 dark:text-[#005a92]">
-                      {emp.total_obras} {emp.total_obras === 1 ? 'obra' : 'obras'}
-                    </span>
-                  </button>
-                ))}
+                <span className="font-mono text-[10.5px] font-semibold text-emerald-800 dark:text-emerald-200">
+                  CNPJ: {access.empresa.cnpj}
+                </span>
               </div>
-            )}
-          </div>
+              <p className="mt-1 text-xs font-extrabold text-slate-900 dark:text-white">
+                {access.empresa.nome_empresa}
+              </p>
+            </div>
+          ) : (
+            <div className="relative">
+              <label className="mb-1 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span>Empresa Cadastrada no GIO (Razão Social ou CNPJ) *</span>
+                {loadingCompanies && (
+                  <span className="text-[10px] font-medium text-[#005a92] dark:text-sky-400">
+                    <i className="bi bi-arrow-repeat mr-1 animate-spin" />
+                    Consultando GIO…
+                  </span>
+                )}
+              </label>
+              <input
+                type="text"
+                required
+                value={companySearch}
+                onFocus={() => setDropdownOpen(true)}
+                onChange={(e) => {
+                  setCompanySearch(e.target.value);
+                  setCompanyName(e.target.value);
+                  setGioEmpresaId(null);
+                  setDropdownOpen(true);
+                }}
+                placeholder="Clique ou digite o nome / CNPJ da empresa no GIO…"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+              />
 
-          {/* Seletor automático de obras/contratos reais da empresa selecionada no GIO */}
+              {dropdownOpen && gioCompanies.length > 0 && (
+                <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-white shadow-2xl ring-1 ring-black/20 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:ring-black/10">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300 dark:text-slate-500">
+                    Empresas cadastradas no GIO (db_sgo_homo)
+                  </div>
+                  {gioCompanies.map((emp) => (
+                    <button
+                      key={emp.id_empresa}
+                      type="button"
+                      onClick={() => selectGioCompany(emp)}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-slate-800 dark:hover:bg-sky-50 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-white dark:text-slate-900">
+                          {emp.nome_empresa}
+                        </p>
+                        <p className="font-mono text-[10px] text-slate-300 dark:text-slate-600">
+                          CNPJ: {emp.cnpj}
+                          {emp.municipios.length > 0 ? ` · ${emp.municipios[0]}` : ''}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200 dark:bg-sky-100 dark:text-[#005a92]">
+                        {emp.total_obras} {emp.total_obras === 1 ? 'obra' : 'obras'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Seletor de obras/contratos da própria empresa */}
           {gioEmpresaId && (
             <div className="rounded-xl border border-sky-200/80 bg-sky-50/70 p-3 dark:border-sky-900/60 dark:bg-sky-950/30">
               <label className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-[#005a92] dark:text-sky-300">
                 <span>
                   <i className="bi bi-cone-striped mr-1" />
-                  Vincular Obra / Contrato do GIO ({companyProjects.length} disponíveis)
+                  Vincular Obra / Contrato ({companyProjects.length} disponíveis)
                 </span>
                 {loadingProjects && <i className="bi bi-arrow-repeat animate-spin" />}
               </label>
               <SelectGio
                 value={obraId ? String(obraId) : ''}
                 onChange={handleSelectProject}
-                placeholder="— Selecione uma obra/contrato da empresa (opcional) —"
+                placeholder="— Selecione uma obra/contrato (opcional) —"
                 options={[
                   { value: '', label: '— Nenhuma obra específica (atendimento geral) —' },
                   ...companyProjects.map((p) => ({
@@ -283,20 +328,22 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                CNPJ
-              </label>
-              <input
-                type="text"
-                value={cnpj}
-                onChange={(e) => setCnpj(e.target.value)}
-                placeholder="00.000.000/0001-00"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
-              />
-            </div>
+            {!isEmpresaProfile && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  CNPJ
+                </label>
+                <input
+                  type="text"
+                  value={cnpj}
+                  onChange={(e) => setCnpj(e.target.value)}
+                  placeholder="00.000.000/0001-00"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+                />
+              </div>
+            )}
 
-            <div>
+            <div className={isEmpresaProfile ? 'sm:col-span-2' : ''}>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Processo SEI / Contrato
               </label>
@@ -328,11 +375,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Assunto Inicial
               </label>
-              <SelectGio
-                value={subject}
-                onChange={setSubject}
-                options={SUBJECT_OPTIONS}
-              />
+              <SelectGio value={subject} onChange={setSubject} options={SUBJECT_OPTIONS} />
             </div>
           </div>
 

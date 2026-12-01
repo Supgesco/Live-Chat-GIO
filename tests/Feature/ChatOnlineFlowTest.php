@@ -6,12 +6,20 @@ namespace Tests\Feature;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\MessageAttachment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ChatOnlineFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Por padrão nos testes de fluxo, ativa a simulação controlada de perfis do GIO
+        config()->set('services.gio.access_simulation', true);
+    }
 
     public function test_spa_react_gio_empresas_renderiza_com_sucesso(): void
     {
@@ -22,12 +30,32 @@ class ChatOnlineFlowTest extends TestCase
         $response->assertSee('<div id="root"', false);
     }
 
-    public function test_api_bootstrap_retorna_estrutura_ecossistema_e_setores_gio(): void
+    public function test_bloqueia_acesso_sem_sessao_gio_quando_simulacao_desligada(): void
     {
-        $response = $this->getJson('/api/v1/chat/bootstrap');
+        config()->set('services.gio.access_simulation', false);
+
+        $res = $this->getJson('/api/v1/chat/bootstrap');
+        $res->assertStatus(401);
+        $res->assertJsonStructure(['message', 'login_url']);
+
+        $this->getJson('/api/v1/chat/conversations')->assertStatus(401);
+        $this->getJson('/api/v1/gio/companies')->assertStatus(401);
+        $this->getJson('/api/v1/gio/projects')->assertStatus(401);
+        $this->postJson('/api/v1/chat/company-intake', ['message' => 'Teste'])->assertStatus(401);
+        $this->get('/atendimento/anexo/1')->assertStatus(401);
+    }
+
+    public function test_api_bootstrap_retorna_estrutura_ecossistema_acesso_e_setores_gio(): void
+    {
+        $response = $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'subfisco',
+        ])->getJson('/api/v1/chat/bootstrap');
 
         $response->assertStatus(200);
+        $response->assertJsonPath('access.profile', 'subfisco');
+        $response->assertJsonPath('access.permissions.can_view_all_conversations', true);
         $response->assertJsonStructure([
+            'access' => ['authenticated', 'source', 'profile', 'role_label', 'permissions'],
             'conversations',
             'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
             'sectors' => ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
@@ -52,7 +80,9 @@ class ChatOnlineFlowTest extends TestCase
             'message' => 'Solicito confirmação do ateste da medição da obra de contenção de encosta.',
         ];
 
-        $response = $this->postJson('/api/v1/chat/company-intake', $payload);
+        $response = $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'subfisco',
+        ])->postJson('/api/v1/chat/company-intake', $payload);
 
         $response->assertStatus(201);
         $response->assertJsonPath('conversation.title', 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA');
@@ -87,7 +117,9 @@ class ChatOnlineFlowTest extends TestCase
         ]);
 
         // 1. Atendente SUBFISCO responde
-        $msgRes = $this->postJson("/api/v1/chat/conversations/{$conv->id}/messages", [
+        $msgRes = $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'subfisco',
+        ])->postJson("/api/v1/chat/conversations/{$conv->id}/messages", [
             'content' => 'Recebemos o pedido de medição. Encaminhando ao setor competente.',
             'as_company' => false,
         ]);
@@ -95,7 +127,9 @@ class ChatOnlineFlowTest extends TestCase
         $msgRes->assertJsonPath('message.author_name', 'Atendente (SUBFISCO)');
 
         // 2. SUBFISCO encaminha para Finanças
-        $fwdRes = $this->postJson("/api/v1/chat/conversations/{$conv->id}/forward", [
+        $fwdRes = $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'subfisco',
+        ])->postJson("/api/v1/chat/conversations/{$conv->id}/forward", [
             'target_sector' => 'financas',
             'reason' => 'Necessária conferência de saldo de empenho e SIAFE.',
         ]);
@@ -110,21 +144,229 @@ class ChatOnlineFlowTest extends TestCase
         $this->assertEquals('Atendente SUBFISCO', $conv->forwarding_history[0]['attendant_name']);
 
         // 3. Setor de Finanças conclui atendimento
-        $closeRes = $this->postJson("/api/v1/chat/conversations/{$conv->id}/close", [
+        $closeRes = $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'financas',
+        ])->postJson("/api/v1/chat/conversations/{$conv->id}/close", [
             'resolution_notes' => 'Pagamento liquidado no SIAFE.',
         ]);
         $closeRes->assertStatus(200);
         $closeRes->assertJsonPath('conversation.status', 'concluido');
     }
 
-    public function test_endpoint_empresas_e_obras_gio_respondem_com_estrutura_paginada(): void
+    public function test_empresa_so_visualiza_seus_proprios_atendimentos_e_nao_acessa_outras_empresas(): void
     {
-        $empRes = $this->getJson('/api/v1/gio/companies');
+        $convMarenge = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Engenheiro • Medição',
+            'gio_empresa_id' => 75,
+            'obra_id' => 375,
+            'cnpj' => '19.304.206/0001-33',
+            'protocol' => 'EMP-2026-10001',
+            'current_sector' => 'financas',
+            'status' => 'encaminhado',
+        ]);
+
+        $convEnex = Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Engenharia • Vistoria',
+            'gio_empresa_id' => 52,
+            'obra_id' => 372,
+            'cnpj' => '03.647.469/0001-05',
+            'protocol' => 'EMP-2026-10002',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        $msgEnex = Message::create([
+            'conversation_id' => $convEnex->id,
+            'user_id' => 999,
+            'author_name' => 'ENEX CONSTRUÇÕES LTDA',
+            'author_role' => 'Empresa Contratada',
+            'content' => 'Planilha sigilosa da ENEX.',
+        ]);
+
+        $attEnex = MessageAttachment::create([
+            'message_id' => $msgEnex->id,
+            'file_name' => 'planilha_enex.pdf',
+            'file_type' => 'pdf',
+            'file_size' => '120 KB',
+            'file_path' => 'chat_attachments/inexistente.pdf',
+        ]);
+
+        $headersMarenge = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        // 1. Bootstrap retorna APENAS o chat da MARENGE (jamais ENEX) e mascara estatísticas globais
+        $boot = $this->withHeaders($headersMarenge)->getJson('/api/v1/chat/bootstrap');
+        $boot->assertStatus(200);
+        $boot->assertJsonPath('access.profile', 'empresa');
+        $boot->assertJsonPath('access.empresa.id_empresa', 75);
+        $boot->assertJsonPath('access.permissions.can_view_all_conversations', false);
+        $boot->assertJsonPath('access.permissions.can_view_companies_directory', false);
+        $boot->assertJsonPath('access.permissions.can_forward_sector', false);
+        $boot->assertJsonPath('access.permissions.can_close_ticket', false);
+        $boot->assertJsonPath('counts.todos', 1);
+        $boot->assertJsonPath('gio.stats.total_empresas', 1);
+        $boot->assertJsonCount(1, 'conversations');
+        $boot->assertJsonPath('conversations.0.id', $convMarenge->id);
+
+        // 2. Listagem direta também filtra apenas a empresa autenticada
+        $list = $this->withHeaders($headersMarenge)->getJson('/api/v1/chat/conversations?setor=todos');
+        $list->assertStatus(200);
+        $list->assertJsonCount(1, 'conversations');
+        $list->assertJsonPath('conversations.0.gio_empresa_id', 75);
+
+        // 3. Pode ler seu próprio chat
+        $this->withHeaders($headersMarenge)
+            ->getJson("/api/v1/chat/conversations/{$convMarenge->id}")
+            ->assertStatus(200);
+
+        // 4. BLOQUEADO (403) ao tentar abrir, responder ou baixar anexo do chat da outra empresa (ENEX)
+        $this->withHeaders($headersMarenge)
+            ->getJson("/api/v1/chat/conversations/{$convEnex->id}")
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->postJson("/api/v1/chat/conversations/{$convEnex->id}/messages", ['content' => 'Tentativa indevida'])
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->get(route('chat.attachment.download', $attEnex->id))
+            ->assertStatus(403);
+
+        // 5. BLOQUEADO (403) em ações internas de servidor (encaminhar, concluir, limpar, diretório de empresas, obras de terceiros)
+        $this->withHeaders($headersMarenge)
+            ->postJson("/api/v1/chat/conversations/{$convMarenge->id}/forward", [
+                'target_sector' => 'juridico',
+                'reason' => 'Tentativa de empresa',
+            ])
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->postJson("/api/v1/chat/conversations/{$convMarenge->id}/close", [
+                'resolution_notes' => 'Tentativa de empresa',
+            ])
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->postJson('/api/v1/chat/conversations/clear')
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->getJson('/api/v1/gio/companies')
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->getJson('/api/v1/gio/companies/52/projects')
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->getJson('/api/v1/gio/companies/75/projects')
+            ->assertStatus(200);
+
+        // 6. Anti-fraude: mesmo tentando forjar gio_empresa_id=52 na abertura, servidor trava na empresa 75
+        $intake = $this->withHeaders($headersMarenge)->postJson('/api/v1/chat/company-intake', [
+            'gio_empresa_id' => 52,
+            'company_name' => 'ENEX CONSTRUÇÕES LTDA',
+            'cnpj' => '03647469000105',
+            'subject' => 'Dúvida Geral',
+            'message' => 'Abertura autenticada pela empresa MARENGE.',
+        ]);
+        $intake->assertStatus(201);
+        $intake->assertJsonPath('conversation.gio_empresa_id', 75);
+        $this->assertStringContainsString('MARENGE', (string) $intake->json('conversation.title'));
+
+        // 7. Anti-fraude: mesmo enviando as_company=false, empresa NUNCA personifica Atendente
+        $reply = $this->withHeaders($headersMarenge)->postJson("/api/v1/chat/conversations/{$convMarenge->id}/messages", [
+            'content' => 'Enviando comprovante pela empresa.',
+            'as_company' => false,
+        ]);
+        $reply->assertStatus(201);
+        $reply->assertJsonPath('message.user_id', 999);
+        $reply->assertJsonPath('message.author_role', 'Empresa Contratada');
+    }
+
+    public function test_perfil_setorial_financas_enxerga_apenas_fila_do_proprio_setor(): void
+    {
+        $convFinancas = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-20001',
+            'current_sector' => 'financas',
+            'status' => 'encaminhado',
+        ]);
+
+        $convSubfisco = Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Triagem',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-20002',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        $headersFin = ['X-GIO-Sim-Profile' => 'financas'];
+
+        // Só enxerga chamados em financas
+        $boot = $this->withHeaders($headersFin)->getJson('/api/v1/chat/bootstrap');
+        $boot->assertStatus(200);
+        $boot->assertJsonPath('access.profile', 'setor');
+        $boot->assertJsonPath('counts.todos', 1);
+        $boot->assertJsonPath('counts.financas', 1);
+        $boot->assertJsonPath('counts.subfisco', 0);
+        $boot->assertJsonCount(1, 'conversations');
+        $boot->assertJsonPath('conversations.0.id', $convFinancas->id);
+
+        // Não pode abrir chat ainda na fila da SUBFISCO (403)
+        $this->withHeaders($headersFin)
+            ->getJson("/api/v1/chat/conversations/{$convSubfisco->id}")
+            ->assertStatus(403);
+
+        // Não pode abrir chat como empresa nem consultar diretório completo de empresas
+        $this->withHeaders($headersFin)
+            ->postJson('/api/v1/chat/company-intake', [
+                'company_name' => 'Teste',
+                'message' => 'Teste',
+            ])
+            ->assertStatus(403);
+
+        $this->withHeaders($headersFin)
+            ->getJson('/api/v1/gio/companies')
+            ->assertStatus(403);
+
+        // Pode responder no chat da própria fila como Atendente (FINANCAS)
+        $msg = $this->withHeaders($headersFin)->postJson("/api/v1/chat/conversations/{$convFinancas->id}/messages", [
+            'content' => 'Saldo empenhado conferido no SIAFE.',
+        ]);
+        $msg->assertStatus(201);
+        $msg->assertJsonPath('message.author_name', 'Atendente (FINANCAS)');
+    }
+
+    public function test_apenas_admin_pode_limpar_historico_e_subfisco_acessa_empresas_e_obras_gio(): void
+    {
+        // SUBFISCO acessa empresas e obras paginadas, mas não pode limpar todo o histórico
+        $empRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/companies');
         $empRes->assertStatus(200);
         $empRes->assertJsonStructure(['data', 'total', 'page', 'per_page', 'last_page', 'connected']);
 
-        $projRes = $this->getJson('/api/v1/gio/projects');
+        $projRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/projects');
         $projRes->assertStatus(200);
         $projRes->assertJsonStructure(['data', 'total', 'page', 'per_page', 'last_page', 'connected']);
+
+        $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
+            ->postJson('/api/v1/chat/conversations/clear')
+            ->assertStatus(403);
+
+        // Admin consegue limpar histórico de testes
+        $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->postJson('/api/v1/chat/conversations/clear')
+            ->assertStatus(200);
     }
 }

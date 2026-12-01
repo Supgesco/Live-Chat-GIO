@@ -1,33 +1,54 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlternadorApps } from '@/components/AlternadorApps';
-import type { ActiveView, EcosystemApp, GioSummary } from '@/types';
+import type {
+  ActiveView,
+  EcosystemApp,
+  GioAccessContext,
+  GioSummary,
+  SimulationState,
+} from '@/types';
 
 interface TopBarGioProps {
+  access: GioAccessContext | null;
   activeView: ActiveView;
   gio: GioSummary | null;
   ecosystemApps: EcosystemApp[];
+  simulation: SimulationState;
+  onChangeSimulation: (next: SimulationState) => void;
   onOpenMobileMenu: () => void;
   onOpenNewCompany: () => void;
   onRefreshGioStatus: () => void;
 }
 
-const VIEW_TITLES: Record<ActiveView, string> = {
-  chat: 'Atendimento Online · Empresa ⇄ SUBFISCO',
-  empresas: 'Empresas Contratadas no GIO',
-  obras: 'Obras & Contratos SEIOP',
-};
+const SIM_PRESETS: Array<{ label: string; badge: string; state: SimulationState }> = [
+  { label: 'Atendente SUBFISCO (Triagem)', badge: 'SUBFISCO', state: { profile: 'subfisco' } },
+  {
+    label: 'Empresa: MARENGE ENGENHARIA',
+    badge: 'EMPRESA',
+    state: { profile: 'empresa', empresaId: 75 },
+  },
+  {
+    label: 'Empresa: ENEX CONSTRUÇÕES',
+    badge: 'EMPRESA',
+    state: { profile: 'empresa', empresaId: 52 },
+  },
+  {
+    label: 'Empresa: CONSTRUTORA AXIAL',
+    badge: 'EMPRESA',
+    state: { profile: 'empresa', empresaId: 33 },
+  },
+  { label: 'Setor Finanças (SUBFIN)', badge: 'SETOR', state: { profile: 'financas' } },
+  { label: 'Setor Projetos (SUBPROJ)', badge: 'SETOR', state: { profile: 'projetos' } },
+  { label: 'Administrador GIO', badge: 'ADMIN', state: { profile: 'admin' } },
+];
 
-/**
- * Barra superior azul fiel ao padrão GIO / GioConvênios (`.gio-topbar`):
- * - Gradiente institucional #005a92 -> #003d6b com textura sutil do mapa do RJ
- * - Breadcrumb "ECOSSISTEMA GIO · GIO EMPRESAS" + título da tela ativa
- * - AlternadorApps com redirecionamento funcional real para GIO, GioFinanças e GioConvênios
- * - Menu circular de perfil e diagnóstico da conexão PostgreSQL GIO
- */
 export const TopBarGio: React.FC<TopBarGioProps> = ({
+  access,
   activeView,
   gio,
   ecosystemApps,
+  simulation,
+  onChangeSimulation,
   onOpenMobileMenu,
   onOpenNewCompany,
   onRefreshGioStatus,
@@ -51,12 +72,30 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
     };
   }, [menuOpen]);
 
+  const isEmpresa = access?.profile === 'empresa';
+  const canOpenChat = access?.permissions.can_open_chat ?? false;
   const dbConnected = gio?.database.connected ?? false;
   const apiConnected = gio?.api.connected ?? false;
 
+  const heading = (() => {
+    if (isEmpresa) {
+      return activeView === 'obras'
+        ? `Minhas Obras · ${access?.empresa?.nome_empresa ?? 'Empresa'}`
+        : `Meus Atendimentos · ${access?.empresa?.nome_empresa ?? 'Empresa'}`;
+    }
+    if (activeView === 'empresas') return 'Empresas Contratadas no GIO';
+    if (activeView === 'obras') return 'Obras & Contratos SEIOP';
+    if (access?.profile === 'setor') return `Fila Setorial · ${access.role_label}`;
+    return 'Atendimento Online · Empresa ⇄ SUBFISCO';
+  })();
+
+  const isSameSim = (preset: SimulationState) =>
+    preset.profile === simulation.profile &&
+    (preset.profile !== 'empresa' || preset.empresaId === (simulation.empresaId ?? 75));
+
   return (
     <header className="nao-imprimir gio-topbar relative overflow-visible" role="banner">
-      {/* Textura sutil do mapa do Estado do Rio de Janeiro (igual ao Header.tsx do GIO) */}
+      {/* Textura sutil do mapa do Estado do Rio de Janeiro */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-15 mix-blend-overlay">
         <div
           className="absolute inset-0 bg-cover bg-center"
@@ -64,7 +103,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         />
       </div>
 
-      {/* Lado esquerdo: Menu mobile + Brasão RJ + Breadcrumb e Título */}
+      {/* Lado esquerdo */}
       <div className="relative z-10 flex min-w-0 items-center gap-3.5">
         <button
           type="button"
@@ -84,37 +123,48 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         <div className="hidden h-6 w-px bg-white/20 sm:block" />
 
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="gio-topbar-crumb">ECOSSISTEMA GIO · GIO EMPRESAS</span>
-          <p className="gio-topbar-heading truncate">{VIEW_TITLES[activeView]}</p>
+          <div className="flex items-center gap-2">
+            <span className="gio-topbar-crumb">ECOSSISTEMA GIO · GIO EMPRESAS</span>
+            {access && (
+              <span className="hidden rounded-full border border-white/25 bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sky-100 sm:inline">
+                {access.role_label}
+              </span>
+            )}
+          </div>
+          <p className="gio-topbar-heading truncate">{heading}</p>
         </div>
       </div>
 
-      {/* Lado direito: Botão Novo Atendimento + Alternador de Apps + Avatar/Status */}
+      {/* Lado direito */}
       <div className="relative z-10 flex shrink-0 items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onOpenNewCompany}
-          className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-orange-500 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-400 active:scale-[0.98] cursor-pointer"
-        >
-          <i className="bi bi-plus-circle-fill text-xs" />
-          <span className="hidden md:inline">Empresa Entrar em Contato</span>
-          <span className="md:hidden">Contato</span>
-        </button>
+        {canOpenChat && (
+          <button
+            type="button"
+            onClick={onOpenNewCompany}
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-orange-500 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-400 active:scale-[0.98] cursor-pointer"
+          >
+            <i className="bi bi-plus-circle-fill text-xs" />
+            <span className="hidden md:inline">
+              {isEmpresa ? 'Novo Atendimento SUBFISCO' : 'Empresa Entrar em Contato'}
+            </span>
+            <span className="md:hidden">Novo</span>
+          </button>
+        )}
 
-        {/* Alternador Oficial do Ecossistema GIO com links reais funcionando */}
+        {/* Alternador Oficial do Ecossistema GIO (filtrado pelos acessos do usuário) */}
         <AlternadorApps apps={ecosystemApps} />
 
-        {/* Avatar circular + Status Banco/API GIO */}
+        {/* Avatar + Controle de Acesso / Simulação + Diagnóstico GIO */}
         <div className="relative" ref={ref}>
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             className="gio-topbar-avatar-btn relative"
             aria-expanded={menuOpen}
-            aria-label="Status do sistema e perfil"
-            title="Atendente SUBFISCO · Integração GIO"
+            aria-label="Perfil de acesso e status GIO"
+            title={`${access?.actor_display_name ?? 'Sessão GIO'} · ${access?.role_label ?? ''}`}
           >
-            <i className="bi bi-shield-check text-sm" />
+            <i className={`bi ${isEmpresa ? 'bi-buildings-fill' : 'bi-shield-check'} text-sm`} />
             <span
               className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#003d6b] ${
                 dbConnected ? 'bg-emerald-400' : 'bg-amber-400'
@@ -123,70 +173,109 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 animate-[surgir_0.16s_ease-out_both]">
+            <div className="absolute right-0 z-50 mt-2 w-88 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 animate-[surgir_0.16s_ease-out_both]">
+              {/* Identidade atual */}
               <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-                <p className="text-xs font-bold text-slate-900 dark:text-white">
-                  Atendente SUBFISCO
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Subsecretaria de Fiscalização · SEIOP
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                    {access?.actor_display_name}
+                  </p>
+                  <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[9.5px] font-bold uppercase text-[#005a92] dark:bg-sky-950 dark:text-sky-300">
+                    {access?.profile}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {access?.role_label}
+                  {access?.empresa?.cnpj ? ` · CNPJ ${access.empresa.cnpj}` : ''}
                 </p>
               </div>
 
-              <div className="space-y-2.5 p-3.5 text-xs">
+              {/* Simulador de Perfis GIO (disponível apenas em homologação/local) */}
+              {access?.simulation_enabled && access.source === 'simulation' && (
+                <div className="border-b border-gray-100 p-3 dark:border-gray-800">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                      Testar Perfil de Acesso GIO
+                    </span>
+                    <span className="text-[9.5px] font-semibold text-slate-400">
+                      Homologação
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {SIM_PRESETS.map((preset) => {
+                      const active = isSameSim(preset.state);
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            onChangeSimulation(preset.state);
+                            setMenuOpen(false);
+                          }}
+                          className={[
+                            'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition cursor-pointer',
+                            active
+                              ? 'bg-[#005a92] font-bold text-white'
+                              : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-gray-800',
+                          ].join(' ')}
+                        >
+                          <span className="truncate">{preset.label}</span>
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                              active
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-200/80 text-slate-600 dark:bg-gray-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {preset.badge}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Status da conexão GIO */}
+              <div className="space-y-2 p-3.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#005a92] dark:text-sky-400">
-                    Conexão Banco & Portal GIO
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#005a92] dark:text-sky-400">
+                    Integração GIO (SEIOP)
                   </span>
                   <button
                     type="button"
                     onClick={onRefreshGioStatus}
-                    className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-[#005a92] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                    className="rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-[#005a92] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <i className="bi bi-arrow-clockwise mr-1" />
-                    Atualizar
+                    Testar
                   </button>
                 </div>
 
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-gray-850">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold">PostgreSQL GIO</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        dbConnected
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      }`}
-                    >
-                      {dbConnected ? 'Conectado' : 'Stand-by'}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
-                    {gio?.database.host ?? '10.11.130.195'} · {gio?.database.database ?? 'db_sgo_homo'}
-                  </p>
-                  {gio?.stats.live && (
-                    <p className="mt-1 text-[10.5px] font-semibold text-[#005a92] dark:text-sky-300">
-                      {gio.stats.total_empresas} empresas · {gio.stats.total_projetos.toLocaleString('pt-BR')} obras
-                    </p>
-                  )}
+                <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
+                  <span className="font-semibold">Banco GIO ({gio?.database.database ?? 'db_sgo_homo'})</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      dbConnected
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    }`}
+                  >
+                    {dbConnected ? 'Online' : 'Stand-by'}
+                  </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-gray-850">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold">Portal & API GIO</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        apiConnected
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      }`}
-                    >
-                      {apiConnected ? 'Online' : 'Stand-by'}
-                    </span>
-                  </div>
-                  <p className="mt-1 truncate font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
-                    {gio?.portal_url ?? 'https://subtsi.obras.rj.gov.br'}
-                  </p>
+                <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
+                  <span className="font-semibold">Portal Base GIO</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      apiConnected
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    }`}
+                  >
+                    {apiConnected ? 'Online' : 'Stand-by'}
+                  </span>
                 </div>
               </div>
             </div>
