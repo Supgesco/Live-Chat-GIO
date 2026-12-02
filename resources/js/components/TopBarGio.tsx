@@ -21,6 +21,7 @@ interface TopBarGioProps {
 }
 
 const SIM_PRESETS: Array<{ label: string; badge: string; state: SimulationState }> = [
+  { label: 'Administrador do Sistema (Acesso Total)', badge: 'ADMIN', state: { profile: 'admin' } },
   { label: 'Atendente SUBFISCO (Triagem)', badge: 'SUBFISCO', state: { profile: 'subfisco' } },
   {
     label: 'Empresa: MARENGE ENGENHARIA',
@@ -39,7 +40,8 @@ const SIM_PRESETS: Array<{ label: string; badge: string; state: SimulationState 
   },
   { label: 'Setor Finanças (SUBFIN)', badge: 'SETOR', state: { profile: 'financas' } },
   { label: 'Setor Projetos (SUBPROJ)', badge: 'SETOR', state: { profile: 'projetos' } },
-  { label: 'Administrador GIO', badge: 'ADMIN', state: { profile: 'admin' } },
+  { label: 'Auditor-Geral (Somente Leitura)', badge: 'AUDITOR', state: { profile: 'auditor' } },
+  { label: 'Consulta SUBFISCO (Somente Leitura)', badge: 'CONSULTA', state: { profile: 'consulta' } },
 ];
 
 export const TopBarGio: React.FC<TopBarGioProps> = ({
@@ -73,15 +75,14 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
   }, [menuOpen]);
 
   const isEmpresa = access?.profile === 'empresa';
+  const isAdmin = access?.is_admin ?? false;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
   const dbConnected = gio?.database.connected ?? false;
   const apiConnected = gio?.api.connected ?? false;
 
   const heading = (() => {
     if (isEmpresa) {
-      return activeView === 'obras'
-        ? `Minhas Obras · ${access?.empresa?.nome_empresa ?? 'Empresa'}`
-        : `Meus Atendimentos · ${access?.empresa?.nome_empresa ?? 'Empresa'}`;
+      return `Meus Atendimentos · ${access?.empresa?.nome_empresa ?? 'Empresa'}`;
     }
     if (activeView === 'empresas') return 'Empresas Contratadas no GIO';
     if (activeView === 'obras') return 'Obras & Contratos SEIOP';
@@ -174,20 +175,45 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
 
           {menuOpen && (
             <div className="absolute right-0 z-50 mt-2 w-88 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 animate-[surgir_0.16s_ease-out_both]">
-              {/* Identidade atual */}
+              {/* Identidade atual e resumo do Filtro de Acesso GIO */}
               <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                     {access?.actor_display_name}
                   </p>
-                  <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[9.5px] font-bold uppercase text-[#005a92] dark:bg-sky-950 dark:text-sky-300">
-                    {access?.profile}
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase ${
+                      isAdmin
+                        ? 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300'
+                        : 'bg-sky-100 text-[#005a92] dark:bg-sky-950 dark:text-sky-300'
+                    }`}
+                  >
+                    {isAdmin ? 'Admin · Ativo' : access?.profile}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   {access?.role_label}
                   {access?.empresa?.cnpj ? ` · CNPJ ${access.empresa.cnpj}` : ''}
                 </p>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Status: {access?.is_active ? 'Ativo' : 'Inativo'}
+                  </span>
+                  {isAdmin ? (
+                    <span className="rounded-md bg-orange-50 px-2 py-0.5 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300">
+                      Todas as funções liberadas
+                    </span>
+                  ) : access?.read_only ? (
+                    <span className="rounded-md bg-amber-50 px-2 py-0.5 font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                      Somente Leitura
+                    </span>
+                  ) : isEmpresa ? (
+                    <span className="rounded-md bg-sky-50 px-2 py-0.5 font-semibold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300">
+                      Apenas próprios chats SUBFISCO
+                    </span>
+                  ) : null}
+                </div>
               </div>
 
               {/* Simulador de Perfis GIO (disponível apenas em homologação/local) */}

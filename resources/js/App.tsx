@@ -133,7 +133,14 @@ export default function App() {
         ? next.profile
         : 'todos'
     );
-    if (next.profile === 'empresa' || next.profile === 'financas' || next.profile === 'projetos') {
+    if (next.profile === 'empresa') {
+      setActiveView('chat');
+    } else if (
+      next.profile === 'financas' ||
+      next.profile === 'projetos' ||
+      next.profile === 'juridico' ||
+      next.profile === 'protocolo'
+    ) {
       setActiveView((v) => (v === 'empresas' ? 'chat' : v));
     }
   };
@@ -155,9 +162,12 @@ export default function App() {
         setGioSummary(data.gio);
         setEcosystemApps(data.ecosystem_apps ?? []);
 
-        // Garante que uma empresa ou setor nunca permaneça na aba proibida "empresas"
+        // Garante que cada perfil só permaneça em abas liberadas pelo filtro do GIO
         if (!data.access.permissions.can_view_companies_directory) {
           setActiveView((prev) => (prev === 'empresas' ? 'chat' : prev));
+        }
+        if (!data.access.permissions.can_view_all_projects) {
+          setActiveView((prev) => (prev === 'obras' ? 'chat' : prev));
         }
 
         setActiveConversation((prev) => {
@@ -407,6 +417,7 @@ export default function App() {
             <div className="cartao-gio mx-auto flex h-[calc(100vh-140px)] min-h-[600px] w-full max-w-[1600px] overflow-hidden">
               <ConversationList
                 access={access}
+                activeSector={activeSector}
                 conversations={conversations}
                 activeId={activeConversation?.id ?? null}
                 search={search}
@@ -453,7 +464,7 @@ export default function App() {
             />
           )}
 
-          {activeView === 'obras' && (
+          {activeView === 'obras' && access?.permissions.can_view_all_projects && (
             <ObrasGioView
               access={access}
               onStartChat={(payload) => handleOpenNewCompanyModal(payload)}

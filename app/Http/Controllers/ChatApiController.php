@@ -280,9 +280,11 @@ class ChatApiController extends Controller
         }
 
         $conversation = Conversation::findOrFail($id);
-        if (!$ctx->canViewConversation($conversation)) {
+        if (!$ctx->canReply() || !$ctx->canViewConversation($conversation)) {
             return $this->forbiddenResponse(
-                'Acesso negado: você não tem permissão para enviar mensagens neste atendimento.'
+                $ctx->isReadOnly()
+                    ? 'Acesso somente leitura: seu perfil no GIO não permite enviar mensagens.'
+                    : 'Acesso negado: você não tem permissão para enviar mensagens neste atendimento.'
             );
         }
 
@@ -615,7 +617,7 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Lista paginada de obras & contratos do GIO (filtrado automaticamente para a própria empresa se perfil=empresa).
+     * Lista paginada de obras & contratos do GIO (restrito a servidores internos; aplica escopo de grupos do GIO).
      */
     public function gioProjects(Request $request): JsonResponse
     {
@@ -623,17 +625,28 @@ class ChatApiController extends Controller
         if (!$ctx->authenticated) {
             return $this->unauthorizedResponse();
         }
+        if (!$ctx->canViewAllProjects()) {
+            return $this->forbiddenResponse(
+                'Acesso restrito: empresas cadastradas utilizam exclusivamente o canal de atendimento com a SUBFISCO.'
+            );
+        }
 
         $search = (string) $request->query('q', '');
         $page = max(1, (int) $request->query('page', 1));
         $perPage = min(50, max(5, (int) $request->query('per_page', 20)));
-        $onlyEmpresaId = $ctx->isEmpresa() ? $ctx->empresaId : null;
 
-        return response()->json($this->gioService->listProjects($search, $page, $perPage, $onlyEmpresaId));
+        return response()->json($this->gioService->listProjects(
+            $search,
+            $page,
+            $perPage,
+            null,
+            $ctx->allowedGroupIds,
+            $ctx->userId,
+        ));
     }
 
     /**
-     * Busca contratos do GIO (filtrado automaticamente para a própria empresa se perfil=empresa).
+     * Busca contratos do GIO (restrito a servidores internos; aplica escopo de grupos do GIO).
      */
     public function gioContracts(Request $request): JsonResponse
     {
@@ -641,12 +654,21 @@ class ChatApiController extends Controller
         if (!$ctx->authenticated) {
             return $this->unauthorizedResponse();
         }
+        if (!$ctx->canViewAllProjects()) {
+            return $this->forbiddenResponse(
+                'Acesso restrito: empresas cadastradas utilizam exclusivamente o canal de atendimento com a SUBFISCO.'
+            );
+        }
 
         $term = (string) $request->query('q', '');
-        $onlyEmpresaId = $ctx->isEmpresa() ? $ctx->empresaId : null;
 
         return response()->json([
-            'results' => array_values($this->gioService->searchContracts($term, $onlyEmpresaId)),
+            'results' => array_values($this->gioService->searchContracts(
+                $term,
+                null,
+                $ctx->allowedGroupIds,
+                $ctx->userId,
+            )),
         ]);
     }
 

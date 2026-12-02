@@ -37,7 +37,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const canClose = access?.permissions.can_close_ticket ?? false;
   const canClearConversation = access?.permissions.can_clear_conversation ?? false;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
-  const canSwitchSender = Boolean(access?.profile === 'admin' && access?.simulation_enabled);
+  const canReply = access?.permissions.can_reply ?? false;
+  const canSwitchSender = access?.permissions.can_switch_sender ?? false;
 
   const [content, setContent] = useState('');
   const [asCompany, setAsCompany] = useState(isEmpresa);
@@ -216,7 +217,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
       </div>
 
       {/* Feed de Mensagens */}
-      <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50/50 px-5 py-5 dark:bg-[#0a0f1d]/75">
+      <div
+        key={conversation.id}
+        className="animate-troca-setor flex-1 space-y-4 overflow-y-auto bg-slate-50/50 px-5 py-5 dark:bg-[#0a0f1d]/75"
+      >
         {loadingMessages && messages.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-400">
             <i className="bi bi-arrow-repeat mr-2 animate-spin" />
@@ -345,7 +349,19 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
         <div ref={feedEndRef} />
       </div>
 
-      {/* Composer de Mensagem */}
+      {/* Composer de Mensagem (ou banner Somente Leitura para Auditor-Geral / Consulta do GIO) */}
+      {!canReply ? (
+        <div className="border-t border-slate-200/80 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-[#0e1525]">
+          <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <i className="bi bi-eye-fill text-[#005a92] dark:text-sky-400" />
+            <span>
+              Modo <strong>Somente Leitura</strong> (Filtro de acesso GIO — {access?.role_label}):
+              você pode consultar todo o histórico deste atendimento sem enviar mensagens ou alterar
+              setores.
+            </span>
+          </div>
+        </div>
+      ) : (
       <div className="border-t border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           {isEmpresa ? (
@@ -478,6 +494,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           </button>
         </form>
       </div>
+      )}
     </section>
   );
 };

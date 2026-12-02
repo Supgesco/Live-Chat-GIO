@@ -264,6 +264,15 @@ class ChatOnlineFlowTest extends TestCase
             ->getJson('/api/v1/gio/companies')
             ->assertStatus(403);
 
+        // Empresa também não acessa os catálogos gerais de obras/contratos (apenas suas obras no modal SUBFISCO)
+        $this->withHeaders($headersMarenge)
+            ->getJson('/api/v1/gio/projects')
+            ->assertStatus(403);
+
+        $this->withHeaders($headersMarenge)
+            ->getJson('/api/v1/gio/contracts?q=SEI')
+            ->assertStatus(403);
+
         $this->withHeaders($headersMarenge)
             ->getJson('/api/v1/gio/companies/52/projects')
             ->assertStatus(403);
@@ -443,5 +452,68 @@ class ChatOnlineFlowTest extends TestCase
         $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
             ->postJson('/api/v1/chat/conversations/clear')
             ->assertStatus(200);
+    }
+
+    public function test_administrador_ativo_recebe_todas_as_funcoes_e_auditor_consulta_ficam_somente_leitura(): void
+    {
+        $conv = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-40001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        // 1. Administrador do Sistema (status ativo + papel_global administrador_sistema) tem TODAS as funções
+        $adminBoot = $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])->getJson('/api/v1/chat/bootstrap');
+        $adminBoot->assertStatus(200);
+        $adminBoot->assertJsonPath('access.is_active', true);
+        $adminBoot->assertJsonPath('access.is_admin', true);
+        $adminBoot->assertJsonPath('access.papel_global', 'administrador_sistema');
+        $adminBoot->assertJsonPath('access.read_only', false);
+        $adminBoot->assertJsonPath('access.permissions.can_view_all_conversations', true);
+        $adminBoot->assertJsonPath('access.permissions.can_view_companies_directory', true);
+        $adminBoot->assertJsonPath('access.permissions.can_view_all_projects', true);
+        $adminBoot->assertJsonPath('access.permissions.can_open_chat', true);
+        $adminBoot->assertJsonPath('access.permissions.can_open_for_any_company', true);
+        $adminBoot->assertJsonPath('access.permissions.can_reply', true);
+        $adminBoot->assertJsonPath('access.permissions.can_forward_sector', true);
+        $adminBoot->assertJsonPath('access.permissions.can_close_ticket', true);
+        $adminBoot->assertJsonPath('access.permissions.can_clear_conversation', true);
+        $adminBoot->assertJsonPath('access.permissions.can_clear_all', true);
+
+        // 2. Perfis somente leitura do GIO (Auditor-Geral e Consulta) visualizam tudo mas NÃO alteram/escrevem (403)
+        foreach (['auditor', 'consulta'] as $roProfile) {
+            $headers = ['X-GIO-Sim-Profile' => $roProfile];
+
+            $boot = $this->withHeaders($headers)->getJson('/api/v1/chat/bootstrap');
+            $boot->assertStatus(200);
+            $boot->assertJsonPath('access.is_admin', false);
+            $boot->assertJsonPath('access.read_only', true);
+            $boot->assertJsonPath('access.permissions.can_reply', false);
+            $boot->assertJsonPath('access.permissions.can_forward_sector', false);
+            $boot->assertJsonPath('access.permissions.can_close_ticket', false);
+            $boot->assertJsonPath('access.permissions.can_clear_conversation', false);
+            $boot->assertJsonPath('access.permissions.can_clear_all', false);
+
+            // Pode ler conversa, empresas e obras
+            $this->withHeaders($headers)->getJson("/api/v1/chat/conversations/{$conv->id}")->assertStatus(200);
+            $this->withHeaders($headers)->getJson('/api/v1/gio/companies')->assertStatus(200);
+            $this->withHeaders($headers)->getJson('/api/v1/gio/projects')->assertStatus(200);
+
+            // Bloqueado em toda mutação (403)
+            $this->withHeaders($headers)->postJson("/api/v1/chat/conversations/{$conv->id}/messages", [
+                'content' => 'Tentativa de escrita somente leitura',
+            ])->assertStatus(403);
+            $this->withHeaders($headers)->postJson("/api/v1/chat/conversations/{$conv->id}/forward", [
+                'target_sector' => 'financas',
+                'reason' => 'Teste',
+            ])->assertStatus(403);
+            $this->withHeaders($headers)->postJson("/api/v1/chat/conversations/{$conv->id}/close")->assertStatus(403);
+            $this->withHeaders($headers)->postJson("/api/v1/chat/conversations/{$conv->id}/clear")->assertStatus(403);
+            $this->withHeaders($headers)->postJson('/api/v1/chat/conversations/clear')->assertStatus(403);
+        }
     }
 }

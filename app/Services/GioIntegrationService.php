@@ -488,10 +488,18 @@ class GioIntegrationService
 
     /**
      * Lista paginada de obras & contratos do GIO com a empresa contratada vinculada (somente leitura).
-     * Quando $onlyEmpresaId é informado (perfil empresa), restringe estritamente às obras daquela empresa.
+     * Espelha AcessoProjetoService::aplicarEscopo() do GIO quando $allowedGroupIds !== null.
+     *
+     * @param list<int>|null $allowedGroupIds
      */
-    public function listProjects(string $search = '', int $page = 1, int $perPage = 20, ?int $onlyEmpresaId = null): array
-    {
+    public function listProjects(
+        string $search = '',
+        int $page = 1,
+        int $perPage = 20,
+        ?int $onlyEmpresaId = null,
+        ?array $allowedGroupIds = null,
+        ?int $gioUserId = null
+    ): array {
         $search = trim($search);
         $page = max(1, $page);
         $perPage = min(50, max(5, $perPage));
@@ -517,6 +525,25 @@ class GioIntegrationService
 
             if ($onlyEmpresaId !== null) {
                 $query->where('p.id_empresa', $onlyEmpresaId);
+            }
+
+            if ($allowedGroupIds !== null) {
+                $groupIds = empty($allowedGroupIds) ? [-1] : array_map('intval', $allowedGroupIds);
+                $query->where(function ($q) use ($groupIds, $gioUserId) {
+                    $q->whereIn('p.id_obra', function ($sub) use ($groupIds) {
+                        $sub->from('projeto_grupo')
+                            ->select('id_obra')
+                            ->where('status', 'aceito')
+                            ->whereIn('id_grupo', $groupIds);
+                    });
+                    if ($gioUserId !== null) {
+                        $q->orWhereIn('p.id_obra', function ($sub) use ($gioUserId) {
+                            $sub->from('projeto_usuario')
+                                ->select('id_obra')
+                                ->where('id_usuario', $gioUserId);
+                        });
+                    }
+                });
             }
 
             if ($search !== '') {
@@ -612,15 +639,21 @@ class GioIntegrationService
 
     /**
      * Mantém busca de contratos compatível para autocompletar por SEI ou número.
+     *
+     * @param list<int>|null $allowedGroupIds
      */
-    public function searchContracts(string $term, ?int $onlyEmpresaId = null): array
-    {
+    public function searchContracts(
+        string $term,
+        ?int $onlyEmpresaId = null,
+        ?array $allowedGroupIds = null,
+        ?int $gioUserId = null
+    ): array {
         $term = trim($term);
         if ($term === '') {
             return [];
         }
 
-        $projects = $this->listProjects($term, 1, 10, $onlyEmpresaId);
+        $projects = $this->listProjects($term, 1, 10, $onlyEmpresaId, $allowedGroupIds, $gioUserId);
         if (!empty($projects['data'])) {
             return array_map(fn ($p) => [
                 'id_obra' => $p['id_obra'],

@@ -1,10 +1,12 @@
 export type SectorKey = 'subfisco' | 'financas' | 'projetos' | 'juridico' | 'protocolo';
 export type FilterSectorKey = 'todos' | SectorKey;
 export type ActiveView = 'chat' | 'empresas' | 'obras';
-export type AccessProfileType = 'admin' | 'subfisco' | 'setor' | 'empresa';
+export type AccessProfileType = 'admin' | 'auditor' | 'subfisco' | 'setor' | 'empresa';
 export type SimProfileKey =
-  | 'subfisco'
   | 'admin'
+  | 'auditor'
+  | 'subfisco'
+  | 'consulta'
   | 'financas'
   | 'projetos'
   | 'juridico'
@@ -18,6 +20,7 @@ export interface AccessPermissions {
   can_view_sector_queue: boolean;
   can_open_for_any_company: boolean;
   can_open_chat: boolean;
+  can_reply: boolean;
   can_forward_sector: boolean;
   can_close_ticket: boolean;
   can_clear_conversation: boolean;
@@ -27,12 +30,18 @@ export interface AccessPermissions {
   can_view_own_projects: boolean;
   can_send_as_attendant: boolean;
   can_send_as_company: boolean;
+  can_switch_sender: boolean;
 }
 
 export interface GioAccessContext {
   authenticated: boolean;
+  is_active: boolean;
+  is_admin: boolean;
+  read_only: boolean;
   source: 'sanctum_token' | 'gio_api' | 'simulation' | 'guest' | string;
   profile: AccessProfileType;
+  papel_global: string | null;
+  papel_grupo: string | null;
   role_label: string;
   actor_display_name: string;
   user_id: number | null;
@@ -43,6 +52,8 @@ export interface GioAccessContext {
   } | null;
   allowed_sectors: SectorKey[];
   authorized_apps: string[];
+  recursos_bloqueados: string[];
+  estruturas: string[];
   simulation_enabled: boolean;
   permissions: AccessPermissions;
 }

@@ -59,7 +59,9 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
   onSetDarkMode,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
+  const isAdmin = access?.is_admin ?? false;
   const canViewDirectory = access?.permissions.can_view_companies_directory ?? false;
+  const canViewProjects = access?.permissions.can_view_all_projects ?? false;
   const canViewSectorQueue = access?.permissions.can_view_sector_queue ?? false;
   const canViewAllConversations = access?.permissions.can_view_all_conversations ?? false;
 
@@ -242,38 +244,40 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                 </li>
               )}
 
-              {/* Obras & Contratos: Empresa vê apenas "Minhas Obras", Staff vê catálogo */}
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectView('obras');
-                    onCloseMobile();
-                  }}
-                  title={collapsed ? (isEmpresa ? 'Minhas Obras' : 'Obras & Contratos') : undefined}
-                  className={navBtnClass(activeView === 'obras')}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                      <i className="bi bi-cone-striped text-base" />
-                    </span>
-                    <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
-                      {isEmpresa ? 'Minhas Obras' : 'Obras & Contratos'}
-                    </span>
-                  </div>
-                  {!collapsed && gioStats && gioStats.total_projetos > 0 && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
-                        activeView === 'obras'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
-                      }`}
-                    >
-                      {gioStats.total_projetos.toLocaleString('pt-BR')}
-                    </span>
-                  )}
-                </button>
-              </li>
+              {/* Obras & Contratos: exclusivo para perfis internos (bloqueado para empresas cadastradas) */}
+              {canViewProjects && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectView('obras');
+                      onCloseMobile();
+                    }}
+                    title={collapsed ? 'Obras & Contratos' : undefined}
+                    className={navBtnClass(activeView === 'obras')}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                        <i className="bi bi-cone-striped text-base" />
+                      </span>
+                      <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                        Obras & Contratos
+                      </span>
+                    </div>
+                    {!collapsed && gioStats && gioStats.total_projetos > 0 && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                          activeView === 'obras'
+                            ? 'bg-white/25 text-white'
+                            : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                        }`}
+                      >
+                        {gioStats.total_projetos.toLocaleString('pt-BR')}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -300,15 +304,15 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                         }}
                         title={collapsed ? `${item.label} (${count})` : undefined}
                         className={[
-                          'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
+                          'group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-200 ease-out cursor-pointer',
                           isActive
-                            ? 'bg-[#005a92] text-white dark:bg-[#075f9a]'
-                            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white',
-                          collapsed ? 'lg:justify-center lg:px-0' : 'justify-between',
+                            ? 'bg-[#005a92] text-white shadow-xs translate-x-0.5 dark:bg-[#075f9a]'
+                            : 'text-gray-600 hover:translate-x-0.5 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white',
+                          collapsed ? 'lg:justify-center lg:px-0 lg:translate-x-0 lg:hover:translate-x-0' : 'justify-between',
                         ].join(' ')}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-105">
                             <i className={`bi ${item.icon} text-sm`} />
                           </span>
                           <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
@@ -317,7 +321,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                         </div>
                         {!collapsed && count > 0 && (
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition-colors duration-200 ${
                               isActive
                                 ? 'bg-white/20 text-white'
                                 : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
@@ -341,8 +345,8 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                 <i className="bi bi-lock-fill text-[#005a92] dark:text-sky-400" />
                 <span>Acesso Restrito à Empresa</span>
               </div>
-              Você visualiza exclusivamente os atendimentos e obras vinculados ao CNPJ da sua
-              empresa.
+              Sua empresa entra em contato diretamente com a <strong>SUBFISCO</strong>, acompanha
+              encaminhamentos entre setores e visualiza exclusivamente os próprios chats abertos.
             </div>
           )}
         </nav>
@@ -353,16 +357,32 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
 
           {!collapsed && (
             <div className="flex items-center gap-2.5 rounded-lg border border-gray-200/80 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800/70">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#005a92]/10 text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                <i className={`bi ${isEmpresa ? 'bi-buildings-fill' : 'bi-shield-check'} text-xs`} />
+              <div
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                  isAdmin
+                    ? 'bg-orange-500/15 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300'
+                    : 'bg-[#005a92]/10 text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300'
+                }`}
+              >
+                <i
+                  className={`bi ${
+                    isEmpresa
+                      ? 'bi-buildings-fill'
+                      : isAdmin
+                        ? 'bi-shield-fill-check'
+                        : 'bi-shield-check'
+                  } text-xs`}
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold leading-tight text-gray-800 dark:text-gray-100">
-                  {access?.actor_display_name || 'Atendente SUBFISCO'}
+                  {access?.actor_display_name || 'Administrador GIO'}
                 </p>
                 <p className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  <span className="truncate">{access?.role_label || 'SEIOP'}</span>
+                  <span className="truncate">
+                    {isAdmin ? 'Admin · Acesso Total' : access?.role_label || 'SEIOP'}
+                  </span>
                 </p>
               </div>
             </div>

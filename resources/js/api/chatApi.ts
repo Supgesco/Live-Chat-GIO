@@ -49,14 +49,14 @@ export function clearGioToken(): void {
 }
 
 export function loadSimulationState(): SimulationState {
-  if (typeof window === 'undefined') return { profile: 'subfisco' };
+  if (typeof window === 'undefined') return { profile: 'admin' };
   try {
     const raw = localStorage.getItem(SIM_STORAGE_KEY);
-    if (!raw) return { profile: 'subfisco' };
+    if (!raw) return { profile: 'admin' };
     const parsed = JSON.parse(raw) as SimulationState;
-    return parsed?.profile ? parsed : { profile: 'subfisco' };
+    return parsed?.profile ? parsed : { profile: 'admin' };
   } catch {
-    return { profile: 'subfisco' };
+    return { profile: 'admin' };
   }
 }
 
@@ -90,11 +90,15 @@ const http = axios.create({
   },
 });
 
-// Interceptor: injeta automaticamente o token real do GIO (ou headers de simulação em local/homologação)
+// Interceptor: injeta automaticamente o token real do GIO (e X-Simular-Usuario-Id se ativo) ou headers de simulação em homologação
 http.interceptors.request.use((config) => {
   const token = getGioToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+    const simUserId = sessionStorage.getItem('sgo_simular_usuario_id');
+    if (simUserId && /^\d+$/.test(simUserId)) {
+      config.headers['X-Simular-Usuario-Id'] = simUserId;
+    }
   } else {
     const sim = loadSimulationState();
     config.headers['X-GIO-Sim-Profile'] = sim.profile;

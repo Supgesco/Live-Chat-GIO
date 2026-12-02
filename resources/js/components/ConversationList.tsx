@@ -1,9 +1,10 @@
 import React from 'react';
 import { getSectorStyle } from '@/constants/sectors';
-import type { Conversation, GioAccessContext } from '@/types';
+import type { Conversation, FilterSectorKey, GioAccessContext } from '@/types';
 
 interface ConversationListProps {
   access: GioAccessContext | null;
+  activeSector: FilterSectorKey;
   conversations: Conversation[];
   activeId: number | null;
   search: string;
@@ -16,6 +17,7 @@ interface ConversationListProps {
 
 export const ConversationList: React.FC<ConversationListProps> = ({
   access,
+  activeSector,
   conversations,
   activeId,
   search,
@@ -75,7 +77,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800/70">
+      <div className="flex-1 overflow-y-auto">
+        <div
+          key={activeSector}
+          className={`animate-troca-setor divide-y divide-slate-100 transition-opacity duration-200 dark:divide-slate-800/70 ${
+            loading && conversations.length > 0 ? 'opacity-65' : 'opacity-100'
+          }`}
+        >
         {loading && conversations.length === 0 ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((i) => (
@@ -175,6 +183,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             );
           })
         )}
+        </div>
       </div>
     </aside>
   );
