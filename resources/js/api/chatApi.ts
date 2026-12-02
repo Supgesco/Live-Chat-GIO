@@ -13,24 +13,55 @@ import type {
   PaginatedResponse,
   SectorCounts,
   SectorKey,
+  SimProfileKey,
   SimulationState,
 } from '@/types';
 
 const SIM_STORAGE_KEY = 'gio_empresas_sim_profile';
 const TOKEN_STORAGE_KEY = 'token';
+const VALID_SIM_PROFILES: SimProfileKey[] = [
+  'admin',
+  'auditor',
+  'subfisco',
+  'consulta',
+  'financas',
+  'projetos',
+  'juridico',
+  'protocolo',
+  'empresa',
+];
 
 /**
  * Captura token Sanctum passado via redirecionamento do site base do GIO (?token=...)
- * e remove imediatamente o parâmetro da URL para segurança.
+ * ou perfil de homologação por aba (?sim_profile=empresa&sim_empresa_id=75),
+ * removendo os parâmetros sensíveis da URL imediatamente.
  */
 export function captureRedirectToken(): void {
   if (typeof window === 'undefined') return;
   try {
     const url = new URL(window.location.href);
+    let dirty = false;
+
     const urlToken = url.searchParams.get('token');
     if (urlToken) {
       sessionStorage.setItem(TOKEN_STORAGE_KEY, urlToken);
       url.searchParams.delete('token');
+      dirty = true;
+    }
+
+    const simProfile = url.searchParams.get('sim_profile')?.toLowerCase() as SimProfileKey | undefined;
+    if (simProfile && VALID_SIM_PROFILES.includes(simProfile)) {
+      const empIdRaw = url.searchParams.get('sim_empresa_id');
+      const empresaId = empIdRaw && /^\d+$/.test(empIdRaw) ? Number(empIdRaw) : undefined;
+      const nextSim: SimulationState =
+        simProfile === 'empresa' ? { profile: 'empresa', empresaId: empresaId ?? 75 } : { profile: simProfile };
+      sessionStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(nextSim));
+      url.searchParams.delete('sim_profile');
+      url.searchParams.delete('sim_empresa_id');
+      dirty = true;
+    }
+
+    if (dirty) {
       window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
   } catch {
@@ -51,7 +82,7 @@ export function clearGioToken(): void {
 export function loadSimulationState(): SimulationState {
   if (typeof window === 'undefined') return { profile: 'admin' };
   try {
-    const raw = localStorage.getItem(SIM_STORAGE_KEY);
+    const raw = sessionStorage.getItem(SIM_STORAGE_KEY) || localStorage.getItem(SIM_STORAGE_KEY);
     if (!raw) return { profile: 'admin' };
     const parsed = JSON.parse(raw) as SimulationState;
     return parsed?.profile ? parsed : { profile: 'admin' };
@@ -62,7 +93,7 @@ export function loadSimulationState(): SimulationState {
 
 export function saveSimulationState(sim: SimulationState): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(sim));
+  sessionStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(sim));
 }
 
 /**
