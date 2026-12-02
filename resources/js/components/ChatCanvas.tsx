@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { buildAttachmentUrl } from '@/api/chatApi';
+import { buildAttachmentUrl, extractApiError } from '@/api/chatApi';
 import { getSectorStyle } from '@/constants/sectors';
 import type { ChatMessage, Conversation, GioAccessContext } from '@/types';
 
@@ -43,8 +43,13 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
   const [content, setContent] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSendError(null);
+  }, [conversation?.id]);
 
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -55,10 +60,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     if ((!content.trim() && !selectedFile) || sending) return;
     const text = content.trim();
     const file = selectedFile;
-    setContent('');
-    setSelectedFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    await onSendMessage(text, isEmpresa, file);
+    setSendError(null);
+    try {
+      await onSendMessage(text, isEmpresa, file);
+      setContent('');
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err) {
+      setSendError(extractApiError(err, 'Não foi possível enviar a mensagem.'));
+    }
   };
 
   if (!conversation) {
@@ -423,6 +433,26 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           )}
         </div>
 
+        {sendError && (
+          <div
+            role="alert"
+            className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+          >
+            <div className="flex items-center gap-2">
+              <i className="bi bi-exclamation-octagon-fill shrink-0" />
+              <span>{sendError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSendError(null)}
+              aria-label="Fechar aviso"
+              className="shrink-0 text-red-500 hover:text-red-700 dark:text-red-400 cursor-pointer"
+            >
+              <i className="bi bi-x-lg text-[10px]" />
+            </button>
+          </div>
+        )}
+
         {selectedFile && (
           <div className="mb-2 flex items-center justify-between rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-200">
             <div className="flex items-center gap-2 truncate">
@@ -465,7 +495,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           <input
             type="text"
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={(e) => {
+              setContent(e.target.value);
+              if (sendError) setSendError(null);
+            }}
             placeholder={
               isEmpresa
                 ? `Escreva sua mensagem para ${sector.nome}…`

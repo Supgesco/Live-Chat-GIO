@@ -42,6 +42,8 @@ const EMPTY_COUNTS: SectorCounts = {
   juridico: 0,
   protocolo: 0,
   concluidos: 0,
+  aguardando: 0,
+  nao_lidas: 0,
 };
 
 export default function App() {
@@ -64,6 +66,7 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<ActiveView>('chat');
   const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
+  const [listFilter, setListFilter] = useState<ConversationStatusFilter>('ativos');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -105,12 +108,18 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [search]);
 
-  const loadConversationDetail = useCallback(async (id: number, silent = false) => {
+  const loadConversationDetail = useCallback(async (id: number, silent = false, markRead = false) => {
     if (!silent) setLoadingMessages(true);
     try {
-      const data = await chatApi.getConversation(id);
+      const data = await chatApi.getConversation(id, markRead);
       setActiveConversation(data.conversation);
       setMessages(data.messages);
+      if (markRead && data.counts) {
+        setCounts(data.counts);
+        setConversations((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c))
+        );
+      }
     } catch {
       setActiveConversation(null);
       setMessages([]);
@@ -125,6 +134,7 @@ export default function App() {
     setSimulation(next);
     setActiveConversation(null);
     setMessages([]);
+    setListFilter('ativos');
     setSearch('');
     setDebouncedSearch('');
     setActiveSector(
@@ -148,8 +158,9 @@ export default function App() {
   };
 
   const isConcludedView = activeView === 'concluidos';
-  const statusFilter: ConversationStatusFilter = isConcludedView ? 'concluidos' : 'ativos';
-  const querySector: FilterSectorKey = isConcludedView ? 'todos' : activeSector;
+  const statusFilter: ConversationStatusFilter = isConcludedView ? 'concluidos' : listFilter;
+  const querySector: FilterSectorKey =
+    isConcludedView || statusFilter === 'concluidos' ? 'todos' : activeSector;
 
   // Bootstrap + recarga sempre que perfil, aba (ativos/concluídos), setor ou busca mudam
   useEffect(() => {
@@ -180,7 +191,7 @@ export default function App() {
           const stillExists = prev && data.conversations.some((c) => c.id === prev.id);
           const nextConv = stillExists ? prev : (data.conversations[0] ?? null);
           if (nextConv) {
-            void loadConversationDetail(nextConv.id, Boolean(stillExists));
+            void loadConversationDetail(nextConv.id, Boolean(stillExists), false);
           } else {
             setMessages([]);
           }
@@ -216,7 +227,7 @@ export default function App() {
         setConversations(listData.conversations);
         setCounts(listData.counts);
         if (activeConversation && listData.conversations.some((c) => c.id === activeConversation.id)) {
-          const detail = await chatApi.getConversation(activeConversation.id);
+          const detail = await chatApi.getConversation(activeConversation.id, false);
           setActiveConversation(detail.conversation);
           setMessages(detail.messages);
         }
@@ -236,16 +247,17 @@ export default function App() {
 
   const handleSelectConversation = (conv: Conversation) => {
     setActiveConversation(conv);
-    void loadConversationDetail(conv.id);
+    void loadConversationDetail(conv.id, false, true);
   };
 
   const handleCompanyIntake = async (formData: FormData) => {
     const result = await chatApi.companyIntake(formData);
     setCounts(result.counts);
     setActiveSector('todos');
+    setListFilter('ativos');
     setSearch('');
     setActiveView('chat');
-    const listData = await chatApi.listConversations('todos', '');
+    const listData = await chatApi.listConversations('todos', '', 'ativos');
     setConversations(listData.conversations);
     setActiveConversation(result.conversation);
     setMessages(result.messages);
@@ -399,7 +411,10 @@ export default function App() {
         activeView={activeView}
         onSelectView={setActiveView}
         activeSector={activeSector}
-        onSelectSector={setActiveSector}
+        onSelectSector={(sector) => {
+          setActiveSector(sector);
+          setListFilter((prev) => (prev === 'concluidos' ? 'ativos' : prev));
+        }}
         counts={counts}
         gioStats={gioSummary?.stats ?? null}
         collapsed={sidebarCollapsed}
@@ -429,6 +444,9 @@ export default function App() {
               <ConversationList
                 access={access}
                 activeSector={activeSector}
+                statusFilter={statusFilter}
+                onStatusFilterChange={setListFilter}
+                counts={counts}
                 isConcludedView={isConcludedView}
                 conversations={conversations}
                 activeId={activeConversation?.id ?? null}
@@ -442,7 +460,7 @@ export default function App() {
 
               <ChatCanvas
                 access={access}
-                isConcludedView={isConcludedView}
+                isConcludedView={isConcludedView || statusFilter === 'concluidos'}
                 conversation={activeConversation}
                 messages={messages}
                 loadingMessages={loadingMessages}

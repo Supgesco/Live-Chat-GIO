@@ -17,6 +17,12 @@ class ConversationParticipant extends Model
         'user_id',
         'role',
         'last_read_at',
+        'last_read_message_id',
+    ];
+
+    protected $casts = [
+        'last_read_at' => 'datetime',
+        'last_read_message_id' => 'integer',
     ];
 
     public function conversation(): BelongsTo

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { extractApiError } from '@/api/chatApi';
 import { SelectGio } from '@/components/SelectGio';
 import type { Conversation, SectorKey } from '@/types';
 
@@ -50,11 +51,13 @@ export const ModalEncaminhar: React.FC<ModalEncaminharProps> = ({
   const [targetSector, setTargetSector] = useState<SectorKey>(initialSector);
   const [reason, setReason] = useState(initialReason);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setTargetSector(initialSector);
       setReason(initialReason);
+      setSubmitError(null);
     }
   }, [open, initialSector, initialReason]);
 
@@ -64,9 +67,12 @@ export const ModalEncaminhar: React.FC<ModalEncaminharProps> = ({
     e.preventDefault();
     if (!reason.trim() || submitting) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await onConfirm(targetSector, reason.trim());
       onClose();
+    } catch (err) {
+      setSubmitError(extractApiError(err, 'Não foi possível encaminhar o atendimento.'));
     } finally {
       setSubmitting(false);
     }
@@ -91,6 +97,15 @@ export const ModalEncaminhar: React.FC<ModalEncaminharProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+            >
+              <i className="bi bi-exclamation-octagon-fill shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
           <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3 dark:border-gray-800 dark:bg-gray-850">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Empresa Contratada

@@ -1,6 +1,6 @@
 export type SectorKey = 'subfisco' | 'financas' | 'projetos' | 'juridico' | 'protocolo';
 export type FilterSectorKey = 'todos' | SectorKey;
-export type ConversationStatusFilter = 'ativos' | 'concluidos' | 'todos';
+export type ConversationStatusFilter = 'ativos' | 'aguardando' | 'nao_lidas' | 'concluidos' | 'todos';
 export type ActiveView = 'chat' | 'concluidos' | 'empresas' | 'obras';
 export type AccessProfileType = 'admin' | 'auditor' | 'subfisco' | 'setor' | 'empresa';
 export type SimProfileKey =
@@ -117,6 +117,8 @@ export interface Conversation {
   status: 'triagem_subfisco' | 'encaminhado' | 'concluido' | string;
   processo_sei: string | null;
   forwarding_history: ForwardingRecord[];
+  unread_count?: number;
+  awaiting_reply?: boolean;
   created_at: string;
   created_at_formatted: string;
   updated_at: string;
@@ -135,6 +137,8 @@ export interface SectorCounts {
   juridico: number;
   protocolo: number;
   concluidos: number;
+  aguardando: number;
+  nao_lidas: number;
 }
 
 export interface GioStats {

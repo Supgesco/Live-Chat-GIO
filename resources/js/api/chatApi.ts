@@ -97,6 +97,16 @@ export function saveSimulationState(sim: SimulationState): void {
   sessionStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(sim));
 }
 
+export function extractApiError(err: unknown, fallback = 'Não foi possível concluir a solicitação.'): string {
+  if (axios.isAxiosError(err)) {
+    const msg = (err.response?.data as { message?: string } | undefined)?.message;
+    if (typeof msg === 'string' && msg.trim() !== '') {
+      return msg;
+    }
+  }
+  return fallback;
+}
+
 /**
  * Monta URL autenticada de anexo (preservando token ou simulação ativa).
  */
@@ -165,9 +175,12 @@ export const chatApi = {
   },
 
   async getConversation(
-    id: number
-  ): Promise<{ conversation: Conversation; messages: ChatMessage[] }> {
-    const { data } = await http.get(`/chat/conversations/${id}`);
+    id: number,
+    markRead = true
+  ): Promise<{ conversation: Conversation; messages: ChatMessage[]; counts?: SectorCounts }> {
+    const { data } = await http.get(`/chat/conversations/${id}`, {
+      params: { mark_read: markRead ? 1 : 0 },
+    });
     return data;
   },
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { chatApi } from '@/api/chatApi';
+import { chatApi, extractApiError } from '@/api/chatApi';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import type {
   GioAccessContext,
@@ -44,6 +44,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   const [message, setMessage] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [companySearch, setCompanySearch] = useState('');
   const [gioCompanies, setGioCompanies] = useState<GioCompany[]>([]);
@@ -175,6 +176,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     if (!finalName || !message.trim() || submitting) return;
 
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const fd = new FormData();
       if (gioEmpresaId) fd.append('gio_empresa_id', String(gioEmpresaId));
@@ -192,7 +194,10 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       setMessage('');
       setContactPerson('');
       setFile(null);
+      setSubmitError(null);
       onClose();
+    } catch (err) {
+      setSubmitError(extractApiError(err, 'Não foi possível iniciar o atendimento.'));
     } finally {
       setSubmitting(false);
     }
@@ -226,6 +231,15 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 p-5">
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+            >
+              <i className="bi bi-exclamation-octagon-fill shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
           {/* Empresa travada automaticamente quando perfil = empresa; pesquisável para SUBFISCO/Admin */}
           {isEmpresaProfile && access?.empresa ? (
             <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">

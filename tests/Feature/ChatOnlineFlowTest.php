@@ -57,7 +57,7 @@ class ChatOnlineFlowTest extends TestCase
         $response->assertJsonStructure([
             'access' => ['authenticated', 'source', 'profile', 'role_label', 'permissions'],
             'conversations',
-            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos'],
+            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos', 'aguardando', 'nao_lidas'],
             'sectors' => ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
             'gio' => ['database', 'api', 'stats', 'is_integrated'],
             'ecosystem_apps' => [
@@ -602,5 +602,145 @@ class ChatOnlineFlowTest extends TestCase
 
         // ENEX concluído pertence à subfisco, não a financas
         $this->assertNotEquals($convEnexConcluido->id, $finConcluidos->json('conversations.0.id'));
+    }
+
+    public function test_filtro_invisivel_bloqueia_palavroes_e_xingamentos_sem_falsos_positivos(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersEmpresa = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        // 1. Texto técnico de obra/SEI (com palavras que contêm substrings sensíveis) passa normalmente
+        $cleanIntake = $this->withHeaders($headersEmpresa)->postJson('/api/v1/chat/company-intake', [
+            'subject' => 'Dúvida sobre Medição / Pagamento',
+            'contact_person' => 'Engenheiro Responsável',
+            'processo_sei' => 'SEI-330001/001275/2024',
+            'message' => 'Solicito confirmação da medição do contrato 012/2025 referente à execução de calçamento, escavação com picareta, tubulação ladrão do reservatório, disputa licitatória, análise de custos, cumprimento do documento público e recurso no computador.',
+        ]);
+        $cleanIntake->assertStatus(201);
+        $convId = (int) $cleanIntake->json('conversation.id');
+
+        // 2. Bloqueia xingamentos, palavrões, acentos, letras repetidas, leetspeak, asterisco e separadores
+        $badInputs = [
+            'Que porra de atraso nessa medição!',
+            'Vocês são uns idiotas e babacas.',
+            'Vai tomar no cu com esse processo.',
+            'Que caaaaralho, pooooorra!',
+            'Isso é uma p0rr4 de m3rd@.',
+            'Seu f.d.p ou p*ta falta de respeito.',
+            'F-D-P sem noção, seu cuzão.',
+        ];
+
+        foreach ($badInputs as $badText) {
+            $res = $this->withHeaders($headersEmpresa)->postJson("/api/v1/chat/conversations/{$convId}/messages", [
+                'content' => $badText,
+            ]);
+            $res->assertStatus(422);
+            $res->assertJsonPath('message', \App\Services\ContentModerationService::BLOCKED_MESSAGE);
+        }
+
+        // 3. Também bloqueia na abertura de atendimento, no motivo de encaminhamento e no despacho de conclusão
+        $this->withHeaders($headersEmpresa)->postJson('/api/v1/chat/company-intake', [
+            'subject' => 'Atendimento',
+            'message' => 'Bando de vagabundo, resolvam logo!',
+        ])->assertStatus(422);
+
+        $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convId}/forward", [
+            'target_sector' => 'financas',
+            'reason' => 'Empresa sendo otária no atendimento.',
+        ])->assertStatus(422);
+
+        $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convId}/close", [
+            'resolution_notes' => 'Resolvido essa merda.',
+        ])->assertStatus(422);
+    }
+
+    public function test_filtros_aguardando_resposta_nao_lidas_e_concluidos_funcionam_com_rastreamento_real(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersEmpresa = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        // 1. Empresa MARENGE abre atendimento -> para Admin está Aguardando resposta e Não lida; para Empresa está Aguardando mas já Lida
+        $openRes = $this->withHeaders($headersEmpresa)->postJson('/api/v1/chat/company-intake', [
+            'subject' => 'Medição 03',
+            'message' => 'Enviamos o boletim da medição 03 para validação da SUBFISCO.',
+        ]);
+        $openRes->assertStatus(201);
+        $convId = (int) $openRes->json('conversation.id');
+
+        $empBoot = $this->withHeaders($headersEmpresa)->getJson('/api/v1/chat/bootstrap?status=ativos');
+        $empBoot->assertStatus(200);
+        $empBoot->assertJsonPath('counts.aguardando', 1);
+        $empBoot->assertJsonPath('counts.nao_lidas', 0);
+
+        $adminAguardando = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/conversations?status=aguardando');
+        $adminAguardando->assertStatus(200);
+        $adminAguardando->assertJsonCount(1, 'conversations');
+        $adminAguardando->assertJsonPath('counts.aguardando', 1);
+        $adminAguardando->assertJsonPath('counts.nao_lidas', 1);
+        $adminAguardando->assertJsonPath('conversations.0.awaiting_reply', true);
+        $adminAguardando->assertJsonPath('conversations.0.unread_count', 1);
+
+        $adminNaoLidas = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/conversations?status=nao_lidas');
+        $adminNaoLidas->assertStatus(200);
+        $adminNaoLidas->assertJsonCount(1, 'conversations');
+        $adminNaoLidas->assertJsonPath('conversations.0.id', $convId);
+
+        // 2. Peek (mark_read=0) não limpa não lidas; abrir explicitamente (mark_read=1) marca como lida mas continua aguardando resposta
+        $this->withHeaders($headersAdmin)
+            ->getJson("/api/v1/chat/conversations/{$convId}?mark_read=0")
+            ->assertStatus(200)
+            ->assertJsonPath('counts.nao_lidas', 1);
+
+        $this->withHeaders($headersAdmin)
+            ->getJson("/api/v1/chat/conversations/{$convId}?mark_read=1")
+            ->assertStatus(200)
+            ->assertJsonPath('counts.nao_lidas', 0)
+            ->assertJsonPath('counts.aguardando', 1);
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=nao_lidas')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'conversations');
+
+        // 3. Admin responde -> deixa de ficar "Aguardando resposta" e vira "Não lida" para a Empresa MARENGE
+        $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convId}/messages", [
+            'content' => 'Boletim recebido e conferido pela equipe técnica.',
+        ])->assertStatus(201);
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=aguardando')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'conversations')
+            ->assertJsonPath('counts.aguardando', 0);
+
+        $empNaoLidas = $this->withHeaders($headersEmpresa)->getJson('/api/v1/chat/conversations?status=nao_lidas');
+        $empNaoLidas->assertStatus(200);
+        $empNaoLidas->assertJsonCount(1, 'conversations');
+        $empNaoLidas->assertJsonPath('counts.nao_lidas', 1);
+        $empNaoLidas->assertJsonPath('conversations.0.unread_count', 1);
+
+        // 4. Empresa abre e lê a resposta -> zera não lidas da Empresa
+        $this->withHeaders($headersEmpresa)
+            ->getJson("/api/v1/chat/conversations/{$convId}?mark_read=1")
+            ->assertStatus(200)
+            ->assertJsonPath('counts.nao_lidas', 0);
+
+        // 5. Admin conclui -> aparece no filtro "Chats concluídos" e sai dos ativos
+        $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convId}/close", [
+            'resolution_notes' => 'Medição validada com sucesso.',
+        ])->assertStatus(200);
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=concluidos')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('counts.concluidos', 1)
+            ->assertJsonPath('counts.todos', 0);
     }
 }

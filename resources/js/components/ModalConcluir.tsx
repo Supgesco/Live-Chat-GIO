@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { extractApiError } from '@/api/chatApi';
 import type { Conversation } from '@/types';
 
 interface ModalConcluirProps {
@@ -16,6 +17,11 @@ export const ModalConcluir: React.FC<ModalConcluirProps> = ({
 }) => {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) setSubmitError(null);
+  }, [open]);
 
   if (!open || !conversation) return null;
 
@@ -23,10 +29,13 @@ export const ModalConcluir: React.FC<ModalConcluirProps> = ({
     e.preventDefault();
     if (submitting) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await onConfirm(notes.trim());
       setNotes('');
       onClose();
+    } catch (err) {
+      setSubmitError(extractApiError(err, 'Não foi possível concluir o atendimento.'));
     } finally {
       setSubmitting(false);
     }
@@ -51,6 +60,15 @@ export const ModalConcluir: React.FC<ModalConcluirProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+            >
+              <i className="bi bi-exclamation-octagon-fill shrink-0" />
+              <span>{submitError}</span>
+            </div>
+          )}
           <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             Deseja registrar o encerramento formal do atendimento da empresa{' '}
             <strong className="text-slate-900 dark:text-white">{conversation.title}</strong> (

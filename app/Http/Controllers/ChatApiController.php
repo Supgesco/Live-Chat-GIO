@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Conversation;
+use App\Models\ConversationParticipant;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Services\ContentModerationService;
 use App\Services\GioAccessService;
 use App\Services\GioIntegrationService;
 use App\Support\GioAccessContext;
@@ -52,7 +54,15 @@ class ChatApiController extends Controller
     public function __construct(
         protected GioIntegrationService $gioService,
         protected GioAccessService $accessService,
+        protected ContentModerationService $moderation,
     ) {
+    }
+
+    protected function moderationBlockedResponse(): JsonResponse
+    {
+        return response()->json([
+            'message' => ContentModerationService::BLOCKED_MESSAGE,
+        ], 422);
     }
 
     protected function unauthorizedResponse(): JsonResponse
@@ -143,12 +153,19 @@ class ChatApiController extends Controller
         $messages = Message::with('attachments')
             ->where('conversation_id', $conversation->id)
             ->oldest()
-            ->get()
-            ->map(fn (Message $m) => $this->serializeMessage($m));
+            ->get();
+
+        if ($request->boolean('mark_read', true)) {
+            $maxMsgId = $messages->max('id');
+            $this->markConversationRead($conversation, $ctx, $maxMsgId ? (int) $maxMsgId : null);
+        }
+
+        $conversation->load(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
 
         return response()->json([
-            'conversation' => $this->serializeConversation($conversation),
-            'messages' => $messages,
+            'conversation' => $this->serializeConversation($conversation, $ctx),
+            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m))->values(),
+            'counts' => $this->sectorCounts($ctx),
         ]);
     }
 
@@ -185,6 +202,14 @@ class ChatApiController extends Controller
         }
 
         $validated = $request->validate($rules);
+
+        if ($this->moderation->hasOffensiveContent(
+            $validated['message'] ?? null,
+            $validated['subject'] ?? null,
+            $validated['contact_person'] ?? null,
+        )) {
+            return $this->moderationBlockedResponse();
+        }
 
         if ($ctx->isEmpresa()) {
             // Trava 100% no servidor para a empresa da sessão — ignora qualquer tentativa de fraude no payload
@@ -258,14 +283,19 @@ class ChatApiController extends Controller
             $this->storeAttachment($companyMsg, $request->file('attachment'));
         }
 
+        // O criador já leu a mensagem inicial que acabou de abrir
+        $this->markConversationRead($conversation, $ctx, (int) $companyMsg->id);
+
         $messages = Message::with('attachments')
             ->where('conversation_id', $conversation->id)
             ->oldest()
             ->get()
             ->map(fn (Message $m) => $this->serializeMessage($m));
 
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
+
         return response()->json([
-            'conversation' => $this->serializeConversation($conversation->fresh()),
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
             'messages' => $messages,
             'counts' => $this->sectorCounts($ctx),
         ], 201);
@@ -306,6 +336,10 @@ class ChatApiController extends Controller
             return response()->json(['message' => 'Informe uma mensagem ou anexe um arquivo.'], 422);
         }
 
+        if ($this->moderation->hasOffensiveContent($validated['content'] ?? null)) {
+            return $this->moderationBlockedResponse();
+        }
+
         $setor = strtoupper((string) $conversation->current_sector);
 
         // Regra estrita de identidade:
@@ -339,11 +373,13 @@ class ChatApiController extends Controller
         }
 
         $conversation->touch();
+        $this->markConversationRead($conversation, $ctx, (int) $message->id);
         $message->load('attachments');
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
 
         return response()->json([
             'message' => $this->serializeMessage($message),
-            'conversation' => $this->serializeConversation($conversation->fresh()),
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
         ], 201);
     }
 
@@ -368,6 +404,10 @@ class ChatApiController extends Controller
             'target_sector' => 'required|string|in:subfisco,financas,projetos,juridico,protocolo',
             'reason' => 'required|string|max:1000',
         ]);
+
+        if ($this->moderation->hasOffensiveContent($validated['reason'])) {
+            return $this->moderationBlockedResponse();
+        }
 
         $origem = strtoupper((string) $conversation->current_sector);
         $destinoNome = self::SECTORS[$validated['target_sector']]['nome'] ?? strtoupper($validated['target_sector']);
@@ -396,8 +436,11 @@ class ChatApiController extends Controller
             'content' => "Atendimento transferido pela {$origem} para {$destinoNome}.\nMotivo: \"{$validated['reason']}\"",
         ]);
 
+        $this->markConversationRead($conversation, $ctx, (int) $auditMsg->id);
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
+
         return response()->json([
-            'conversation' => $this->serializeConversation($conversation->fresh()),
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
             'audit_message' => $this->serializeMessage($auditMsg),
             'counts' => $this->sectorCounts($ctx),
         ]);
@@ -424,6 +467,10 @@ class ChatApiController extends Controller
             'resolution_notes' => 'nullable|string|max:1000',
         ]);
 
+        if ($this->moderation->hasOffensiveContent($validated['resolution_notes'] ?? null)) {
+            return $this->moderationBlockedResponse();
+        }
+
         $setor = strtoupper((string) $conversation->current_sector);
         $notes = trim((string) ($validated['resolution_notes'] ?? ''))
             ?: 'Demanda atendida e orientações prestadas à empresa contratada.';
@@ -440,8 +487,11 @@ class ChatApiController extends Controller
             'content' => "Atendimento concluído pelo setor {$setor}.\nDespacho final: {$notes}",
         ]);
 
+        $this->markConversationRead($conversation, $ctx, (int) $auditMsg->id);
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
+
         return response()->json([
-            'conversation' => $this->serializeConversation($conversation->fresh()),
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
             'audit_message' => $this->serializeMessage($auditMsg),
             'counts' => $this->sectorCounts($ctx),
         ]);
@@ -481,6 +531,7 @@ class ChatApiController extends Controller
 
         if ($mode === 'delete') {
             $conversationId = $conversation->id;
+            ConversationParticipant::where('conversation_id', $conversationId)->delete();
             $conversation->forceDelete();
 
             return response()->json([
@@ -493,13 +544,15 @@ class ChatApiController extends Controller
             ]);
         }
 
+        ConversationParticipant::where('conversation_id', $conversation->id)->delete();
         $conversation->touch();
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
 
         return response()->json([
             'mode' => 'messages',
             'deleted' => false,
             'conversation_id' => $conversation->id,
-            'conversation' => $this->serializeConversation($conversation->fresh()),
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
             'messages' => [],
             'counts' => $this->sectorCounts($ctx),
         ]);
@@ -522,6 +575,7 @@ class ChatApiController extends Controller
 
         MessageAttachment::truncate();
         Message::truncate();
+        ConversationParticipant::truncate();
         Conversation::truncate();
 
         return response()->json([
@@ -707,14 +761,17 @@ class ChatApiController extends Controller
         string $busca,
         string $filtroStatus = 'ativos'
     ): array {
-        $query = Conversation::with(['messages' => fn ($q) => $q->latest()->limit(1)])->latest('updated_at');
+        $query = Conversation::with([
+            'messages' => fn ($q) => $q->orderByDesc('id'),
+            'participants',
+        ])->latest('updated_at');
 
         // Aplica isolamento obrigatório de empresa / setor
         $ctx->applyConversationScope($query);
 
         if ($filtroStatus === 'concluidos') {
             $query->where('status', 'concluido');
-        } elseif ($filtroStatus === 'ativos') {
+        } elseif ($filtroStatus === 'ativos' || $filtroStatus === 'aguardando') {
             $query->where(function ($q) {
                 $q->whereNull('status')->orWhere('status', '!=', 'concluido');
             });
@@ -735,35 +792,150 @@ class ChatApiController extends Controller
             });
         }
 
-        return $query->get()
-            ->map(fn (Conversation $c) => $this->serializeConversation($c))
+        $collection = $query->get();
+
+        if ($filtroStatus === 'aguardando') {
+            $collection = $collection->filter(fn (Conversation $c) => $this->isAwaitingReply($c));
+        } elseif ($filtroStatus === 'nao_lidas') {
+            $collection = $collection->filter(fn (Conversation $c) => $this->computeUnreadCount($c, $ctx) > 0);
+        }
+
+        return $collection
+            ->map(fn (Conversation $c) => $this->serializeConversation($c, $ctx))
             ->values()
             ->all();
     }
 
     protected function sectorCounts(GioAccessContext $ctx): array
     {
-        $ativos = fn () => $ctx->applyConversationScope(Conversation::query())
-            ->where(function ($q) {
-                $q->whereNull('status')->orWhere('status', '!=', 'concluido');
-            });
-        $concluidos = fn () => $ctx->applyConversationScope(Conversation::query())
-            ->where('status', 'concluido');
+        $scoped = $ctx->applyConversationScope(
+            Conversation::with([
+                'messages' => fn ($q) => $q->select('id', 'conversation_id', 'user_id')->orderByDesc('id'),
+                'participants:id,conversation_id,user_id,last_read_message_id',
+            ])
+        )->get();
 
-        return [
-            'todos' => $ativos()->count(),
-            'subfisco' => $ativos()->where('current_sector', 'subfisco')->count(),
-            'financas' => $ativos()->where('current_sector', 'financas')->count(),
-            'projetos' => $ativos()->where('current_sector', 'projetos')->count(),
-            'juridico' => $ativos()->where('current_sector', 'juridico')->count(),
-            'protocolo' => $ativos()->where('current_sector', 'protocolo')->count(),
-            'concluidos' => $concluidos()->count(),
+        $counts = [
+            'todos' => 0,
+            'subfisco' => 0,
+            'financas' => 0,
+            'projetos' => 0,
+            'juridico' => 0,
+            'protocolo' => 0,
+            'concluidos' => 0,
+            'aguardando' => 0,
+            'nao_lidas' => 0,
         ];
+
+        foreach ($scoped as $conv) {
+            if ($this->computeUnreadCount($conv, $ctx) > 0) {
+                $counts['nao_lidas']++;
+            }
+
+            if ($conv->status === 'concluido') {
+                $counts['concluidos']++;
+                continue;
+            }
+
+            $counts['todos']++;
+            $sector = (string) ($conv->current_sector ?: 'subfisco');
+            if (array_key_exists($sector, $counts)) {
+                $counts[$sector]++;
+            }
+
+            if ($this->isAwaitingReply($conv)) {
+                $counts['aguardando']++;
+            }
+        }
+
+        return $counts;
     }
 
-    protected function serializeConversation(Conversation $c): array
+    protected function markConversationRead(Conversation $conversation, GioAccessContext $ctx, ?int $maxMessageId = null): void
     {
-        $lastMessage = $c->relationLoaded('messages') ? $c->messages->first() : $c->messages()->latest()->first();
+        if ($ctx->userId === null) {
+            return;
+        }
+
+        if ($maxMessageId === null) {
+            $maxMessageId = (int) (Message::where('conversation_id', $conversation->id)->max('id') ?? 0);
+        }
+
+        ConversationParticipant::updateOrCreate(
+            [
+                'conversation_id' => $conversation->id,
+                'user_id' => $ctx->userId,
+            ],
+            [
+                'role' => $ctx->profile,
+                'last_read_at' => now(),
+                'last_read_message_id' => $maxMessageId,
+            ]
+        );
+    }
+
+    protected function computeUnreadCount(Conversation $c, GioAccessContext $ctx): int
+    {
+        if ($ctx->userId === null) {
+            return 0;
+        }
+
+        $participants = $c->relationLoaded('participants')
+            ? $c->participants
+            : $c->participants()->get();
+
+        $participant = $participants->firstWhere('user_id', $ctx->userId);
+        $lastReadId = (int) ($participant?->last_read_message_id ?? 0);
+
+        $messages = $c->relationLoaded('messages')
+            ? $c->messages
+            : $c->messages()->orderByDesc('id')->get();
+
+        $unread = 0;
+        foreach ($messages as $m) {
+            if ((int) $m->id <= $lastReadId) {
+                continue;
+            }
+
+            $msgUserId = (int) $m->user_id;
+            if ($ctx->isEmpresa()) {
+                // Para empresa: respostas da equipe (1) ou registros de auditoria/encaminhamento após leitura anterior
+                if ($msgUserId === 1 || ($msgUserId === 0 && $lastReadId > 0)) {
+                    $unread++;
+                }
+            } else {
+                // Para equipe SEIOP: mensagens enviadas pela empresa (999) ainda não lidas
+                if ($msgUserId === 999) {
+                    $unread++;
+                }
+            }
+        }
+
+        return $unread;
+    }
+
+    protected function isAwaitingReply(Conversation $c): bool
+    {
+        if ($c->status === 'concluido') {
+            return false;
+        }
+
+        $messages = $c->relationLoaded('messages')
+            ? $c->messages
+            : $c->messages()->orderByDesc('id')->get();
+
+        foreach ($messages as $m) {
+            if ((int) $m->user_id !== 0) {
+                return (int) $m->user_id === 999;
+            }
+        }
+
+        return false;
+    }
+
+    protected function serializeConversation(Conversation $c, ?GioAccessContext $ctx = null): array
+    {
+        $lastMessage = $c->relationLoaded('messages') ? $c->messages->first() : $c->messages()->orderByDesc('id')->first();
         $portalUrl = rtrim((string) config('services.gio.portal_url', env('GIO_PORTAL_URL', 'https://subtsi.obras.rj.gov.br')), '/');
 
         return [
@@ -782,6 +954,8 @@ class ChatApiController extends Controller
             'status' => $c->status ?: 'triagem_subfisco',
             'processo_sei' => $c->processo_sei,
             'forwarding_history' => $c->forwarding_history ?: [],
+            'unread_count' => $ctx ? $this->computeUnreadCount($c, $ctx) : 0,
+            'awaiting_reply' => $this->isAwaitingReply($c),
             'created_at' => $c->created_at?->toIso8601String(),
             'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
             'updated_at' => $c->updated_at?->toIso8601String(),
