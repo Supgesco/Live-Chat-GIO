@@ -82,7 +82,14 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
 
   const heading = (() => {
     if (isEmpresa) {
-      return `Meus Atendimentos · ${access?.empresa?.nome_empresa ?? 'Empresa'}`;
+      return activeView === 'concluidos'
+        ? `Meus Chats Concluídos · ${access?.empresa?.nome_empresa ?? 'Empresa'}`
+        : `Meus Atendimentos · ${access?.empresa?.nome_empresa ?? 'Empresa'}`;
+    }
+    if (activeView === 'concluidos') {
+      return access?.profile === 'setor'
+        ? `Chats Concluídos · ${access.role_label}`
+        : 'Chats Concluídos · Histórico de Atendimentos';
     }
     if (activeView === 'empresas') return 'Empresas Contratadas no GIO';
     if (activeView === 'obras') return 'Obras & Contratos SEIOP';

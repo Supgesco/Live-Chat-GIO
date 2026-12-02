@@ -82,8 +82,9 @@ class ChatApiController extends Controller
 
         $filtroSetor = (string) $request->query('setor', 'todos');
         $busca = trim((string) $request->query('busca', ''));
+        $filtroStatus = (string) $request->query('status', 'ativos');
 
-        $conversations = $this->queryConversations($ctx, $filtroSetor, $busca);
+        $conversations = $this->queryConversations($ctx, $filtroSetor, $busca, $filtroStatus);
         $gioSummary = $this->buildScopedGioSummary($ctx, false);
 
         $allApps = $this->gioService->getEcosystemApps();
@@ -114,9 +115,10 @@ class ChatApiController extends Controller
 
         $filtroSetor = (string) $request->query('setor', 'todos');
         $busca = trim((string) $request->query('busca', ''));
+        $filtroStatus = (string) $request->query('status', 'ativos');
 
         return response()->json([
-            'conversations' => $this->queryConversations($ctx, $filtroSetor, $busca),
+            'conversations' => $this->queryConversations($ctx, $filtroSetor, $busca, $filtroStatus),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -288,6 +290,12 @@ class ChatApiController extends Controller
             );
         }
 
+        if ($conversation->status === 'concluido') {
+            return response()->json([
+                'message' => 'Este atendimento já foi concluído e está disponível apenas para visualização.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'content' => 'nullable|string|max:5000',
             'as_company' => 'nullable|boolean',
@@ -301,15 +309,9 @@ class ChatApiController extends Controller
         $setor = strtoupper((string) $conversation->current_sector);
 
         // Regra estrita de identidade:
-        // - Empresa SEMPRE envia como Empresa (ignora as_company=0)
-        // - Staff SEMPRE envia como Atendente do setor (exceto se admin em simulação optar por testar)
-        if ($ctx->isEmpresa()) {
-            $asCompany = true;
-        } elseif ($ctx->isAdmin() && $ctx->simulationEnabled) {
-            $asCompany = $request->boolean('as_company');
-        } else {
-            $asCompany = false;
-        }
+        // - Empresa SEMPRE envia como Empresa
+        // - Admin / SUBFISCO / Setor SEMPRE envia como Atendente do setor
+        $asCompany = $ctx->isEmpresa();
 
         if ($asCompany) {
             $authorName = $conversation->subtitle
@@ -699,12 +701,24 @@ class ChatApiController extends Controller
         ]);
     }
 
-    protected function queryConversations(GioAccessContext $ctx, string $filtroSetor, string $busca): array
-    {
+    protected function queryConversations(
+        GioAccessContext $ctx,
+        string $filtroSetor,
+        string $busca,
+        string $filtroStatus = 'ativos'
+    ): array {
         $query = Conversation::with(['messages' => fn ($q) => $q->latest()->limit(1)])->latest('updated_at');
 
         // Aplica isolamento obrigatório de empresa / setor
         $ctx->applyConversationScope($query);
+
+        if ($filtroStatus === 'concluidos') {
+            $query->where('status', 'concluido');
+        } elseif ($filtroStatus === 'ativos') {
+            $query->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', '!=', 'concluido');
+            });
+        }
 
         if ($filtroSetor !== '' && $filtroSetor !== 'todos') {
             $query->where('current_sector', $filtroSetor);
@@ -729,15 +743,21 @@ class ChatApiController extends Controller
 
     protected function sectorCounts(GioAccessContext $ctx): array
     {
-        $base = fn () => $ctx->applyConversationScope(Conversation::query());
+        $ativos = fn () => $ctx->applyConversationScope(Conversation::query())
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', '!=', 'concluido');
+            });
+        $concluidos = fn () => $ctx->applyConversationScope(Conversation::query())
+            ->where('status', 'concluido');
 
         return [
-            'todos' => $base()->count(),
-            'subfisco' => $base()->where('current_sector', 'subfisco')->count(),
-            'financas' => $base()->where('current_sector', 'financas')->count(),
-            'projetos' => $base()->where('current_sector', 'projetos')->count(),
-            'juridico' => $base()->where('current_sector', 'juridico')->count(),
-            'protocolo' => $base()->where('current_sector', 'protocolo')->count(),
+            'todos' => $ativos()->count(),
+            'subfisco' => $ativos()->where('current_sector', 'subfisco')->count(),
+            'financas' => $ativos()->where('current_sector', 'financas')->count(),
+            'projetos' => $ativos()->where('current_sector', 'projetos')->count(),
+            'juridico' => $ativos()->where('current_sector', 'juridico')->count(),
+            'protocolo' => $ativos()->where('current_sector', 'protocolo')->count(),
+            'concluidos' => $concluidos()->count(),
         ];
     }
 

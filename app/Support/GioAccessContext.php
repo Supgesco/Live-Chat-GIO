@@ -296,7 +296,7 @@ class GioAccessContext
                 'can_view_own_projects' => $this->canViewOwnProjects(),
                 'can_send_as_attendant' => ($this->isAdmin() || $this->isSubfisco() || $this->isSetor()) && !$this->isReadOnly(),
                 'can_send_as_company' => $this->isEmpresa(),
-                'can_switch_sender' => $this->isAdmin() && $this->simulationEnabled,
+                'can_switch_sender' => false,
             ],
         ];
     }

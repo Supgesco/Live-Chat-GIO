@@ -209,6 +209,39 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                 </button>
               </li>
 
+              {/* Aba de visualização de Chats Concluídos (filtrada pelo perfil de acesso do GIO) */}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectView('concluidos');
+                    onCloseMobile();
+                  }}
+                  title={collapsed ? 'Chats Concluídos' : undefined}
+                  className={navBtnClass(activeView === 'concluidos')}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                      <i className="bi bi-check-circle-fill text-base" />
+                    </span>
+                    <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                      Chats Concluídos
+                    </span>
+                  </div>
+                  {!collapsed && counts.concluidos > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                        activeView === 'concluidos'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      }`}
+                    >
+                      {counts.concluidos}
+                    </span>
+                  )}
+                </button>
+              </li>
+
               {/* Diretório de Empresas: exclusivo para SUBFISCO e Admin */}
               {canViewDirectory && (
                 <li>

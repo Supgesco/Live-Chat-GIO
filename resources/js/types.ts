@@ -1,6 +1,7 @@
 export type SectorKey = 'subfisco' | 'financas' | 'projetos' | 'juridico' | 'protocolo';
 export type FilterSectorKey = 'todos' | SectorKey;
-export type ActiveView = 'chat' | 'empresas' | 'obras';
+export type ConversationStatusFilter = 'ativos' | 'concluidos' | 'todos';
+export type ActiveView = 'chat' | 'concluidos' | 'empresas' | 'obras';
 export type AccessProfileType = 'admin' | 'auditor' | 'subfisco' | 'setor' | 'empresa';
 export type SimProfileKey =
   | 'admin'
@@ -133,6 +134,7 @@ export interface SectorCounts {
   projetos: number;
   juridico: number;
   protocolo: number;
+  concluidos: number;
 }
 
 export interface GioStats {

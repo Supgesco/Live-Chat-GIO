@@ -57,7 +57,7 @@ class ChatOnlineFlowTest extends TestCase
         $response->assertJsonStructure([
             'access' => ['authenticated', 'source', 'profile', 'role_label', 'permissions'],
             'conversations',
-            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
+            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos'],
             'sectors' => ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
             'gio' => ['database', 'api', 'stats', 'is_integrated'],
             'ecosystem_apps' => [
@@ -483,6 +483,17 @@ class ChatOnlineFlowTest extends TestCase
         $adminBoot->assertJsonPath('access.permissions.can_close_ticket', true);
         $adminBoot->assertJsonPath('access.permissions.can_clear_conversation', true);
         $adminBoot->assertJsonPath('access.permissions.can_clear_all', true);
+        $adminBoot->assertJsonPath('access.permissions.can_switch_sender', false);
+
+        // Admin sempre responde como Atendente (nunca alterna para Empresa)
+        $adminMsg = $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->postJson("/api/v1/chat/conversations/{$conv->id}/messages", [
+                'content' => 'Resposta oficial do atendimento.',
+                'as_company' => true,
+            ]);
+        $adminMsg->assertStatus(201);
+        $adminMsg->assertJsonPath('message.user_id', 1);
+        $adminMsg->assertJsonPath('message.author_name', 'Atendente (SUBFISCO)');
 
         // 2. Perfis somente leitura do GIO (Auditor-Geral e Consulta) visualizam tudo mas NÃO alteram/escrevem (403)
         foreach (['auditor', 'consulta'] as $roProfile) {
@@ -515,5 +526,81 @@ class ChatOnlineFlowTest extends TestCase
             $this->withHeaders($headers)->postJson("/api/v1/chat/conversations/{$conv->id}/clear")->assertStatus(403);
             $this->withHeaders($headers)->postJson('/api/v1/chat/conversations/clear')->assertStatus(403);
         }
+    }
+
+    public function test_aba_chats_concluidos_separa_encerrados_e_respeita_isolamento_de_acesso(): void
+    {
+        $convMarengeConcluido = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição encerrada',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-50001',
+            'current_sector' => 'financas',
+            'status' => 'concluido',
+        ]);
+
+        $convEnexConcluido = Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Vistoria encerrada',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-50002',
+            'current_sector' => 'subfisco',
+            'status' => 'concluido',
+        ]);
+
+        $convEnexAtivo = Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Novo contato ativo',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-50003',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        // 1. Admin: aba ativa mostra só 1 (ENEX ativo); aba concluídos mostra os 2 concluídos
+        $adminAtivos = $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->getJson('/api/v1/chat/bootstrap?status=ativos');
+        $adminAtivos->assertStatus(200);
+        $adminAtivos->assertJsonPath('counts.todos', 1);
+        $adminAtivos->assertJsonPath('counts.concluidos', 2);
+        $adminAtivos->assertJsonCount(1, 'conversations');
+        $adminAtivos->assertJsonPath('conversations.0.id', $convEnexAtivo->id);
+
+        $adminConcluidos = $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->getJson('/api/v1/chat/conversations?status=concluidos');
+        $adminConcluidos->assertStatus(200);
+        $adminConcluidos->assertJsonCount(2, 'conversations');
+
+        // 2. Chat concluído não aceita novas mensagens (somente visualização)
+        $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->postJson("/api/v1/chat/conversations/{$convMarengeConcluido->id}/messages", [
+                'content' => 'Tentativa em chat encerrado',
+            ])
+            ->assertStatus(422);
+
+        // 3. Empresa MARENGE (75): vê APENAS seu próprio chat concluído (nunca o da ENEX!)
+        $marengeConcluidos = $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ])->getJson('/api/v1/chat/bootstrap?status=concluidos');
+        $marengeConcluidos->assertStatus(200);
+        $marengeConcluidos->assertJsonPath('counts.todos', 0);
+        $marengeConcluidos->assertJsonPath('counts.concluidos', 1);
+        $marengeConcluidos->assertJsonCount(1, 'conversations');
+        $marengeConcluidos->assertJsonPath('conversations.0.id', $convMarengeConcluido->id);
+
+        // 4. Setor Finanças: vê APENAS concluídos da fila financas (nunca o da subfisco!)
+        $finConcluidos = $this->withHeaders(['X-GIO-Sim-Profile' => 'financas'])
+            ->getJson('/api/v1/chat/conversations?status=concluidos');
+        $finConcluidos->assertStatus(200);
+        $finConcluidos->assertJsonPath('counts.concluidos', 1);
+        $finConcluidos->assertJsonCount(1, 'conversations');
+        $finConcluidos->assertJsonPath('conversations.0.id', $convMarengeConcluido->id);
+
+        // ENEX concluído pertence à subfisco, não a financas
+        $this->assertNotEquals($convEnexConcluido->id, $finConcluidos->json('conversations.0.id'));
     }
 }

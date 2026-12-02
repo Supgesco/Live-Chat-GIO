@@ -23,6 +23,7 @@ import type {
   ChatMessage,
   ClearConversationMode,
   Conversation,
+  ConversationStatusFilter,
   EcosystemApp,
   FilterSectorKey,
   GioAccessContext,
@@ -40,6 +41,7 @@ const EMPTY_COUNTS: SectorCounts = {
   projetos: 0,
   juridico: 0,
   protocolo: 0,
+  concluidos: 0,
 };
 
 export default function App() {
@@ -145,14 +147,18 @@ export default function App() {
     }
   };
 
-  // Bootstrap + recarga sempre que perfil, setor ou busca mudam
+  const isConcludedView = activeView === 'concluidos';
+  const statusFilter: ConversationStatusFilter = isConcludedView ? 'concluidos' : 'ativos';
+  const querySector: FilterSectorKey = isConcludedView ? 'todos' : activeSector;
+
+  // Bootstrap + recarga sempre que perfil, aba (ativos/concluídos), setor ou busca mudam
   useEffect(() => {
     if (!tokenReady) return;
     let active = true;
     const fetchAll = async () => {
       setLoadingList(true);
       try {
-        const data = await chatApi.bootstrap(activeSector, debouncedSearch);
+        const data = await chatApi.bootstrap(querySector, debouncedSearch, statusFilter);
         if (!active) return;
 
         setAuthBlocked(null);
@@ -199,17 +205,17 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [tokenReady, simulation, activeSector, debouncedSearch, loadConversationDetail]);
+  }, [tokenReady, simulation, querySector, statusFilter, debouncedSearch, loadConversationDetail]);
 
-  // Polling leve (4.5s) para novas mensagens
+  // Polling leve (4.5s) para novas mensagens e status
   useEffect(() => {
-    if (activeView !== 'chat' || authBlocked) return;
+    if ((activeView !== 'chat' && activeView !== 'concluidos') || authBlocked) return;
     const interval = window.setInterval(async () => {
       try {
-        const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+        const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
         setConversations(listData.conversations);
         setCounts(listData.counts);
-        if (activeConversation) {
+        if (activeConversation && listData.conversations.some((c) => c.id === activeConversation.id)) {
           const detail = await chatApi.getConversation(activeConversation.id);
           setActiveConversation(detail.conversation);
           setMessages(detail.messages);
@@ -220,7 +226,7 @@ export default function App() {
     }, 4500);
 
     return () => window.clearInterval(interval);
-  }, [activeView, activeSector, debouncedSearch, activeConversation?.id, authBlocked]);
+  }, [activeView, querySector, statusFilter, debouncedSearch, activeConversation?.id, authBlocked]);
 
   const handleOpenNewCompanyModal = (preset: PreselectedCompanyPayload | null = null) => {
     if (!access?.permissions.can_open_chat) return;
@@ -282,13 +288,18 @@ export default function App() {
   const handleCloseTicket = async (notes: string) => {
     if (!activeConversation) return;
     const res = await chatApi.closeTicket(activeConversation.id, notes);
-    setActiveConversation(res.conversation);
-    setMessages((prev) => [...prev, res.audit_message]);
     setCounts(res.counts);
 
-    const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
     setConversations(listData.conversations);
-    showToast(`Atendimento ${res.conversation.protocol} concluído.`);
+    const nextConv = listData.conversations[0] ?? null;
+    setActiveConversation(nextConv);
+    if (nextConv) {
+      void loadConversationDetail(nextConv.id);
+    } else {
+      setMessages([]);
+    }
+    showToast(`Atendimento ${res.conversation.protocol} concluído e movido para Chats Concluídos.`);
   };
 
   const handleClearConversation = async (mode: ClearConversationMode) => {
@@ -297,7 +308,7 @@ export default function App() {
     const res = await chatApi.clearConversation(activeConversation.id, mode);
     setCounts(res.counts);
 
-    const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
     setConversations(listData.conversations);
 
     if (res.deleted) {
@@ -413,11 +424,12 @@ export default function App() {
         />
 
         <main className="nao-imprimir flex flex-1 flex-col p-3 sm:p-5 lg:p-6">
-          {activeView === 'chat' && (
+          {(activeView === 'chat' || activeView === 'concluidos') && (
             <div className="cartao-gio mx-auto flex h-[calc(100vh-140px)] min-h-[600px] w-full max-w-[1600px] overflow-hidden">
               <ConversationList
                 access={access}
                 activeSector={activeSector}
+                isConcludedView={isConcludedView}
                 conversations={conversations}
                 activeId={activeConversation?.id ?? null}
                 search={search}
@@ -430,6 +442,7 @@ export default function App() {
 
               <ChatCanvas
                 access={access}
+                isConcludedView={isConcludedView}
                 conversation={activeConversation}
                 messages={messages}
                 loadingMessages={loadingMessages}

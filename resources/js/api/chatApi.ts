@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ClearConversationMode,
   Conversation,
+  ConversationStatusFilter,
   EcosystemApp,
   FilterSectorKey,
   GioAccessContext,
@@ -141,19 +142,24 @@ http.interceptors.request.use((config) => {
 });
 
 export const chatApi = {
-  async bootstrap(setor: FilterSectorKey, busca: string): Promise<BootstrapResponse> {
+  async bootstrap(
+    setor: FilterSectorKey,
+    busca: string,
+    status: ConversationStatusFilter = 'ativos'
+  ): Promise<BootstrapResponse> {
     const { data } = await http.get<BootstrapResponse>('/chat/bootstrap', {
-      params: { setor, busca },
+      params: { setor, busca, status },
     });
     return data;
   },
 
   async listConversations(
     setor: FilterSectorKey,
-    busca: string
+    busca: string,
+    status: ConversationStatusFilter = 'ativos'
   ): Promise<{ conversations: Conversation[]; counts: SectorCounts }> {
     const { data } = await http.get('/chat/conversations', {
-      params: { setor, busca },
+      params: { setor, busca, status },
     });
     return data;
   },

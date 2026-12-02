@@ -5,6 +5,7 @@ import type { ChatMessage, Conversation, GioAccessContext } from '@/types';
 
 interface ChatCanvasProps {
   access: GioAccessContext | null;
+  isConcludedView?: boolean;
   conversation: Conversation | null;
   messages: ChatMessage[];
   loadingMessages: boolean;
@@ -20,6 +21,7 @@ interface ChatCanvasProps {
 
 export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   access,
+  isConcludedView = false,
   conversation,
   messages,
   loadingMessages,
@@ -38,17 +40,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const canClearConversation = access?.permissions.can_clear_conversation ?? false;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
   const canReply = access?.permissions.can_reply ?? false;
-  const canSwitchSender = access?.permissions.can_switch_sender ?? false;
 
   const [content, setContent] = useState('');
-  const [asCompany, setAsCompany] = useState(isEmpresa);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setAsCompany(isEmpresa);
-  }, [isEmpresa, access?.profile]);
 
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -62,10 +58,31 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     setContent('');
     setSelectedFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
-    await onSendMessage(text, isEmpresa ? true : asCompany, file);
+    await onSendMessage(text, isEmpresa, file);
   };
 
   if (!conversation) {
+    if (isConcludedView) {
+      return (
+        <section className="flex flex-1 flex-col items-center justify-center bg-white p-8 text-center dark:bg-[#111827]">
+          <div className="w-full max-w-md space-y-4 animate-troca-setor">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-600 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <i className="bi bi-check2-circle text-3xl" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                Arquivo de Chats Concluídos
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Selecione um atendimento encerrado na lista à esquerda para visualizar o histórico
+                completo de mensagens, anexos, trilha de encaminhamentos e o despacho final.
+              </p>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section className="flex flex-1 flex-col items-center justify-center bg-white p-8 text-center dark:bg-[#111827]">
         <div className="w-full max-w-md space-y-5 animate-[surgir_0.35s_ease-out_both]">
@@ -154,7 +171,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
         {/* Botões de Ação (restritos ao perfil autenticado) */}
         <div className="flex shrink-0 items-center gap-2">
-          {canForward && (
+          {canForward && !isClosed && (
             <button
               type="button"
               onClick={() => onOpenForward()}
@@ -349,8 +366,18 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
         <div ref={feedEndRef} />
       </div>
 
-      {/* Composer de Mensagem (ou banner Somente Leitura para Auditor-Geral / Consulta do GIO) */}
-      {!canReply ? (
+      {/* Composer de Mensagem (ou banner de Atendimento Concluído / Somente Leitura) */}
+      {isClosed ? (
+        <div className="border-t border-emerald-200/70 bg-emerald-50/70 px-5 py-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+            <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
+            <span>
+              <strong>Atendimento concluído</strong> — conversa arquivada em modo de visualização
+              (consulte o histórico, anexos ou utilize <em>Imprimir SEIOP</em>).
+            </span>
+          </div>
+        </div>
+      ) : !canReply ? (
         <div className="border-t border-slate-200/80 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-[#0e1525]">
           <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <i className="bi bi-eye-fill text-[#005a92] dark:text-sky-400" />
@@ -371,38 +398,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 Respondendo como <strong>{access?.empresa?.nome_empresa}</strong> · Atendimento em{' '}
                 <strong>{sector.nome}</strong>
               </span>
-            </div>
-          ) : canSwitchSender ? (
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium text-slate-400">Responder como:</span>
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold dark:bg-[#1a2234]">
-                <button
-                  type="button"
-                  onClick={() => setAsCompany(false)}
-                  className={[
-                    'flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer',
-                    !asCompany
-                      ? 'bg-[#005a92] text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
-                  ].join(' ')}
-                >
-                  <i className="bi bi-shield-check" />
-                  <span>Atendente ({conversation.current_sector.toUpperCase()})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAsCompany(true)}
-                  className={[
-                    'flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer',
-                    asCompany
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
-                  ].join(' ')}
-                >
-                  <i className="bi bi-buildings" />
-                  <span>Empresa</span>
-                </button>
-              </div>
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#005a92] dark:text-sky-300">
@@ -472,7 +467,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={
-              isEmpresa || asCompany
+              isEmpresa
                 ? `Escreva sua mensagem para ${sector.nome}…`
                 : `Responder à empresa como Atendente (${conversation.current_sector.toUpperCase()})…`
             }
@@ -484,7 +479,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             disabled={sending || (!content.trim() && !selectedFile)}
             className={[
               'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm cursor-pointer',
-              isEmpresa || asCompany
+              isEmpresa
                 ? 'bg-emerald-600 hover:bg-emerald-700'
                 : 'bg-[#005a92] hover:bg-[#075f9a]',
             ].join(' ')}

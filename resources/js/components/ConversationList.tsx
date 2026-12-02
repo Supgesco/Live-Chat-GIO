@@ -5,6 +5,7 @@ import type { Conversation, FilterSectorKey, GioAccessContext } from '@/types';
 interface ConversationListProps {
   access: GioAccessContext | null;
   activeSector: FilterSectorKey;
+  isConcludedView?: boolean;
   conversations: Conversation[];
   activeId: number | null;
   search: string;
@@ -18,6 +19,7 @@ interface ConversationListProps {
 export const ConversationList: React.FC<ConversationListProps> = ({
   access,
   activeSector,
+  isConcludedView = false,
   conversations,
   activeId,
   search,
@@ -28,15 +30,24 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   loading,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
-  const canClearAll = access?.permissions.can_clear_all ?? false;
-  const canOpenChat = access?.permissions.can_open_chat ?? false;
+  const canClearAll = (access?.permissions.can_clear_all ?? false) && !isConcludedView;
+  const canOpenChat = (access?.permissions.can_open_chat ?? false) && !isConcludedView;
 
   return (
     <aside className="flex w-full shrink-0 flex-col border-r border-slate-200/80 bg-slate-50/40 dark:border-slate-800 dark:bg-[#0e1525]/60 sm:w-80 md:w-[340px]">
       <div className="space-y-2.5 border-b border-slate-200/70 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            {isEmpresa ? `Meus Atendimentos (${conversations.length})` : `Atendimentos (${conversations.length})`}
+          <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {isConcludedView && <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />}
+            <span>
+              {isConcludedView
+                ? isEmpresa
+                  ? `Meus Concluídos (${conversations.length})`
+                  : `Chats Concluídos (${conversations.length})`
+                : isEmpresa
+                  ? `Meus Atendimentos (${conversations.length})`
+                  : `Atendimentos (${conversations.length})`}
+            </span>
           </span>
           {canClearAll && conversations.length > 0 && (
             <button
@@ -79,7 +90,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
 
       <div className="flex-1 overflow-y-auto">
         <div
-          key={activeSector}
+          key={`${isConcludedView ? 'concluidos' : 'ativos'}-${activeSector}`}
           className={`animate-troca-setor divide-y divide-slate-100 transition-opacity duration-200 dark:divide-slate-800/70 ${
             loading && conversations.length > 0 ? 'opacity-65' : 'opacity-100'
           }`}
@@ -95,18 +106,28 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           </div>
         ) : conversations.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-[#005a92] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-400">
-              <i className="bi bi-inbox text-xl" />
+            <div
+              className={`mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border ${
+                isConcludedView
+                  ? 'border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-400'
+                  : 'border-sky-100 bg-sky-50 text-[#005a92] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-400'
+              }`}
+            >
+              <i className={`bi ${isConcludedView ? 'bi-check2-circle' : 'bi-inbox'} text-xl`} />
             </div>
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              {isEmpresa
-                ? 'Sua empresa ainda não possui atendimentos abertos'
-                : 'Nenhum atendimento nesta fila'}
+              {isConcludedView
+                ? 'Nenhum chat concluído até o momento'
+                : isEmpresa
+                  ? 'Sua empresa ainda não possui atendimentos abertos'
+                  : 'Nenhum atendimento nesta fila'}
             </h4>
             <p className="mt-1 max-w-[230px] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-              {isEmpresa
-                ? 'Inicie um contato direto e privado com a equipe da SUBFISCO.'
-                : 'Os atendimentos direcionados ao seu perfil aparecerão aqui.'}
+              {isConcludedView
+                ? 'Os atendimentos encerrados aparecerão aqui para consulta do histórico, anexos e impressão SEIOP.'
+                : isEmpresa
+                  ? 'Inicie um contato direto e privado com a equipe da SUBFISCO.'
+                  : 'Os atendimentos direcionados ao seu perfil aparecerão aqui.'}
             </p>
             {canOpenChat && (
               <button
