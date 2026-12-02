@@ -210,7 +210,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#005a92] px-4 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#075f9a] active:scale-[0.99] cursor-pointer"
             >
               <i className="bi bi-plus-circle-fill text-sm" />
-              {isEmpresa ? 'Iniciar Novo Atendimento SUBFISCO' : 'Empresa Iniciar Contato Online'}
+              {isEmpresa ? 'Iniciar Novo Atendimento SUBFISCO' : 'Entrar em contato com empresa'}
             </button>
           )}
         </div>

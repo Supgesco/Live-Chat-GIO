@@ -35,6 +35,7 @@
 
   --animate-surgir: surgir 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-troca-setor: trocaSetor 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-tremidinha: tremidinha 0.36s ease-in-out both;
 
   @keyframes surgir {
     from {
@@ -53,10 +54,33 @@
       transform: translateY(0);
     }
   }
+
+  @keyframes tremidinha {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    18% {
+      transform: translateX(-5px);
+    }
+    36% {
+      transform: translateX(5px);
+    }
+    54% {
+      transform: translateX(-3.5px);
+    }
+    72% {
+      transform: translateX(3.5px);
+    }
+    86% {
+      transform: translateX(-1.5px);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-troca-setor {
+  .animate-troca-setor,
+  .animate-tremidinha {
     animation: none !important;
   }
 }

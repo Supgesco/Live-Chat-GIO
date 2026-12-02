@@ -153,7 +153,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
           >
             <i className="bi bi-plus-circle-fill text-xs" />
             <span className="hidden md:inline">
-              {isEmpresa ? 'Novo Atendimento SUBFISCO' : 'Empresa Entrar em Contato'}
+              {isEmpresa ? 'Novo Atendimento SUBFISCO' : 'Entrar em contato com empresa'}
             </span>
             <span className="md:hidden">Novo</span>
           </button>

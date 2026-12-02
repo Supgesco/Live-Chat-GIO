@@ -99,7 +99,18 @@ class ChatOnlineFlowTest extends TestCase
         $messages = Message::where('conversation_id', $conversation->id)->oldest()->get();
         $this->assertCount(2, $messages);
         $this->assertEquals('GIO Empresas — Sistema de Atendimento', $messages[0]->author_name);
+        $this->assertEquals(1, (int) $messages[1]->user_id);
+        $this->assertEquals('Atendente (SUBFISCO)', $messages[1]->author_name);
         $this->assertEquals('Solicito confirmação do ateste da medição da obra de contenção de encosta.', $messages[1]->content);
+
+        // Quando SUBFISCO/Admin inicia contato com a empresa, chega como não lida para a empresa
+        $this->withHeaders([
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ])->getJson('/api/v1/chat/conversations?status=nao_lidas')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('counts.nao_lidas', 1);
     }
 
     public function test_atendente_responde_encaminha_para_financas_e_conclui_via_api(): void

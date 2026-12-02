@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { chatApi, extractApiError } from '@/api/chatApi';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import type {
@@ -45,6 +45,27 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const [companyError, setCompanyError] = useState<string | null>(null);
+  const [shaking, setShaking] = useState(false);
+
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  const triggerShake = () => {
+    setShaking(false);
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setShaking(true);
+      shakeTimerRef.current = window.setTimeout(() => setShaking(false), 380);
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
 
   const [companySearch, setCompanySearch] = useState('');
   const [gioCompanies, setGioCompanies] = useState<GioCompany[]>([]);
@@ -57,6 +78,10 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   // Inicializa campos respeitando o bloqueio de perfil Empresa
   useEffect(() => {
     if (!open) return;
+    setSubmitError(null);
+    setMessageError(null);
+    setCompanyError(null);
+    setShaking(false);
 
     if (isEmpresaProfile && access?.empresa) {
       setGioEmpresaId(access.empresa.id_empresa);
@@ -148,6 +173,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     setCnpj(emp.cnpj);
     setProcessoSei(emp.ultimo_sei ?? emp.ultimo_contrato ?? '');
     setMunicipio(emp.municipios[0] ?? '');
+    setCompanyError(null);
     setDropdownOpen(false);
   };
 
@@ -170,10 +196,34 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     const finalName = isEmpresaProfile
       ? (access?.empresa?.nome_empresa ?? companyName)
       : (companyName || companySearch).trim();
-    if (!finalName || !message.trim() || submitting) return;
+
+    let hasError = false;
+    if (!finalName) {
+      setCompanyError('Campo obrigatório: informe ou selecione uma empresa.');
+      hasError = true;
+    } else {
+      setCompanyError(null);
+    }
+
+    if (!message.trim()) {
+      setMessageError('Campo obrigatório: preencha a mensagem inicial para enviar.');
+      hasError = true;
+    } else {
+      setMessageError(null);
+    }
+
+    if (hasError) {
+      triggerShake();
+      if (!message.trim()) {
+        messageInputRef.current?.focus();
+      }
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError(null);
@@ -195,9 +245,12 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       setContactPerson('');
       setFile(null);
       setSubmitError(null);
+      setMessageError(null);
+      setCompanyError(null);
       onClose();
     } catch (err) {
       setSubmitError(extractApiError(err, 'Não foi possível iniciar o atendimento.'));
+      triggerShake();
     } finally {
       setSubmitting(false);
     }
@@ -205,13 +258,19 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
 
   return (
     <div className="nao-imprimir fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]">
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 animate-[surgir_0.25s_ease-out_both]">
+      <div
+        className={`max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 ${
+          shaking ? 'animate-tremidinha' : 'animate-[surgir_0.25s_ease-out_both]'
+        }`}
+      >
         <div className="flex items-center justify-between bg-gradient-to-r from-[#005a92] to-[#003d6b] px-5 py-3.5 text-white">
           <div className="flex items-center gap-2">
             <i className="bi bi-buildings-fill text-sky-300" />
             <div>
               <h3 className="text-sm font-bold leading-tight">
-                GIO Empresas · Iniciar Atendimento com a SUBFISCO
+                {isEmpresaProfile
+                  ? 'GIO Empresas · Iniciar Atendimento com a SUBFISCO'
+                  : 'GIO Empresas · Entrar em contato com empresa'}
               </h3>
               <p className="text-[10.5px] text-sky-200/90">
                 {isEmpresaProfile
@@ -230,7 +289,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 p-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5 p-5">
           {submitError && (
             <div
               role="alert"
@@ -269,18 +328,33 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
               </label>
               <input
                 type="text"
-                required
                 value={companySearch}
+                aria-invalid={Boolean(companyError)}
                 onFocus={() => setDropdownOpen(true)}
                 onChange={(e) => {
                   setCompanySearch(e.target.value);
                   setCompanyName(e.target.value);
                   setGioEmpresaId(null);
+                  if (companyError) setCompanyError(null);
                   setDropdownOpen(true);
                 }}
                 placeholder="Clique ou digite o nome / CNPJ da empresa no GIO…"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+                className={[
+                  'w-full rounded-xl border bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:bg-gray-800 dark:focus:text-slate-100',
+                  companyError
+                    ? 'border-red-500 ring-2 ring-red-500/20 focus:border-red-500 focus:ring-red-500/20 dark:border-red-500'
+                    : 'border-slate-200 focus:border-[#005a92] focus:ring-[#005a92]/20 dark:border-gray-700 dark:focus:border-sky-500',
+                ].join(' ')}
               />
+              {companyError && (
+                <p
+                  role="alert"
+                  className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400"
+                >
+                  <i className="bi bi-exclamation-circle-fill shrink-0 text-xs" />
+                  <span>{companyError}</span>
+                </p>
+              )}
 
               {dropdownOpen && gioCompanies.length > 0 && (
                 <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-white shadow-2xl ring-1 ring-black/20 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:ring-black/10">
@@ -395,16 +469,40 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
 
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Mensagem Inicial para a SUBFISCO *
+              {isEmpresaProfile
+                ? 'Mensagem Inicial para a SUBFISCO *'
+                : 'Mensagem Inicial do Atendente (SUBFISCO) *'}
             </label>
             <textarea
-              required
+              ref={messageInputRef}
               rows={3}
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Descreva a solicitação da empresa para a equipe da SUBFISCO…"
-              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+              aria-invalid={Boolean(messageError)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                if (messageError) setMessageError(null);
+              }}
+              placeholder={
+                isEmpresaProfile
+                  ? 'Descreva a solicitação da empresa para a equipe da SUBFISCO…'
+                  : 'Escreva a mensagem inicial da equipe SUBFISCO para a empresa…'
+              }
+              className={[
+                'w-full resize-none rounded-xl border bg-slate-50 p-2.5 text-xs text-slate-900 placeholder-slate-400 transition focus:bg-white focus:outline-none dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:bg-gray-800 dark:focus:text-slate-100',
+                messageError
+                  ? 'border-red-500 ring-2 ring-red-500/20 focus:border-red-500 dark:border-red-500 dark:focus:border-red-400'
+                  : 'border-slate-200 focus:border-[#005a92] dark:border-gray-700 dark:focus:border-sky-500',
+              ].join(' ')}
             />
+            {messageError && (
+              <p
+                role="alert"
+                className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400"
+              >
+                <i className="bi bi-exclamation-circle-fill shrink-0 text-xs" />
+                <span>{messageError}</span>
+              </p>
+            )}
           </div>
 
           <div>
@@ -432,7 +530,13 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-orange-600 disabled:opacity-50 cursor-pointer"
             >
               <i className={`bi ${submitting ? 'bi-arrow-repeat animate-spin' : 'bi-send-fill'}`} />
-              <span>{submitting ? 'Enviando…' : 'Iniciar Atendimento SUBFISCO'}</span>
+              <span>
+                {submitting
+                  ? 'Enviando…'
+                  : isEmpresaProfile
+                    ? 'Iniciar Atendimento SUBFISCO'
+                    : 'Entrar em contato com empresa'}
+              </span>
             </button>
           </div>
         </form>

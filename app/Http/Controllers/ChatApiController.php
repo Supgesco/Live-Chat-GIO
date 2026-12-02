@@ -265,28 +265,32 @@ class ChatApiController extends Controller
             'forwarding_history' => [],
         ]);
 
+        $openedByEmpresa = $ctx->isEmpresa();
+
         Message::create([
             'conversation_id' => $conversation->id,
             'user_id' => 0,
             'author_name' => 'GIO Empresas — Sistema de Atendimento',
             'author_role' => 'Sistema',
-            'content' => "Protocolo #{$protocol} gerado.\nO primeiro contato da empresa {$companyName} foi recebido pela SUBFISCO. A equipe realizará a triagem inicial e prestará as orientações técnicas ou encaminhará ao setor competente (Finanças, Projetos, Jurídico ou Protocolo).",
+            'content' => $openedByEmpresa
+                ? "Protocolo #{$protocol} gerado.\nO primeiro contato da empresa {$companyName} foi recebido pela SUBFISCO. A equipe realizará a triagem inicial e prestará as orientações técnicas ou encaminhará ao setor competente (Finanças, Projetos, Jurídico ou Protocolo)."
+                : "Protocolo #{$protocol} gerado.\nAtendimento iniciado pela equipe SUBFISCO com a empresa {$companyName}. O canal está aberto para acompanhamento técnico e encaminhamento entre setores da SEIOP.",
         ]);
 
-        $companyMsg = Message::create([
+        $initialMsg = Message::create([
             'conversation_id' => $conversation->id,
-            'user_id' => 999,
-            'author_name' => "{$contactPerson} ({$companyName})",
-            'author_role' => 'Empresa Contratada',
+            'user_id' => $openedByEmpresa ? 999 : 1,
+            'author_name' => $openedByEmpresa ? "{$contactPerson} ({$companyName})" : 'Atendente (SUBFISCO)',
+            'author_role' => $openedByEmpresa ? 'Empresa Contratada' : 'SUBFISCO',
             'content' => $validated['message'],
         ]);
 
         if ($request->hasFile('attachment')) {
-            $this->storeAttachment($companyMsg, $request->file('attachment'));
+            $this->storeAttachment($initialMsg, $request->file('attachment'));
         }
 
         // O criador já leu a mensagem inicial que acabou de abrir
-        $this->markConversationRead($conversation, $ctx, (int) $companyMsg->id);
+        $this->markConversationRead($conversation, $ctx, (int) $initialMsg->id);
 
         $messages = Message::with('attachments')
             ->where('conversation_id', $conversation->id)

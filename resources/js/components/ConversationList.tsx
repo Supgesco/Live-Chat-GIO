@@ -240,7 +240,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                   className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#005a92] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#075f9a] cursor-pointer"
                 >
                   <i className="bi bi-plus-circle-fill" />
-                  {isEmpresa ? 'Iniciar Atendimento SUBFISCO' : 'Empresa Entrar em Contato'}
+                  {isEmpresa ? 'Iniciar Atendimento SUBFISCO' : 'Entrar em contato com empresa'}
                 </button>
               )}
             </div>
