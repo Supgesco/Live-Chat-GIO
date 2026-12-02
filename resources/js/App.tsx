@@ -10,6 +10,7 @@ import { ChatCanvas } from '@/components/ChatCanvas';
 import { ContractDrawer } from '@/components/ContractDrawer';
 import { ConversationList } from '@/components/ConversationList';
 import { EmpresasGioView } from '@/components/EmpresasGioView';
+import { ModalAgendarVistoria } from '@/components/ModalAgendarVistoria';
 import { ModalConcluir } from '@/components/ModalConcluir';
 import { ModalEncaminhar } from '@/components/ModalEncaminhar';
 import { ModalLimparConversa } from '@/components/ModalLimparConversa';
@@ -21,7 +22,6 @@ import { TopBarGio } from '@/components/TopBarGio';
 import type {
   ActiveView,
   ChatMessage,
-  ClearConversationMode,
   Conversation,
   ConversationStatusFilter,
   EcosystemApp,
@@ -92,7 +92,8 @@ export default function App() {
     reason: string;
   }>({ open: false, sector: 'financas', reason: '' });
   const [modalCloseOpen, setModalCloseOpen] = useState(false);
-  const [clearModalScope, setClearModalScope] = useState<'single' | 'all' | null>(null);
+  const [modalClearOpen, setModalClearOpen] = useState(false);
+  const [modalVistoriaOpen, setModalVistoriaOpen] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -314,39 +315,41 @@ export default function App() {
     showToast(`Atendimento ${res.conversation.protocol} concluído e movido para Chats Concluídos.`);
   };
 
-  const handleClearConversation = async (mode: ClearConversationMode) => {
-    if (!activeConversation || !access?.permissions.can_clear_conversation) return;
-    const targetProtocol = activeConversation.protocol || `#${activeConversation.id}`;
-    const res = await chatApi.clearConversation(activeConversation.id, mode);
+  const handleUpdateMessage = async (messageId: number, newContent: string) => {
+    if (!activeConversation) return;
+    const res = await chatApi.updateMessage(activeConversation.id, messageId, newContent);
+    setMessages((prev) => prev.map((m) => (m.id === messageId ? res.message : m)));
+    setActiveConversation(res.conversation);
     setCounts(res.counts);
 
     const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
     setConversations(listData.conversations);
-
-    if (res.deleted) {
-      const nextConv = listData.conversations[0] ?? null;
-      setActiveConversation(nextConv);
-      if (nextConv) {
-        void loadConversationDetail(nextConv.id);
-      } else {
-        setMessages([]);
-      }
-      showToast(`Conversa ${targetProtocol} excluída da lista.`);
-    } else {
-      setActiveConversation(res.conversation);
-      setMessages([]);
-      showToast(`Mensagens da conversa ${targetProtocol} limpas.`);
-    }
+    showToast('Mensagem editada com sucesso.');
   };
 
-  const handleClearAll = async () => {
-    if (!access?.permissions.can_clear_all) return;
-    const res = await chatApi.clearAll();
-    setConversations(res.conversations);
+  const handleDeleteMessage = async (messageId: number) => {
+    if (!activeConversation) return;
+    const res = await chatApi.deleteMessage(activeConversation.id, messageId);
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    setActiveConversation(res.conversation);
     setCounts(res.counts);
-    setActiveConversation(null);
+
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+    setConversations(listData.conversations);
+    showToast('Mensagem excluída.');
+  };
+
+  const handleClearConversation = async () => {
+    if (!activeConversation || !access?.permissions.can_clear_conversation) return;
+    const targetProtocol = activeConversation.protocol || `#${activeConversation.id}`;
+    const res = await chatApi.clearConversation(activeConversation.id);
+    setCounts(res.counts);
+
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+    setConversations(listData.conversations);
+    setActiveConversation(res.conversation);
     setMessages([]);
-    showToast('Todos os atendimentos foram limpos. Canal pronto para novos contatos.');
+    showToast(`Mensagens da conversa ${targetProtocol} limpas.`);
   };
 
   const handleRefreshGioStatus = async () => {
@@ -454,7 +457,6 @@ export default function App() {
                 onSearchChange={setSearch}
                 onSelect={handleSelectConversation}
                 onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
-                onClearAll={() => setClearModalScope('all')}
                 loading={loadingList}
               />
 
@@ -471,9 +473,12 @@ export default function App() {
                   setModalForwardState({ open: true, sector, reason })
                 }
                 onOpenClose={() => setModalCloseOpen(true)}
-                onOpenClearConversation={() => setClearModalScope('single')}
+                onOpenClearConversation={() => setModalClearOpen(true)}
+                onOpenScheduleVistoria={() => setModalVistoriaOpen(true)}
                 onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
                 onSendMessage={handleSendMessage}
+                onUpdateMessage={handleUpdateMessage}
+                onDeleteMessage={handleDeleteMessage}
               />
 
               {activeConversation && (
@@ -541,15 +546,24 @@ export default function App() {
         />
       )}
 
-      {(access?.permissions.can_clear_conversation || access?.permissions.can_clear_all) && (
+      {access?.permissions.can_clear_conversation && (
         <ModalLimparConversa
-          open={clearModalScope !== null}
-          scope={clearModalScope ?? 'single'}
+          open={modalClearOpen}
           conversation={activeConversation}
-          totalCount={conversations.length}
-          onClose={() => setClearModalScope(null)}
-          onConfirmSingle={handleClearConversation}
-          onConfirmAll={handleClearAll}
+          onClose={() => setModalClearOpen(false)}
+          onConfirmClearMessages={handleClearConversation}
+        />
+      )}
+
+      {access?.permissions.can_reply && access.profile !== 'empresa' && (
+        <ModalAgendarVistoria
+          open={modalVistoriaOpen}
+          conversation={activeConversation}
+          onClose={() => setModalVistoriaOpen(false)}
+          onSubmitMessage={async (formattedText) => {
+            await handleSendMessage(formattedText, false, null);
+            showToast('Agendamento de vistoria técnica enviado no atendimento.');
+          }}
         />
       )}
 

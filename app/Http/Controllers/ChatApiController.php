@@ -18,6 +18,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ChatApiController extends Controller
 {
+    public const MESSAGE_EDIT_WINDOW_SECONDS = 30;
+
     public const SECTORS = [
         'subfisco' => [
             'id' => 'subfisco',
@@ -384,6 +386,124 @@ class ChatApiController extends Controller
     }
 
     /**
+     * Edita uma mensagem individual do próprio remetente em até 30 segundos após o envio.
+     */
+    public function updateMessage(Request $request, int $id, int $messageId): JsonResponse
+    {
+        $resolved = $this->resolveMutableMessage($request, $id, $messageId);
+        if ($resolved instanceof JsonResponse) {
+            return $resolved;
+        }
+
+        ['ctx' => $ctx, 'conversation' => $conversation, 'message' => $message] = $resolved;
+
+        $validated = $request->validate([
+            'content' => 'required|string|max:5000',
+        ]);
+
+        $newContent = trim((string) $validated['content']);
+        if ($newContent === '') {
+            return response()->json(['message' => 'Informe o texto da mensagem.'], 422);
+        }
+
+        if ($this->moderation->hasOffensiveContent($newContent)) {
+            return $this->moderationBlockedResponse();
+        }
+
+        $message->update([
+            'content' => $newContent,
+            'edited_at' => now(),
+        ]);
+
+        $message->load('attachments');
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
+
+        return response()->json([
+            'message' => $this->serializeMessage($message),
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
+            'counts' => $this->sectorCounts($ctx),
+        ]);
+    }
+
+    /**
+     * Exclui uma mensagem individual do próprio remetente em até 30 segundos após o envio.
+     */
+    public function deleteMessage(Request $request, int $id, int $messageId): JsonResponse
+    {
+        $resolved = $this->resolveMutableMessage($request, $id, $messageId);
+        if ($resolved instanceof JsonResponse) {
+            return $resolved;
+        }
+
+        ['ctx' => $ctx, 'conversation' => $conversation, 'message' => $message] = $resolved;
+
+        $deletedId = (int) $message->id;
+        MessageAttachment::where('message_id', $deletedId)->delete();
+        $message->forceDelete();
+
+        $conversation->touch();
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
+
+        return response()->json([
+            'deleted' => true,
+            'message_id' => $deletedId,
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
+            'counts' => $this->sectorCounts($ctx),
+        ]);
+    }
+
+    /**
+     * Valida autenticação, permissão, autoria e janela estrita de 30 segundos para editar/excluir mensagem.
+     *
+     * @return JsonResponse|array{ctx: GioAccessContext, conversation: Conversation, message: Message}
+     */
+    protected function resolveMutableMessage(Request $request, int $conversationId, int $messageId): JsonResponse|array
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $conversation = Conversation::findOrFail($conversationId);
+        if (!$ctx->canReply() || !$ctx->canViewConversation($conversation)) {
+            return $this->forbiddenResponse(
+                'Acesso negado: você não tem permissão para alterar mensagens neste atendimento.'
+            );
+        }
+
+        if ($conversation->status === 'concluido') {
+            return response()->json([
+                'message' => 'Este atendimento já foi concluído e não permite alterações em mensagens.',
+            ], 422);
+        }
+
+        $message = Message::where('conversation_id', $conversation->id)->findOrFail($messageId);
+        $msgUserId = (int) $message->user_id;
+
+        if ($msgUserId === 0) {
+            return $this->forbiddenResponse('Registros de auditoria do sistema não podem ser editados ou excluídos.');
+        }
+
+        $isOwner = $ctx->isEmpresa() ? $msgUserId === 999 : $msgUserId === 1;
+        if (!$isOwner) {
+            return $this->forbiddenResponse('Você só pode editar ou excluir suas próprias mensagens.');
+        }
+
+        $elapsed = $message->created_at ? $message->created_at->diffInSeconds(now(), false) : 999;
+        if ($elapsed > self::MESSAGE_EDIT_WINDOW_SECONDS) {
+            return response()->json([
+                'message' => 'O prazo de 30 segundos para editar ou excluir esta mensagem já expirou.',
+            ], 422);
+        }
+
+        return [
+            'ctx' => $ctx,
+            'conversation' => $conversation,
+            'message' => $message,
+        ];
+    }
+
+    /**
      * Encaminha atendimento entre setores SEIOP (bloqueado para Empresas).
      */
     public function forwardSector(Request $request, int $id): JsonResponse
@@ -498,7 +618,7 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Limpa uma conversa específica (mensagens ou exclusão completa).
+     * Limpa apenas as mensagens de uma conversa específica (mantendo o atendimento/protocolo preservado).
      * Permitido exclusivamente para SUBFISCO e Administrador GIO.
      */
     public function clearConversation(Request $request, int $id): JsonResponse
@@ -511,14 +631,13 @@ class ChatApiController extends Controller
         $conversation = Conversation::findOrFail($id);
         if (!$ctx->canClearConversation() || !$ctx->canViewConversation($conversation)) {
             return $this->forbiddenResponse(
-                'Acesso negado: apenas a SUBFISCO ou administradores do GIO podem limpar conversas.'
+                'Acesso negado: apenas a SUBFISCO ou administradores do GIO podem limpar mensagens da conversa.'
             );
         }
 
-        $validated = $request->validate([
-            'mode' => 'nullable|string|in:messages,delete',
+        $request->validate([
+            'mode' => 'nullable|string|in:messages',
         ]);
-        $mode = (string) ($validated['mode'] ?? 'messages');
 
         $messageIds = Message::withTrashed()
             ->where('conversation_id', $conversation->id)
@@ -527,21 +646,6 @@ class ChatApiController extends Controller
         if ($messageIds->isNotEmpty()) {
             MessageAttachment::whereIn('message_id', $messageIds)->delete();
             Message::withTrashed()->where('conversation_id', $conversation->id)->forceDelete();
-        }
-
-        if ($mode === 'delete') {
-            $conversationId = $conversation->id;
-            ConversationParticipant::where('conversation_id', $conversationId)->delete();
-            $conversation->forceDelete();
-
-            return response()->json([
-                'mode' => 'delete',
-                'deleted' => true,
-                'conversation_id' => $conversationId,
-                'conversation' => null,
-                'messages' => [],
-                'counts' => $this->sectorCounts($ctx),
-            ]);
         }
 
         ConversationParticipant::where('conversation_id', $conversation->id)->delete();
@@ -559,7 +663,7 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Limpa todos os atendimentos (permitido exclusivamente para SUBFISCO e Administrador GIO).
+     * Exclusão em massa de conversas desativada para preservar o histórico de protocolos.
      */
     public function clearAll(Request $request): JsonResponse
     {
@@ -567,21 +671,10 @@ class ChatApiController extends Controller
         if (!$ctx->authenticated) {
             return $this->unauthorizedResponse();
         }
-        if (!$ctx->canClearAll()) {
-            return $this->forbiddenResponse(
-                'Acesso negado: apenas a SUBFISCO ou administradores do GIO podem limpar atendimentos.'
-            );
-        }
 
-        MessageAttachment::truncate();
-        Message::truncate();
-        ConversationParticipant::truncate();
-        Conversation::truncate();
-
-        return response()->json([
-            'conversations' => [],
-            'counts' => $this->sectorCounts($ctx),
-        ]);
+        return $this->forbiddenResponse(
+            'A exclusão de conversas inteiras está desativada para preservar o histórico dos atendimentos.'
+        );
     }
 
     /**
@@ -977,6 +1070,8 @@ class ChatApiController extends Controller
             'author_role' => $m->author_role,
             'content' => $m->content,
             'created_at' => $m->created_at?->toIso8601String(),
+            'edited_at' => $m->edited_at?->toIso8601String(),
+            'is_edited' => $m->edited_at !== null,
             'time' => $m->created_at?->format('H:i'),
             'date_time' => $m->created_at?->format('d/m/Y H:i'),
             'attachments' => $m->attachments->map(fn (MessageAttachment $a) => [

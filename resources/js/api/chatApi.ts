@@ -205,6 +205,27 @@ export const chatApi = {
     return data;
   },
 
+  async updateMessage(
+    conversationId: number,
+    messageId: number,
+    content: string
+  ): Promise<{ message: ChatMessage; conversation: Conversation; counts: SectorCounts }> {
+    const { data } = await http.patch(`/chat/conversations/${conversationId}/messages/${messageId}`, {
+      content,
+    });
+    return data;
+  },
+
+  async deleteMessage(
+    conversationId: number,
+    messageId: number
+  ): Promise<{ deleted: boolean; message_id: number; conversation: Conversation; counts: SectorCounts }> {
+    const { data } = await http.delete(
+      `/chat/conversations/${conversationId}/messages/${messageId}`
+    );
+    return data;
+  },
+
   async forwardSector(
     conversationId: number,
     target_sector: SectorKey,
@@ -236,8 +257,7 @@ export const chatApi = {
   },
 
   async clearConversation(
-    conversationId: number,
-    mode: ClearConversationMode = 'messages'
+    conversationId: number
   ): Promise<{
     mode: ClearConversationMode;
     deleted: boolean;
@@ -246,12 +266,9 @@ export const chatApi = {
     messages: ChatMessage[];
     counts: SectorCounts;
   }> {
-    const { data } = await http.post(`/chat/conversations/${conversationId}/clear`, { mode });
-    return data;
-  },
-
-  async clearAll(): Promise<{ conversations: Conversation[]; counts: SectorCounts }> {
-    const { data } = await http.post('/chat/conversations/clear');
+    const { data } = await http.post(`/chat/conversations/${conversationId}/clear`, {
+      mode: 'messages',
+    });
     return data;
   },
 

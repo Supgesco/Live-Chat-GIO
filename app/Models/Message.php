@@ -20,6 +20,11 @@ class Message extends Model
         'author_name',
         'author_role',
         'content',
+        'edited_at',
+    ];
+
+    protected $casts = [
+        'edited_at' => 'datetime',
     ];
 
     public function conversation(): BelongsTo

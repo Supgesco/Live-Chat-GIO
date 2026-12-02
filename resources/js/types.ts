@@ -87,6 +87,8 @@ export interface ChatMessage {
   author_role: string | null;
   content: string;
   created_at: string;
+  edited_at?: string | null;
+  is_edited?: boolean;
   time: string;
   date_time: string;
   attachments: Attachment[];

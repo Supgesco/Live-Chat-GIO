@@ -21,7 +21,6 @@ interface ConversationListProps {
   onSearchChange: (val: string) => void;
   onSelect: (conv: Conversation) => void;
   onOpenNewCompany: () => void;
-  onClearAll: () => void;
   loading: boolean;
 }
 
@@ -38,12 +37,10 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   onSearchChange,
   onSelect,
   onOpenNewCompany,
-  onClearAll,
   loading,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const effectiveConcluded = isConcludedView || statusFilter === 'concluidos';
-  const canClearAll = (access?.permissions.can_clear_all ?? false) && !effectiveConcluded;
   const canOpenChat = (access?.permissions.can_open_chat ?? false) && !effectiveConcluded;
 
   const filterChips: Array<{
@@ -142,17 +139,6 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                   : `Atendimentos (${conversations.length})`}
             </span>
           </span>
-          {canClearAll && conversations.length > 0 && (
-            <button
-              type="button"
-              onClick={onClearAll}
-              title="Limpar todos os atendimentos (SUBFISCO / Administrador)"
-              className="rounded-lg border border-red-200/80 px-2 py-1 text-[10.5px] font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
-            >
-              <i className="bi bi-trash3 mr-1" />
-              Limpar
-            </button>
-          )}
         </div>
 
         {/* Barra de busca */}

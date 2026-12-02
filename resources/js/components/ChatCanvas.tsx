@@ -15,9 +15,14 @@ interface ChatCanvasProps {
   onOpenForward: (defaultSector?: 'financas' | 'projetos', defaultReason?: string) => void;
   onOpenClose: () => void;
   onOpenClearConversation: () => void;
+  onOpenScheduleVistoria: () => void;
   onOpenNewCompany: () => void;
   onSendMessage: (content: string, asCompany: boolean, file: File | null) => Promise<void>;
+  onUpdateMessage: (messageId: number, content: string) => Promise<void>;
+  onDeleteMessage: (messageId: number) => Promise<void>;
 }
+
+const MESSAGE_EDIT_WINDOW_SEC = 30;
 
 export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   access,
@@ -31,8 +36,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onOpenForward,
   onOpenClose,
   onOpenClearConversation,
+  onOpenScheduleVistoria,
   onOpenNewCompany,
   onSendMessage,
+  onUpdateMessage,
+  onDeleteMessage,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const canForward = access?.permissions.can_forward_sector ?? false;
@@ -44,12 +52,79 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const [content, setContent] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<number | null>(null);
+  const [deletingMsgId, setDeletingMsgId] = useState<number | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
 
+  const getRemainingEditSeconds = (msg: ChatMessage): number => {
+    const createdMs = new Date(msg.created_at).getTime();
+    if (Number.isNaN(createdMs)) return 0;
+    const elapsed = Math.floor((nowMs - createdMs) / 1000);
+    return Math.max(0, MESSAGE_EDIT_WINDOW_SEC - Math.max(0, elapsed));
+  };
+
+  const hasWindowedMessage = messages.some((msg) => {
+    if (msg.user_id === 0) return false;
+    const isAttendantMsg = msg.user_id === 1;
+    const isMine = isEmpresa ? !isAttendantMsg : isAttendantMsg;
+    return isMine && getRemainingEditSeconds(msg) > 0;
+  });
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, [messages.length, conversation?.id]);
+
+  useEffect(() => {
+    if (!hasWindowedMessage) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasWindowedMessage]);
+
   useEffect(() => {
     setSendError(null);
+    setEditingMsgId(null);
+    setEditError(null);
+    setConfirmDeleteMsgId(null);
   }, [conversation?.id]);
+
+  const handleSaveEdit = async (msgId: number) => {
+    const trimmed = editingText.trim();
+    if (!trimmed || editSaving) return;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      await onUpdateMessage(msgId, trimmed);
+      setEditingMsgId(null);
+      setEditingText('');
+    } catch (err) {
+      setEditError(extractApiError(err, 'Não foi possível editar a mensagem.'));
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async (msgId: number) => {
+    if (deletingMsgId !== null) return;
+    setDeletingMsgId(msgId);
+    setEditError(null);
+    try {
+      await onDeleteMessage(msgId);
+      setConfirmDeleteMsgId(null);
+      if (editingMsgId === msgId) setEditingMsgId(null);
+    } catch (err) {
+      setSendError(extractApiError(err, 'Não foi possível excluir a mensagem.'));
+      setConfirmDeleteMsgId(null);
+    } finally {
+      setDeletingMsgId(null);
+    }
+  };
 
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -209,10 +284,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             <button
               type="button"
               onClick={onOpenClearConversation}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
-              title="Limpar mensagens ou excluir esta conversa (SUBFISCO / Administrador)"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 dark:border-amber-900/60 dark:text-amber-400 dark:hover:bg-amber-950/40 cursor-pointer"
+              title="Limpar mensagens desta conversa mantendo o protocolo (SUBFISCO / Administrador)"
             >
-              <i className="bi bi-trash3" />
+              <i className="bi bi-eraser" />
               <span className="hidden lg:inline">Limpar Conversa</span>
             </button>
           )}
@@ -290,18 +365,78 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             // Alinha à direita as mensagens do próprio lado autenticado (Empresa vê suas msgs à direita; Staff vê msgs do atendente à direita)
             const isAttendantMsg = msg.user_id === 1;
             const isMine = isEmpresa ? !isAttendantMsg : isAttendantMsg;
+            const remainingSec = isMine && !isClosed && canReply ? getRemainingEditSeconds(msg) : 0;
+            const canMutateThisMsg = remainingSec > 0;
+            const isEditingThis = editingMsgId === msg.id && canMutateThisMsg;
+            const isConfirmingDelete = confirmDeleteMsgId === msg.id && canMutateThisMsg;
 
             return (
               <div
                 key={msg.id}
                 className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
               >
-                <div className="mb-1 flex items-center gap-1.5 px-1 text-[11px]">
+                <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1 text-[11px]">
                   <span className="font-bold text-slate-800 dark:text-slate-200">
                     {msg.author_name}
                   </span>
                   {msg.author_role && (
                     <span className="text-slate-400 dark:text-slate-500">· {msg.author_role}</span>
+                  )}
+
+                  {canMutateThisMsg && !isEditingThis && !isConfirmingDelete && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-300">
+                      <span className="font-mono text-[9.5px] text-amber-600 dark:text-amber-400">
+                        {remainingSec}s
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMsgId(msg.id);
+                          setEditingText(msg.content);
+                          setEditError(null);
+                          setConfirmDeleteMsgId(null);
+                        }}
+                        title="Editar mensagem (disponível por 30s)"
+                        className="inline-flex items-center gap-0.5 rounded px-1 text-[#005a92] transition hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/50 cursor-pointer"
+                      >
+                        <i className="bi bi-pencil-square" />
+                        <span>Editar</span>
+                      </button>
+                      <span className="text-slate-300 dark:text-slate-600">·</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteMsgId(msg.id);
+                          setEditingMsgId(null);
+                        }}
+                        title="Excluir mensagem (disponível por 30s)"
+                        className="inline-flex items-center gap-0.5 rounded px-1 text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50 cursor-pointer"
+                      >
+                        <i className="bi bi-trash3" />
+                        <span>Excluir</span>
+                      </button>
+                    </span>
+                  )}
+
+                  {isConfirmingDelete && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-bold text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+                      <span>Excluir mensagem?</span>
+                      <button
+                        type="button"
+                        disabled={deletingMsgId === msg.id}
+                        onClick={() => void handleConfirmDelete(msg.id)}
+                        className="rounded bg-red-600 px-1.5 py-0.5 text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        {deletingMsgId === msg.id ? '…' : 'Sim'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteMsgId(null)}
+                        className="rounded px-1 text-slate-600 hover:underline dark:text-slate-300 cursor-pointer"
+                      >
+                        Não
+                      </button>
+                    </span>
                   )}
                 </div>
 
@@ -315,9 +450,57 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-800 dark:border-slate-700/80 dark:bg-[#1a2234] dark:text-slate-100',
                   ].join(' ')}
                 >
-                  <p className="whitespace-pre-wrap break-words text-xs leading-relaxed sm:text-[13.5px]">
-                    {msg.content}
-                  </p>
+                  {isEditingThis ? (
+                    <div className="min-w-[240px] space-y-2 sm:min-w-[320px]">
+                      <textarea
+                        rows={2}
+                        value={editingText}
+                        onChange={(e) => {
+                          setEditingText(e.target.value);
+                          if (editError) setEditError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            setEditingMsgId(null);
+                            setEditError(null);
+                          }
+                        }}
+                        className="w-full resize-none rounded-xl border border-white/30 bg-white p-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                      {editError && (
+                        <p className="rounded-lg bg-red-600/90 px-2 py-1 text-[10.5px] font-semibold text-white">
+                          {editError}
+                        </p>
+                      )}
+                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <span className="font-mono text-white/85">Tempo restante: {remainingSec}s</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMsgId(null);
+                              setEditError(null);
+                            }}
+                            className="rounded-lg bg-white/15 px-2.5 py-1 font-semibold text-white transition hover:bg-white/25 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={editSaving || !editingText.trim()}
+                            onClick={() => void handleSaveEdit(msg.id)}
+                            className="rounded-lg bg-white px-2.5 py-1 font-bold text-slate-900 shadow-2xs transition hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                          >
+                            {editSaving ? 'Salvando…' : 'Salvar'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed sm:text-[13.5px]">
+                      {msg.content}
+                    </p>
+                  )}
 
                   {msg.attachments.length > 0 && (
                     <div
@@ -365,6 +548,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       isMine ? 'text-white/80' : 'text-slate-400 dark:text-slate-500'
                     }`}
                   >
+                    {msg.is_edited && <span className="italic opacity-80">editada ·</span>}
                     <span>{msg.time}</span>
                     {isMine && <i className="bi bi-check2-all text-white/85" />}
                   </div>
@@ -417,17 +601,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           )}
 
           {!isEmpresa && (
-            <div className="hidden items-center gap-1.5 text-[11px] md:flex">
+            <div className="flex items-center gap-1.5 text-[11px]">
               <button
                 type="button"
-                onClick={() =>
-                  setContent(
-                    'Favor informar o número do boletim de medição e o processo SEI para conferência na SUBFISCO.'
-                  )
-                }
-                className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                onClick={onOpenScheduleVistoria}
+                title="Enviar convocação estruturada de vistoria técnica ou reunião de obra"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70 cursor-pointer"
               >
-                Solicitar SEI
+                <i className="bi bi-calendar2-check-fill text-[11px]" />
+                <span>Agendar Vistoria</span>
               </button>
             </div>
           )}
