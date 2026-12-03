@@ -1011,4 +1011,57 @@ class ChatOnlineFlowTest extends TestCase
 
         $this->assertDatabaseMissing('conversations', ['id' => $convVazia->id]);
     }
+
+    public function test_obras_retorna_active_conversation_id_apenas_para_chats_em_andamento(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+
+        $initial = $this->withHeaders($headersAdmin)->getJson('/api/v1/gio/projects?per_page=5');
+        $initial->assertStatus(200);
+        $projects = $initial->json('data', []);
+        if (empty($projects)) {
+            $this->markTestSkipped('Banco GIO indisponível no ambiente de teste.');
+        }
+
+        $obra = $projects[0];
+        $obraId = (int) $obra['id_obra'];
+
+        // Sem atendimento aberto -> active_conversation_id deve ser null
+        $this->assertNull($obra['active_conversation_id']);
+
+        // Cria atendimento EM ANDAMENTO vinculado à obra -> deve retornar o ID do chat
+        $conv = Conversation::create([
+            'type' => 'obra',
+            'title' => (string) ($obra['nome_empresa'] ?? 'EMPRESA TESTE'),
+            'subtitle' => 'Acompanhamento de obra',
+            'obra_id' => $obraId,
+            'gio_empresa_id' => (int) ($obra['id_empresa'] ?? 0) ?: null,
+            'protocol' => 'EMP-2026-88001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        $withActive = $this->withHeaders($headersAdmin)->getJson('/api/v1/gio/projects?per_page=5');
+        $withActive->assertStatus(200);
+        $matched = collect($withActive->json('data'))->firstWhere('id_obra', $obraId);
+        $this->assertNotNull($matched);
+        $this->assertSame($conv->id, $matched['active_conversation_id']);
+        $this->assertSame('EMP-2026-88001', $matched['active_conversation_protocol']);
+
+        // Setor Finanças (sem acesso à fila subfisco) NÃO recebe botão "Ir para chat" dessa obra
+        $finView = $this->withHeaders(['X-GIO-Sim-Profile' => 'financas'])->getJson('/api/v1/gio/projects?per_page=5');
+        $finView->assertStatus(200);
+        $finMatched = collect($finView->json('data'))->firstWhere('id_obra', $obraId);
+        if ($finMatched !== null) {
+            $this->assertNull($finMatched['active_conversation_id']);
+        }
+
+        // Ao concluir a conversa -> deixa de estar em andamento e active_conversation_id volta a ser null
+        $conv->update(['status' => 'concluido']);
+        $afterClose = $this->withHeaders($headersAdmin)->getJson('/api/v1/gio/projects?per_page=5');
+        $afterClose->assertStatus(200);
+        $afterMatched = collect($afterClose->json('data'))->firstWhere('id_obra', $obraId);
+        $this->assertNotNull($afterMatched);
+        $this->assertNull($afterMatched['active_conversation_id']);
+    }
 }

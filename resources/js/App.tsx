@@ -99,6 +99,7 @@ export default function App() {
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const pendingConversationIdRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -193,6 +194,15 @@ export default function App() {
         }
 
         setActiveConversation((prev) => {
+          const pendingId = pendingConversationIdRef.current;
+          const pendingMatch = pendingId
+            ? data.conversations.find((c) => c.id === pendingId)
+            : undefined;
+          if (pendingMatch) {
+            pendingConversationIdRef.current = null;
+            void loadConversationDetail(pendingMatch.id, false, true);
+            return pendingMatch;
+          }
           const stillExists = prev && data.conversations.some((c) => c.id === prev.id);
           const nextConv = stillExists ? prev : (data.conversations[0] ?? null);
           if (nextConv) {
@@ -254,6 +264,19 @@ export default function App() {
     setActiveConversation(conv);
     setMobileChatOpen(true);
     void loadConversationDetail(conv.id, false, !conv.is_trashed);
+  };
+
+  const handleOpenConversationById = async (conversationId: number) => {
+    pendingConversationIdRef.current = conversationId;
+    setSearch('');
+    setDebouncedSearch('');
+    setListFilter('ativos');
+    if (access?.permissions.can_view_all_conversations) {
+      setActiveSector('todos');
+    }
+    setActiveView('chat');
+    setMobileChatOpen(true);
+    await loadConversationDetail(conversationId, false, true);
   };
 
   const handleStatusFilterChange = (nextFilter: ConversationStatusFilter) => {
@@ -587,7 +610,7 @@ export default function App() {
           {activeView === 'obras' && access?.permissions.can_view_all_projects && (
             <ObrasGioView
               access={access}
-              onStartChat={(payload) => handleOpenNewCompanyModal(payload)}
+              onOpenConversation={(id) => void handleOpenConversationById(id)}
             />
           )}
         </main>

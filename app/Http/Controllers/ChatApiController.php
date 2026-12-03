@@ -990,14 +990,110 @@ class ChatApiController extends Controller
         $page = max(1, (int) $request->query('page', 1));
         $perPage = min(50, max(5, (int) $request->query('per_page', 20)));
 
-        return response()->json($this->gioService->listProjects(
+        $result = $this->gioService->listProjects(
             $search,
             $page,
             $perPage,
             null,
             $ctx->allowedGroupIds,
             $ctx->userId,
-        ));
+        );
+
+        $result['data'] = $this->attachActiveConversationsToProjects($result['data'] ?? [], $ctx);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Anexa informações de chat em andamento (ativo, não concluído e não excluído)
+     * apenas às obras/contratos que realmente possuem atendimento aberto no escopo do usuário.
+     *
+     * @param list<array<string, mixed>> $projects
+     * @return list<array<string, mixed>>
+     */
+    protected function attachActiveConversationsToProjects(array $projects, GioAccessContext $ctx): array
+    {
+        if (empty($projects)) {
+            return [];
+        }
+
+        $obraIds = array_values(array_unique(array_filter(
+            array_map(fn (array $p) => isset($p['id_obra']) ? (int) $p['id_obra'] : null, $projects)
+        )));
+        $empresaIds = array_values(array_unique(array_filter(
+            array_map(fn (array $p) => isset($p['id_empresa']) ? (int) $p['id_empresa'] : null, $projects)
+        )));
+
+        $activeQuery = $ctx->applyConversationScope(
+            Conversation::query()
+                ->where(function ($q) {
+                    $q->whereNull('status')->orWhere('status', '!=', 'concluido');
+                })
+                ->where(function ($q) use ($obraIds, $empresaIds) {
+                    if (!empty($obraIds)) {
+                        $q->whereIn('obra_id', $obraIds);
+                    }
+                    if (!empty($empresaIds)) {
+                        $q->orWhere(function ($sub) use ($empresaIds) {
+                            $sub->whereNull('obra_id')
+                                ->whereIn('gio_empresa_id', $empresaIds)
+                                ->whereNotNull('processo_sei');
+                        });
+                    }
+                })
+                ->latest('updated_at')
+        );
+
+        $activeConversations = $activeQuery->get([
+            'id',
+            'obra_id',
+            'gio_empresa_id',
+            'processo_sei',
+            'protocol',
+            'current_sector',
+        ]);
+
+        $byObraId = [];
+        $byEmpresaSei = [];
+        foreach ($activeConversations as $conv) {
+            if ($conv->obra_id !== null && !isset($byObraId[(int) $conv->obra_id])) {
+                $byObraId[(int) $conv->obra_id] = $conv;
+            }
+            if ($conv->gio_empresa_id !== null && $conv->processo_sei) {
+                $seiNorm = mb_strtolower(trim((string) $conv->processo_sei));
+                $empKey = (int) $conv->gio_empresa_id;
+                if ($seiNorm !== '') {
+                    $byEmpresaSei[$empKey][$seiNorm] ??= $conv;
+                }
+            }
+        }
+
+        return array_map(function (array $project) use ($byObraId, $byEmpresaSei) {
+            $obraId = isset($project['id_obra']) ? (int) $project['id_obra'] : null;
+            $empresaId = isset($project['id_empresa']) ? (int) $project['id_empresa'] : null;
+
+            $matched = ($obraId !== null && isset($byObraId[$obraId])) ? $byObraId[$obraId] : null;
+
+            if ($matched === null && $empresaId !== null && isset($byEmpresaSei[$empresaId])) {
+                $sei = mb_strtolower(trim((string) ($project['processo_sei'] ?? '')));
+                $contrato = mb_strtolower(trim((string) ($project['numero_contrato'] ?? '')));
+                foreach ($byEmpresaSei[$empresaId] as $convSei => $conv) {
+                    if (
+                        ($sei !== '' && (str_contains($convSei, $sei) || str_contains($sei, $convSei))) ||
+                        ($contrato !== '' && str_contains($convSei, $contrato))
+                    ) {
+                        $matched = $conv;
+                        break;
+                    }
+                }
+            }
+
+            $project['active_conversation_id'] = $matched ? (int) $matched->id : null;
+            $project['active_conversation_protocol'] = $matched?->protocol;
+            $project['active_conversation_sector'] = $matched?->current_sector;
+
+            return $project;
+        }, $projects);
     }
 
     /**

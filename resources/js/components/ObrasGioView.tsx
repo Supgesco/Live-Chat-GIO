@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { chatApi } from '@/api/chatApi';
-import type { GioAccessContext, GioProject, PreselectedCompanyPayload } from '@/types';
+import type { GioAccessContext, GioProject } from '@/types';
 
 interface ObrasGioViewProps {
   access: GioAccessContext | null;
-  onStartChat: (payload: PreselectedCompanyPayload) => void;
+  onOpenConversation: (conversationId: number) => void;
 }
 
-export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onStartChat }) => {
+export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConversation }) => {
   const isEmpresa = access?.profile === 'empresa';
-  const canOpenChat = access?.permissions.can_open_chat ?? false;
 
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -72,7 +71,7 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onStartChat 
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isEmpresa
                 ? 'Somente obras e contratos vinculados ao CNPJ da sua empresa são exibidos aqui.'
-                : 'Consulte obras da SEIOP em tempo real no banco do GIO e abra atendimento para a empresa contratada.'}
+                : 'Consulte obras e contratos da SEIOP em tempo real no banco do GIO e acesse os chats em andamento.'}
             </p>
           </div>
 
@@ -156,25 +155,17 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onStartChat 
                     <i className="bi bi-box-arrow-up-right" />
                     <span>Portal GIO</span>
                   </a>
-                  {canOpenChat && (
+                  {p.active_conversation_id && (
                     <button
                       type="button"
-                      onClick={() =>
-                        onStartChat({
-                          gio_empresa_id: p.id_empresa,
-                          obra_id: p.id_obra,
-                          company_name: p.nome_empresa || access?.empresa?.nome_empresa || '',
-                          cnpj: p.cnpj || access?.empresa?.cnpj,
-                          processo_sei: p.processo_sei
-                            ? `${p.processo_sei}${p.numero_contrato ? ` (${p.numero_contrato})` : ''}`
-                            : p.numero_contrato ?? undefined,
-                          municipio: p.municipio ?? undefined,
-                        })
-                      }
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#005a92] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#075f9a] cursor-pointer"
+                      onClick={() => onOpenConversation(p.active_conversation_id!)}
+                      title={`Abrir atendimento em andamento${
+                        p.active_conversation_protocol ? ` (${p.active_conversation_protocol})` : ''
+                      }`}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 cursor-pointer"
                     >
-                      <i className="bi bi-chat-dots-fill" />
-                      <span>Chat SUBFISCO</span>
+                      <i className="bi bi-chat-right-text-fill" />
+                      <span>Ir para chat</span>
                     </button>
                   )}
                 </div>
@@ -256,25 +247,17 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onStartChat 
                         >
                           <i className="bi bi-box-arrow-up-right" />
                         </a>
-                        {canOpenChat && (
+                        {p.active_conversation_id && (
                           <button
                             type="button"
-                            onClick={() =>
-                              onStartChat({
-                                gio_empresa_id: p.id_empresa,
-                                obra_id: p.id_obra,
-                                company_name: p.nome_empresa || access?.empresa?.nome_empresa || '',
-                                cnpj: p.cnpj || access?.empresa?.cnpj,
-                                processo_sei: p.processo_sei
-                                  ? `${p.processo_sei}${p.numero_contrato ? ` (${p.numero_contrato})` : ''}`
-                                  : p.numero_contrato ?? undefined,
-                                municipio: p.municipio ?? undefined,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#005a92] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#075f9a] cursor-pointer"
+                            onClick={() => onOpenConversation(p.active_conversation_id!)}
+                            title={`Abrir atendimento em andamento${
+                              p.active_conversation_protocol ? ` (${p.active_conversation_protocol})` : ''
+                            }`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 cursor-pointer"
                           >
-                            <i className="bi bi-chat-dots-fill" />
-                            <span>Chat SUBFISCO</span>
+                            <i className="bi bi-chat-right-text-fill" />
+                            <span>Ir para chat</span>
                           </button>
                         )}
                       </div>
