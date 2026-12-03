@@ -102,18 +102,9 @@ body {
   color: #f1f5f9;
 }
 
-/* Regra de contraste invertido para <select><option> nativo:
- * - Modo claro: fundo escuro (#0f172a) com letras claras (#ffffff)
- * - Modo escuro: fundo claro (#ffffff) com letras escuras (#0f172a) */
+/* Opções de <select><option> nativo sempre com fundo branco e texto escuro legível */
 select option,
 select optgroup {
-  background-color: #0f172a !important;
-  color: #ffffff !important;
-  color-scheme: dark;
-}
-
-.dark select option,
-.dark select optgroup {
   background-color: #ffffff !important;
   color: #0f172a !important;
   color-scheme: light;

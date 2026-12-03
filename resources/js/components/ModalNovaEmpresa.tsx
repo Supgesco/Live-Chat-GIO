@@ -357,8 +357,8 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
               )}
 
               {dropdownOpen && gioCompanies.length > 0 && (
-                <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-white shadow-2xl ring-1 ring-black/20 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:ring-black/10">
-                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300 dark:text-slate-500">
+                <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-2xl ring-1 ring-black/10">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     Empresas cadastradas no GIO (db_sgo_homo)
                   </div>
                   {gioCompanies.map((emp) => (
@@ -366,18 +366,18 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
                       key={emp.id_empresa}
                       type="button"
                       onClick={() => selectGioCompany(emp)}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-slate-800 dark:hover:bg-sky-50 cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-sky-50 cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-white dark:text-slate-900">
+                        <p className="truncate font-bold text-slate-900">
                           {emp.nome_empresa}
                         </p>
-                        <p className="font-mono text-[10px] text-slate-300 dark:text-slate-600">
+                        <p className="font-mono text-[10px] text-slate-600">
                           CNPJ: {emp.cnpj}
                           {emp.municipios.length > 0 ? ` · ${emp.municipios[0]}` : ''}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200 dark:bg-sky-100 dark:text-[#005a92]">
+                      <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92]">
                         {emp.total_obras} {emp.total_obras === 1 ? 'obra' : 'obras'}
                       </span>
                     </button>

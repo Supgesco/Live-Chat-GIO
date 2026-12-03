@@ -15,9 +15,8 @@ interface SelectGioProps {
 }
 
 /**
- * Caixa de seleção estilizada padrão GIO com contraste invertido garantido:
- * - No modo escuro: lista com fundo claro (branco) e letras escuras.
- * - No modo claro: lista com fundo escuro (slate-900) e letras claras (brancas).
+ * Caixa de seleção estilizada padrão GIO:
+ * Lista de opções com fundo branco e texto escuro de alto contraste no modo claro e no modo escuro.
  */
 export const SelectGio: React.FC<SelectGioProps> = ({
   value,
@@ -69,7 +68,7 @@ export const SelectGio: React.FC<SelectGioProps> = ({
       {open && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-white shadow-2xl ring-1 ring-black/20 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:ring-black/10 animate-[surgir_0.14s_ease-out_both]"
+          className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-2xl ring-1 ring-black/10 animate-[surgir_0.14s_ease-out_both]"
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
@@ -84,8 +83,8 @@ export const SelectGio: React.FC<SelectGioProps> = ({
                   className={[
                     'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer',
                     isSelected
-                      ? 'bg-[#005a92] font-bold text-white dark:bg-[#eff6ff] dark:text-[#005a92]'
-                      : 'font-medium text-white hover:bg-slate-800 dark:text-slate-900 dark:hover:bg-slate-100',
+                      ? 'bg-[#eff6ff] font-bold text-[#005a92]'
+                      : 'font-medium text-slate-900 hover:bg-slate-100',
                   ].join(' ')}
                 >
                   <div className="min-w-0 flex-1">
@@ -93,9 +92,7 @@ export const SelectGio: React.FC<SelectGioProps> = ({
                     {opt.helper && (
                       <span
                         className={`mt-0.5 block truncate text-[10.5px] font-normal ${
-                          isSelected
-                            ? 'text-sky-100 dark:text-[#005a92]/80'
-                            : 'text-slate-300 dark:text-slate-600'
+                          isSelected ? 'text-[#005a92]/80' : 'text-slate-600'
                         }`}
                       >
                         {opt.helper}
@@ -103,7 +100,7 @@ export const SelectGio: React.FC<SelectGioProps> = ({
                     )}
                   </div>
                   {isSelected && (
-                    <i className="bi bi-check-lg shrink-0 text-sm text-white dark:text-[#005a92]" />
+                    <i className="bi bi-check-lg shrink-0 text-sm text-[#005a92]" />
                   )}
                 </button>
               </li>
