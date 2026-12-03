@@ -153,7 +153,7 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
                   >
                     <i className="bi bi-box-arrow-up-right" />
-                    <span>Portal GIO</span>
+                    <span>Ver mais no Portal GIO</span>
                   </a>
                   {p.active_conversation_id && (
                     <button
@@ -242,10 +242,11 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                           href={p.portal_obra_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title="Abrir obra no Portal GIO"
-                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
+                          title="Ver mais detalhes da obra no Portal GIO"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
                         >
                           <i className="bi bi-box-arrow-up-right" />
+                          <span>Ver mais no Portal GIO</span>
                         </a>
                         {p.active_conversation_id && (
                           <button
