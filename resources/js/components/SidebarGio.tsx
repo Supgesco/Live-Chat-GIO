@@ -103,8 +103,8 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
           'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200',
         ].join(' ')}
       >
-        {/* Cabeçalho da Sidebar: Logo adaptada GIO Empresas (Chat) */}
-        <div className="flex h-20 items-center justify-between px-3">
+        {/* Cabeçalho da Sidebar: padrão exato GIO / GIO FIN / GIO CONV (h-25 = 100px) */}
+        <div className="flex h-25 items-center justify-between px-3">
           {!collapsed && (
             <button
               type="button"
@@ -112,18 +112,26 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                 onSelectView('chat');
                 onCloseMobile();
               }}
-              className="flex min-w-0 flex-1 items-center px-1.5 text-left cursor-pointer"
+              className="flex min-w-0 flex-1 items-end gap-1 px-2 text-left cursor-pointer"
             >
               <img
-                src="/assets/LogoGioEmpresas.svg?v=2"
-                alt="GIO EMP — GIO Empresas"
-                className="block h-10 w-auto max-w-full object-contain dark:hidden"
+                src="/assets/LogoGioEmpresas.svg?v=3"
+                alt="GIO Empresas"
+                className="block h-10 w-auto object-contain dark:hidden"
               />
               <img
-                src="/assets/LogoGioEmpresasBranca.svg?v=2"
-                alt="GIO EMP — GIO Empresas"
-                className="hidden h-10 w-auto max-w-full object-contain dark:block"
+                src="/assets/LogoGioEmpresasBranca.svg?v=3"
+                alt="GIO Empresas"
+                className="hidden h-10 w-auto object-contain dark:block"
               />
+              {/* "EMP" no padrão exato de fonte, tamanho e alinhamento do GIO CONV / GIO FIN */}
+              <span
+                aria-hidden="true"
+                className="relative select-none text-[1.55rem] font-extrabold leading-none tracking-[0.02em] text-[#0b3d91] dark:text-white"
+              >
+                EMP
+                <span className="absolute left-0 top-[47%] h-[3.2px] w-[0.74rem] bg-[#f59e0b] dark:bg-white" />
+              </span>
             </button>
           )}
 

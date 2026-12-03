@@ -1,13 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 434 116" fill="none" role="img" aria-label="GIO EMP — GIO Empresas">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 254 116" fill="none" role="img" aria-label="GIO Empresas">
   <defs>
     <linearGradient id="empGioBlue" x1="78%" y1="6%" x2="20%" y2="94%">
       <stop offset="0%" stop-color="#006eff" />
       <stop offset="52%" stop-color="#0044b5" />
       <stop offset="100%" stop-color="#00216b" />
-    </linearGradient>
-    <linearGradient id="empGioNavy" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#004199" />
-      <stop offset="100%" stop-color="#00286e" />
     </linearGradient>
     <linearGradient id="empGioOrange" x1="12%" y1="10%" x2="88%" y2="90%">
       <stop offset="0%" stop-color="#ffa200" />
@@ -28,15 +24,15 @@
 
   <!-- Letra G no desenho geométrico oficial do GIO -->
   <path
-    d="M 95.8 24.6 A 52 52 0 1 0 104 78 V 50 H 64 L 54 67 H 87 V 74.25 A 35 35 0 1 1 82.8 35.5 Z"
+    d="M 95.8 23.6 A 54 54 0 1 0 104 79 V 50 H 63 L 52.5 67.5 H 86.5 V 74.8 A 36.5 36.5 0 1 1 82.6 34.8 Z"
     fill="url(#empGioBlue)"
   />
 
   <!-- Letra I oficial do GIO -->
-  <rect x="117" y="8" width="18" height="100" fill="url(#empGioBlue)" />
+  <rect x="116" y="6" width="18.5" height="104" fill="url(#empGioBlue)" />
 
   <!-- Letra O adaptada ao Chat GIO Empresas (balões de diálogo azul + laranja) -->
-  <g transform="translate(139, -1) scale(0.59)">
+  <g transform="translate(137.5, -3.5) scale(0.615)">
     <circle cx="100" cy="100" r="75" stroke="url(#empGioBlue)" stroke-width="27" />
     <path
       d="M 97 58 H 131 A 13 13 0 0 1 144 71 V 89 A 13 13 0 0 1 139.2 99.2 L 144 111 L 128 102 H 97 A 13 13 0 0 1 84 89 V 71 A 13 13 0 0 1 97 58 Z"
@@ -51,25 +47,4 @@
     <circle cx="87" cy="104" r="5" fill="#ffffff" />
     <circle cx="103" cy="104" r="5" fill="#ffffff" />
   </g>
-
-  <!-- Sigla EMP no mesmo padrão geométrico do GIO FIN (barra central laranja no E) -->
-  <!-- Letra E -->
-  <path
-    d="M 272 50 H 310 V 61 H 283.5 V 97 H 310 V 108 H 272 Z"
-    fill="url(#empGioNavy)"
-  />
-  <rect x="272" y="73.5" width="34" height="11" fill="url(#empGioOrange)" />
-
-  <!-- Letra M -->
-  <path
-    d="M 324 108 V 50 H 336.5 L 350 83 L 363.5 50 H 376 V 108 H 365 V 70 L 354.5 96 H 345.5 L 335 70 V 108 Z"
-    fill="url(#empGioNavy)"
-  />
-
-  <!-- Letra P -->
-  <path
-    fill-rule="evenodd"
-    d="M 390 50 H 409.5 A 18.5 18.5 0 0 1 409.5 87 H 401.5 V 108 H 390 Z M 401.5 60.5 V 76.5 H 409 A 8 8 0 0 0 409 60.5 Z"
-    fill="url(#empGioNavy)"
-  />
 </svg>

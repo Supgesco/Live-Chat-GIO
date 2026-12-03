@@ -461,11 +461,20 @@ export default function App() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0a0f1d] px-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-slate-700/70 bg-slate-900/95 p-8 text-center shadow-2xl">
-          <img
-            src="/assets/LogoGioEmpresasBranca.svg?v=2"
-            alt="GIO EMP — GIO Empresas"
-            className="mx-auto mb-4 h-11 w-auto object-contain"
-          />
+          <div className="mb-4 flex items-end justify-center gap-1">
+            <img
+              src="/assets/LogoGioEmpresasBranca.svg?v=3"
+              alt="GIO Empresas"
+              className="h-10 w-auto object-contain"
+            />
+            <span
+              aria-hidden="true"
+              className="relative select-none text-[1.55rem] font-extrabold leading-none tracking-[0.02em] text-white"
+            >
+              EMP
+              <span className="absolute left-0 top-[47%] h-[3.2px] w-[0.74rem] bg-white" />
+            </span>
+          </div>
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400">
             <i className="bi bi-shield-lock-fill text-2xl" />
           </div>
