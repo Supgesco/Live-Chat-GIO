@@ -40,7 +40,7 @@ export const AlternadorApps: React.FC<AlternadorAppsProps> = ({ apps }) => {
     sigla: 'GIO EMPRESAS',
     nome: 'GIO Empresas',
     descricao: 'Atendimento online às empresas contratadas',
-    icone: '/assets/O-GIO.png',
+    icone: '/assets/O-EMPRESAS.svg',
     cor_hex: '#005a92',
     url: '/',
     atual: true,

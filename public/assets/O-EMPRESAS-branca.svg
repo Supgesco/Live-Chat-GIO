@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" role="img" aria-label="GIO Empresas">
+  <defs>
+    <mask id="orangeBubbleMaskWhite">
+      <rect width="200" height="200" fill="white" />
+      <path
+        d="M 68 80 H 106 A 14 14 0 0 1 120 94 V 114 A 14 14 0 0 1 106 128 H 72 L 59 136 L 60.5 125.8 A 14 14 0 0 1 54 114 V 94 A 14 14 0 0 1 68 80 Z"
+        fill="black"
+        stroke="black"
+        stroke-width="11"
+        stroke-linejoin="round"
+      />
+    </mask>
+    <mask id="blueBubbleDotsMask">
+      <rect width="200" height="200" fill="white" />
+      <circle cx="71" cy="104" r="5" fill="black" />
+      <circle cx="87" cy="104" r="5" fill="black" />
+      <circle cx="103" cy="104" r="5" fill="black" />
+    </mask>
+  </defs>
+
+  <!-- Anel "O" branco padrão modo escuro GIO -->
+  <circle cx="100" cy="100" r="75" stroke="#ffffff" stroke-width="26" />
+
+  <!-- Balão traseiro (Empresa) -->
+  <path
+    d="M 97 58 H 131 A 13 13 0 0 1 144 71 V 89 A 13 13 0 0 1 139.2 99.2 L 144 111 L 128 102 H 97 A 13 13 0 0 1 84 89 V 71 A 13 13 0 0 1 97 58 Z"
+    fill="#ffffff"
+    fill-opacity="0.86"
+    mask="url(#orangeBubbleMaskWhite)"
+  />
+
+  <!-- Balão principal branco com pontos vazados -->
+  <path
+    d="M 68 80 H 106 A 14 14 0 0 1 120 94 V 114 A 14 14 0 0 1 106 128 H 72 L 59 136 L 60.5 125.8 A 14 14 0 0 1 54 114 V 94 A 14 14 0 0 1 68 80 Z"
+    fill="#ffffff"
+    mask="url(#blueBubbleDotsMask)"
+  />
+</svg>

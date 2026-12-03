@@ -462,9 +462,9 @@ export default function App() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0a0f1d] px-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-slate-700/70 bg-slate-900/95 p-8 text-center shadow-2xl">
           <img
-            src="/assets/LogoGioBranca.png"
-            alt="GIO Empresas"
-            className="mx-auto mb-4 h-10 w-auto object-contain"
+            src="/assets/LogoGioEmpresasBranca.svg"
+            alt="GIO Empresas — Chat"
+            className="mx-auto mb-4 h-12 w-auto object-contain"
           />
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400">
             <i className="bi bi-shield-lock-fill text-2xl" />

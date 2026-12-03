@@ -103,7 +103,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
           'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200',
         ].join(' ')}
       >
-        {/* Cabeçalho da Sidebar: Logo GIO + marca EMP */}
+        {/* Cabeçalho da Sidebar: Logo adaptada GIO Empresas (Chat) */}
         <div className="flex h-20 items-center justify-between px-3">
           {!collapsed && (
             <button
@@ -112,25 +112,18 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                 onSelectView('chat');
                 onCloseMobile();
               }}
-              className="flex min-w-0 flex-1 items-end gap-1.5 px-2 text-left cursor-pointer"
+              className="flex min-w-0 flex-1 items-center px-1.5 text-left cursor-pointer"
             >
               <img
-                src="/assets/LogoGio.png"
-                alt="GIO Empresas"
-                className="block h-10 w-auto object-contain dark:hidden"
+                src="/assets/LogoGioEmpresas.svg"
+                alt="GIO Empresas — Chat"
+                className="block h-11 w-auto max-w-full object-contain dark:hidden"
               />
               <img
-                src="/assets/LogoGioBranca.png"
-                alt="GIO Empresas"
-                className="hidden h-10 w-auto object-contain dark:block"
+                src="/assets/LogoGioEmpresasBranca.svg"
+                alt="GIO Empresas — Chat"
+                className="hidden h-11 w-auto max-w-full object-contain dark:block"
               />
-              <span
-                aria-hidden="true"
-                className="relative select-none text-[1.15rem] font-extrabold leading-none tracking-[0.01em] text-[#0b3d91] dark:text-white"
-              >
-                EMP
-                <span className="absolute -left-0.5 top-[58%] h-[3px] w-[0.75rem] bg-[#f59e0b] dark:bg-white" />
-              </span>
             </button>
           )}
 
@@ -143,7 +136,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
               className="mx-auto hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg lg:flex cursor-pointer"
             >
               <img
-                src={darkMode ? '/assets/O-GIOBranca.png' : '/assets/O-GIO.png'}
+                src={darkMode ? '/assets/O-EMPRESAS-branca.svg' : '/assets/O-EMPRESAS.svg'}
                 alt="GIO Empresas"
                 className="h-8 w-8 object-contain"
               />

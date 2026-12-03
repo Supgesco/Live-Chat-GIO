@@ -285,7 +285,7 @@ class GioIntegrationService
             'sigla' => 'GIO EMPRESAS',
             'nome' => 'GIO Empresas',
             'descricao' => 'Portal de atendimento online entre empresas contratadas e a SUBFISCO',
-            'icone' => '/assets/O-GIO.png',
+            'icone' => '/assets/O-EMPRESAS.svg',
             'cor_hex' => '#005a92',
             'url' => '/',
             'atual' => true,

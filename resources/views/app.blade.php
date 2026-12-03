@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>GIO Empresas | Portal de Atendimento — SEIOP</title>
-    <link rel="icon" type="image/png" href="/assets/O-GIO.png">
+    <link rel="icon" type="image/svg+xml" href="/assets/O-EMPRESAS.svg">
 
     <!-- Mesma chave de tema do GIO (sidebar-dark-mode) para evitar flash branco no carregamento -->
     <script>

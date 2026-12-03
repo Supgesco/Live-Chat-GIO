@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" role="img" aria-label="GIO Empresas">
+  <defs>
+    <linearGradient id="gioBlue" x1="82%" y1="10%" x2="18%" y2="90%">
+      <stop offset="0%" stop-color="#006eff" />
+      <stop offset="52%" stop-color="#0044b5" />
+      <stop offset="100%" stop-color="#00216b" />
+    </linearGradient>
+    <linearGradient id="gioOrange" x1="15%" y1="10%" x2="88%" y2="90%">
+      <stop offset="0%" stop-color="#ff9f00" />
+      <stop offset="55%" stop-color="#ff6e00" />
+      <stop offset="100%" stop-color="#df4700" />
+    </linearGradient>
+    <mask id="orangeBubbleMask">
+      <rect width="200" height="200" fill="white" />
+      <path
+        d="M 68 80 H 106 A 14 14 0 0 1 120 94 V 114 A 14 14 0 0 1 106 128 H 72 L 59 136 L 60.5 125.8 A 14 14 0 0 1 54 114 V 94 A 14 14 0 0 1 68 80 Z"
+        fill="black"
+        stroke="black"
+        stroke-width="11"
+        stroke-linejoin="round"
+      />
+    </mask>
+  </defs>
+
+  <!-- Anel "O" oficial do Ecossistema GIO -->
+  <circle cx="100" cy="100" r="75" stroke="url(#gioBlue)" stroke-width="26" />
+
+  <!-- Balão de diálogo laranja (Empresa — superior direito) -->
+  <path
+    d="M 97 58 H 131 A 13 13 0 0 1 144 71 V 89 A 13 13 0 0 1 139.2 99.2 L 144 111 L 128 102 H 97 A 13 13 0 0 1 84 89 V 71 A 13 13 0 0 1 97 58 Z"
+    fill="url(#gioOrange)"
+    mask="url(#orangeBubbleMask)"
+  />
+
+  <!-- Balão de diálogo azul (SUBFISCO / SEIOP — inferior esquerdo) -->
+  <path
+    d="M 68 80 H 106 A 14 14 0 0 1 120 94 V 114 A 14 14 0 0 1 106 128 H 72 L 59 136 L 60.5 125.8 A 14 14 0 0 1 54 114 V 94 A 14 14 0 0 1 68 80 Z"
+    fill="url(#gioBlue)"
+  />
+
+  <!-- Pontos geométricos de chat dentro do balão principal -->
+  <circle cx="71" cy="104" r="5" fill="#ffffff" />
+  <circle cx="87" cy="104" r="5" fill="#ffffff" />
+  <circle cx="103" cy="104" r="5" fill="#ffffff" />
+</svg>
