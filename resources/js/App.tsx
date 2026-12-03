@@ -43,6 +43,7 @@ const EMPTY_COUNTS: SectorCounts = {
   concluidos: 0,
   aguardando: 0,
   nao_lidas: 0,
+  lixeira: 0,
 };
 
 export default function App() {
@@ -57,7 +58,10 @@ export default function App() {
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
 
   const [simulation, setSimulation] = useState<SimulationState>(() => loadSimulationState());
   const [access, setAccess] = useState<GioAccessContext | null>(null);
@@ -133,6 +137,7 @@ export default function App() {
     setSimulation(next);
     setActiveConversation(null);
     setMessages([]);
+    setMobileChatOpen(false);
     setListFilter('ativos');
     setSearch('');
     setDebouncedSearch('');
@@ -158,8 +163,9 @@ export default function App() {
 
   const isConcludedView = activeView === 'concluidos';
   const statusFilter: ConversationStatusFilter = isConcludedView ? 'concluidos' : listFilter;
+  const isTrashView = statusFilter === 'lixeira';
   const querySector: FilterSectorKey =
-    isConcludedView || statusFilter === 'concluidos' ? 'todos' : activeSector;
+    isConcludedView || statusFilter === 'concluidos' || isTrashView ? 'todos' : activeSector;
 
   // Bootstrap + recarga sempre que perfil, aba (ativos/concluídos), setor ou busca mudam
   useEffect(() => {
@@ -246,7 +252,16 @@ export default function App() {
 
   const handleSelectConversation = (conv: Conversation) => {
     setActiveConversation(conv);
-    void loadConversationDetail(conv.id, false, true);
+    setMobileChatOpen(true);
+    void loadConversationDetail(conv.id, false, !conv.is_trashed);
+  };
+
+  const handleStatusFilterChange = (nextFilter: ConversationStatusFilter) => {
+    setMobileChatOpen(false);
+    if (isConcludedView && nextFilter !== 'concluidos') {
+      setActiveView('chat');
+    }
+    setListFilter(nextFilter);
   };
 
   const handleCompanyIntake = async (formData: FormData) => {
@@ -260,6 +275,7 @@ export default function App() {
     setConversations(listData.conversations);
     setActiveConversation(result.conversation);
     setMessages(result.messages);
+    setMobileChatOpen(true);
     showToast(`Protocolo ${result.conversation.protocol} recebido pela SUBFISCO.`);
   };
 
@@ -353,6 +369,54 @@ export default function App() {
     showToast('Mensagem excluída.');
   };
 
+  const handleTrashConversation = async (conversationId: number) => {
+    const res = await chatApi.trashConversation(conversationId);
+    setCounts(res.counts);
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+    setConversations(listData.conversations);
+    const nextConv = listData.conversations[0] ?? null;
+    setActiveConversation(nextConv);
+    if (nextConv) {
+      void loadConversationDetail(nextConv.id, false, false);
+    } else {
+      setMessages([]);
+      setMobileChatOpen(false);
+    }
+    showToast('Conversa movida para a Lixeira.');
+  };
+
+  const handleRestoreConversation = async (conversationId: number) => {
+    const res = await chatApi.restoreConversation(conversationId);
+    setCounts(res.counts);
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+    setConversations(listData.conversations);
+    const nextConv = listData.conversations[0] ?? null;
+    setActiveConversation(nextConv);
+    if (nextConv) {
+      void loadConversationDetail(nextConv.id, false, false);
+    } else {
+      setMessages([]);
+      setMobileChatOpen(false);
+    }
+    showToast(`Conversa ${res.conversation.protocol || ''} restaurada com sucesso.`);
+  };
+
+  const handleForceDeleteConversation = async (conversationId: number) => {
+    const res = await chatApi.forceDeleteConversation(conversationId);
+    setCounts(res.counts);
+    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+    setConversations(listData.conversations);
+    const nextConv = listData.conversations[0] ?? null;
+    setActiveConversation(nextConv);
+    if (nextConv) {
+      void loadConversationDetail(nextConv.id, false, false);
+    } else {
+      setMessages([]);
+      setMobileChatOpen(false);
+    }
+    showToast('Conversa excluída permanentemente da Lixeira.');
+  };
+
   const handleRefreshGioStatus = async () => {
     try {
       const res = await chatApi.getGioStatus();
@@ -413,11 +477,18 @@ export default function App() {
       <SidebarGio
         access={access}
         activeView={activeView}
-        onSelectView={setActiveView}
+        onSelectView={(view) => {
+          setActiveView(view);
+          setMobileChatOpen(false);
+          if (view === 'chat' && listFilter === 'lixeira') {
+            setListFilter('ativos');
+          }
+        }}
         activeSector={activeSector}
         onSelectSector={(sector) => {
           setActiveSector(sector);
-          setListFilter((prev) => (prev === 'concluidos' ? 'ativos' : prev));
+          setMobileChatOpen(false);
+          setListFilter((prev) => (prev === 'concluidos' || prev === 'lixeira' ? 'ativos' : prev));
         }}
         counts={counts}
         gioStats={gioSummary?.stats ?? null}
@@ -442,14 +513,20 @@ export default function App() {
           onRefreshGioStatus={handleRefreshGioStatus}
         />
 
-        <main className="nao-imprimir flex flex-1 flex-col p-3 sm:p-5 lg:p-6">
+        <main
+          className={`nao-imprimir flex min-w-0 flex-1 flex-col ${
+            activeView === 'chat' || activeView === 'concluidos'
+              ? 'p-0 sm:p-4 lg:p-6'
+              : 'p-3 sm:p-5 lg:p-6'
+          }`}
+        >
           {(activeView === 'chat' || activeView === 'concluidos') && (
-            <div className="cartao-gio mx-auto flex h-[calc(100vh-140px)] min-h-[600px] w-full max-w-[1600px] overflow-hidden">
+            <div className="cartao-gio mx-auto flex h-[calc(100dvh-58px)] w-full max-w-[1600px] overflow-hidden rounded-none border-x-0 border-t-0 sm:h-[calc(100dvh-132px)] sm:min-h-[520px] sm:rounded-2xl sm:border lg:h-[calc(100dvh-140px)]">
               <ConversationList
                 access={access}
                 activeSector={activeSector}
                 statusFilter={statusFilter}
-                onStatusFilterChange={setListFilter}
+                onStatusFilterChange={handleStatusFilterChange}
                 counts={counts}
                 isConcludedView={isConcludedView}
                 conversations={conversations}
@@ -459,11 +536,15 @@ export default function App() {
                 onSelect={handleSelectConversation}
                 onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
                 loading={loadingList}
+                hiddenOnMobile={mobileChatOpen}
               />
 
               <ChatCanvas
                 access={access}
                 isConcludedView={isConcludedView || statusFilter === 'concluidos'}
+                isTrashView={isTrashView}
+                hiddenOnMobile={!mobileChatOpen}
+                onBackMobile={() => setMobileChatOpen(false)}
                 conversation={activeConversation}
                 messages={messages}
                 loadingMessages={loadingMessages}
@@ -481,16 +562,17 @@ export default function App() {
                 onCancelEditMessage={handleCancelEditMessage}
                 onUpdateMessage={handleUpdateMessage}
                 onDeleteMessage={handleDeleteMessage}
+                onTrashConversation={handleTrashConversation}
+                onRestoreConversation={handleRestoreConversation}
+                onForceDeleteConversation={handleForceDeleteConversation}
               />
 
               {activeConversation && (
-                <div className="hidden xl:flex">
-                  <ContractDrawer
-                    conversation={activeConversation}
-                    open={drawerOpen}
-                    onClose={() => setDrawerOpen(false)}
-                  />
-                </div>
+                <ContractDrawer
+                  conversation={activeConversation}
+                  open={drawerOpen}
+                  onClose={() => setDrawerOpen(false)}
+                />
               )}
             </div>
           )}
@@ -510,7 +592,11 @@ export default function App() {
           )}
         </main>
 
-        <footer className="nao-imprimir border-t border-gray-200/80 bg-white/75 px-6 py-3 text-center text-xs text-gray-500 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/75 dark:text-gray-400">
+        <footer
+          className={`nao-imprimir border-t border-gray-200/80 bg-white/75 px-4 py-2.5 text-center text-[11px] text-gray-500 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/75 dark:text-gray-400 sm:px-6 sm:py-3 sm:text-xs ${
+            activeView === 'chat' || activeView === 'concluidos' ? 'hidden sm:block' : ''
+          }`}
+        >
           Copyright © 2026, Todos os direitos reservados · SEIOP · Governo do Estado do Rio de
           Janeiro · GIO Empresas
         </footer>
@@ -565,9 +651,9 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="nao-imprimir fixed bottom-5 right-5 z-[70] flex items-center gap-2 rounded-xl border border-[#005a92]/30 bg-[#005a92] px-4 py-2.5 text-xs font-bold text-white shadow-xl dark:border-sky-500/30 dark:bg-[#084b7a] animate-[surgir_0.25s_ease-out_both]"
+          className="nao-imprimir fixed bottom-3 left-3 right-3 z-[70] flex items-center gap-2 rounded-xl border border-[#005a92]/30 bg-[#005a92] px-4 py-2.5 text-xs font-bold text-white shadow-xl dark:border-sky-500/30 dark:bg-[#084b7a] sm:bottom-5 sm:left-auto sm:right-5 sm:max-w-md animate-[surgir_0.25s_ease-out_both]"
         >
-          <i className="bi bi-check-circle-fill text-emerald-300" />
+          <i className="bi bi-check-circle-fill shrink-0 text-emerald-300" />
           <span>{toast}</span>
         </div>
       )}

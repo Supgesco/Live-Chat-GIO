@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { getSectorStyle } from '@/constants/sectors';
 import type { Conversation } from '@/types';
 
@@ -9,10 +9,28 @@ interface ContractDrawerProps {
 }
 
 export const ContractDrawer: React.FC<ContractDrawerProps> = ({ conversation, open, onClose }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && window.innerWidth < 1280) {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-slate-200/80 bg-slate-50/50 p-4 dark:border-gray-800 dark:bg-gray-900/70">
+    <div className="fixed inset-0 z-50 flex justify-end xl:static xl:inset-auto xl:z-auto xl:flex xl:h-full">
+      <button
+        type="button"
+        aria-label="Fechar ficha do contrato"
+        onClick={onClose}
+        className="fixed inset-0 bg-slate-950/45 backdrop-blur-[1px] xl:hidden"
+      />
+      <aside className="relative z-10 flex h-full w-[88vw] max-w-sm shrink-0 flex-col overflow-y-auto border-l border-slate-200/80 bg-white p-4 shadow-2xl dark:border-gray-800 dark:bg-gray-900 xl:w-80 xl:max-w-none xl:bg-slate-50/50 xl:shadow-none xl:dark:bg-gray-900/70">
       <div className="mb-4 flex items-center justify-between border-b border-slate-200/80 pb-3 dark:border-gray-800">
         <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
           <i className="bi bi-shield-check text-[#005a92] dark:text-sky-400" />
@@ -143,5 +161,6 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({ conversation, op
         </div>
       </div>
     </aside>
+    </div>
   );
 };

@@ -20,6 +20,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class ChatApiController extends Controller
 {
     public const MESSAGE_EDIT_WINDOW_SECONDS = 30;
+    public const INACTIVE_CONVERSATION_DAYS = 7;
 
     public const SECTORS = [
         'subfisco' => [
@@ -146,7 +147,12 @@ class ChatApiController extends Controller
             return $this->unauthorizedResponse();
         }
 
-        $conversation = Conversation::findOrFail($id);
+        $conversation = Conversation::withTrashed()->findOrFail($id);
+        if ($conversation->trashed() && !$ctx->canViewTrash()) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas administradores podem visualizar atendimentos na lixeira.'
+            );
+        }
         if (!$ctx->canViewConversation($conversation)) {
             return $this->forbiddenResponse(
                 'Acesso negado: você não tem permissão para visualizar este atendimento.'
@@ -158,7 +164,7 @@ class ChatApiController extends Controller
             ->oldest()
             ->get();
 
-        if ($request->boolean('mark_read', true)) {
+        if (!$conversation->trashed() && $request->boolean('mark_read', true)) {
             $maxMsgId = $messages->max('id');
             $this->markConversationRead($conversation, $ctx, $maxMsgId ? (int) $maxMsgId : null);
         }
@@ -752,6 +758,102 @@ class ChatApiController extends Controller
     }
 
     /**
+     * Move um chat inativo (concluído ou sem movimentação) ou conversa sem mensagens para a Lixeira (Admin).
+     */
+    public function trashConversation(Request $request, int $id): JsonResponse
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canDeleteInactiveConversation()) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas administradores podem mover chats inativos ou sem mensagens para a lixeira.'
+            );
+        }
+
+        $conversation = Conversation::with(['messages' => fn ($q) => $q->orderByDesc('id')])->findOrFail($id);
+        $eligibility = $this->evaluateTrashEligibility($conversation);
+        if (!$eligibility['eligible']) {
+            return response()->json([
+                'message' => 'Apenas chats inativos (concluídos ou sem movimentação) e conversas sem mensagens podem ser movidos para a lixeira.',
+            ], 422);
+        }
+
+        $conversation->delete();
+
+        return response()->json([
+            'trashed' => true,
+            'conversation_id' => $conversation->id,
+            'reason' => $eligibility['reason'],
+            'counts' => $this->sectorCounts($ctx),
+        ]);
+    }
+
+    /**
+     * Restaura uma conversa da Lixeira para a fila original (exclusivo para Admin).
+     */
+    public function restoreConversation(Request $request, int $id): JsonResponse
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canDeleteInactiveConversation()) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas administradores podem restaurar atendimentos da lixeira.'
+            );
+        }
+
+        $conversation = Conversation::onlyTrashed()->findOrFail($id);
+        $conversation->restore();
+
+        $messages = Message::with('attachments')
+            ->where('conversation_id', $conversation->id)
+            ->oldest()
+            ->get();
+        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
+
+        return response()->json([
+            'restored' => true,
+            'conversation' => $this->serializeConversation($freshConversation, $ctx),
+            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m, $ctx))->values(),
+            'counts' => $this->sectorCounts($ctx),
+        ]);
+    }
+
+    /**
+     * Exclui permanentemente uma conversa já presente na Lixeira (exclusivo para Admin).
+     */
+    public function forceDeleteConversation(Request $request, int $id): JsonResponse
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canDeleteInactiveConversation()) {
+            return $this->forbiddenResponse(
+                'Acesso negado: apenas administradores podem esvaziar atendimentos da lixeira.'
+            );
+        }
+
+        $conversation = Conversation::onlyTrashed()->findOrFail($id);
+        $msgIds = Message::withTrashed()->where('conversation_id', $conversation->id)->pluck('id');
+        if ($msgIds->isNotEmpty()) {
+            MessageAttachment::whereIn('message_id', $msgIds)->delete();
+            Message::withTrashed()->whereIn('id', $msgIds)->forceDelete();
+        }
+        ConversationParticipant::where('conversation_id', $conversation->id)->delete();
+        $conversation->forceDelete();
+
+        return response()->json([
+            'permanently_deleted' => true,
+            'conversation_id' => $id,
+            'counts' => $this->sectorCounts($ctx),
+        ]);
+    }
+
+    /**
      * Opção de limpar conversa desativada para preservar o histórico oficial dos atendimentos.
      */
     public function clearConversation(Request $request, int $id): JsonResponse
@@ -958,23 +1060,34 @@ class ChatApiController extends Controller
         string $busca,
         string $filtroStatus = 'ativos'
     ): array {
-        $query = Conversation::with([
-            'messages' => fn ($q) => $q->orderByDesc('id'),
-            'participants',
-        ])->latest('updated_at');
+        if ($filtroStatus === 'lixeira') {
+            if (!$ctx->canViewTrash()) {
+                return [];
+            }
 
-        // Aplica isolamento obrigatório de empresa / setor
-        $ctx->applyConversationScope($query);
+            $query = Conversation::onlyTrashed()->with([
+                'messages' => fn ($q) => $q->orderByDesc('id'),
+                'participants',
+            ])->latest('deleted_at');
+        } else {
+            $query = Conversation::with([
+                'messages' => fn ($q) => $q->orderByDesc('id'),
+                'participants',
+            ])->latest('updated_at');
 
-        if ($filtroStatus === 'concluidos') {
-            $query->where('status', 'concluido');
-        } elseif ($filtroStatus === 'ativos' || $filtroStatus === 'aguardando') {
-            $query->where(function ($q) {
-                $q->whereNull('status')->orWhere('status', '!=', 'concluido');
-            });
+            // Aplica isolamento obrigatório de empresa / setor
+            $ctx->applyConversationScope($query);
+
+            if ($filtroStatus === 'concluidos') {
+                $query->where('status', 'concluido');
+            } elseif ($filtroStatus === 'ativos' || $filtroStatus === 'aguardando') {
+                $query->where(function ($q) {
+                    $q->whereNull('status')->orWhere('status', '!=', 'concluido');
+                });
+            }
         }
 
-        if ($filtroSetor !== '' && $filtroSetor !== 'todos') {
+        if ($filtroSetor !== '' && $filtroSetor !== 'todos' && $filtroStatus !== 'lixeira') {
             $query->where('current_sector', $filtroSetor);
         }
 
@@ -1022,6 +1135,7 @@ class ChatApiController extends Controller
             'concluidos' => 0,
             'aguardando' => 0,
             'nao_lidas' => 0,
+            'lixeira' => $ctx->canViewTrash() ? Conversation::onlyTrashed()->count() : 0,
         ];
 
         foreach ($scoped as $conv) {
@@ -1130,10 +1244,48 @@ class ChatApiController extends Controller
         return false;
     }
 
+    /**
+     * Verifica se o atendimento é elegível para envio à Lixeira pelo Administrador:
+     * - Conversas sem mensagens de participantes (vazias ou apenas banner de sistema);
+     * - Chats inativos (concluídos ou sem movimentação há mais de INACTIVE_CONVERSATION_DAYS dias).
+     *
+     * @return array{eligible: bool, reason: ?string}
+     */
+    protected function evaluateTrashEligibility(Conversation $c): array
+    {
+        $messages = $c->relationLoaded('messages')
+            ? $c->messages
+            : $c->messages()->orderByDesc('id')->get();
+
+        $hasRealMessage = $messages->contains(fn (Message $m) => (int) $m->user_id !== 0);
+        if (!$hasRealMessage) {
+            return ['eligible' => true, 'reason' => 'Conversa sem mensagens'];
+        }
+
+        if ($c->status === 'concluido') {
+            return ['eligible' => true, 'reason' => 'Chat inativo (concluído)'];
+        }
+
+        $lastMsg = $messages->first();
+        $lastActivity = $lastMsg?->created_at ?? $c->updated_at ?? $c->created_at;
+        if ($lastActivity && $lastActivity->lte(now()->subDays(self::INACTIVE_CONVERSATION_DAYS))) {
+            return [
+                'eligible' => true,
+                'reason' => 'Chat inativo (sem movimentação há mais de ' . self::INACTIVE_CONVERSATION_DAYS . ' dias)',
+            ];
+        }
+
+        return ['eligible' => false, 'reason' => null];
+    }
+
     protected function serializeConversation(Conversation $c, ?GioAccessContext $ctx = null): array
     {
         $lastMessage = $c->relationLoaded('messages') ? $c->messages->first() : $c->messages()->orderByDesc('id')->first();
         $portalUrl = rtrim((string) config('services.gio.portal_url', env('GIO_PORTAL_URL', 'https://subtsi.obras.rj.gov.br')), '/');
+        $isTrashed = $c->trashed();
+        $trashEval = (!$isTrashed && $ctx?->canDeleteInactiveConversation())
+            ? $this->evaluateTrashEligibility($c)
+            : ['eligible' => false, 'reason' => null];
 
         return [
             'id' => $c->id,
@@ -1151,8 +1303,13 @@ class ChatApiController extends Controller
             'status' => $c->status ?: 'triagem_subfisco',
             'processo_sei' => $c->processo_sei,
             'forwarding_history' => $c->forwarding_history ?: [],
-            'unread_count' => $ctx ? $this->computeUnreadCount($c, $ctx) : 0,
-            'awaiting_reply' => $this->isAwaitingReply($c),
+            'unread_count' => ($ctx && !$isTrashed) ? $this->computeUnreadCount($c, $ctx) : 0,
+            'awaiting_reply' => !$isTrashed && $this->isAwaitingReply($c),
+            'is_trashed' => $isTrashed,
+            'can_move_to_trash' => $trashEval['eligible'],
+            'trash_reason' => $trashEval['reason'],
+            'deleted_at' => $c->deleted_at?->toIso8601String(),
+            'deleted_at_formatted' => $c->deleted_at?->format('d/m/Y H:i'),
             'created_at' => $c->created_at?->toIso8601String(),
             'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
             'updated_at' => $c->updated_at?->toIso8601String(),

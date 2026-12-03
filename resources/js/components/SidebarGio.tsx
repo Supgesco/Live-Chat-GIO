@@ -95,10 +95,10 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
 
       <aside
         className={[
-          'nao-imprimir z-[60] flex h-screen shrink-0 flex-col border-r transition-all duration-200',
+          'nao-imprimir z-[60] flex h-screen h-[100dvh] shrink-0 flex-col border-r transition-all duration-200',
           'lg:sticky lg:top-0 lg:translate-x-0',
           collapsed ? 'lg:w-16' : 'lg:w-64',
-          'fixed inset-y-0 left-0 w-64',
+          'fixed inset-y-0 left-0 w-64 max-w-[85vw]',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
           'border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200',
         ].join(' ')}
@@ -108,7 +108,10 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
           {!collapsed && (
             <button
               type="button"
-              onClick={() => onSelectView('chat')}
+              onClick={() => {
+                onSelectView('chat');
+                onCloseMobile();
+              }}
               className="flex min-w-0 flex-1 items-end gap-1.5 px-2 text-left cursor-pointer"
             >
               <img

@@ -6,6 +6,9 @@ import type { ChatMessage, Conversation, GioAccessContext } from '@/types';
 interface ChatCanvasProps {
   access: GioAccessContext | null;
   isConcludedView?: boolean;
+  isTrashView?: boolean;
+  hiddenOnMobile?: boolean;
+  onBackMobile?: () => void;
   conversation: Conversation | null;
   messages: ChatMessage[];
   loadingMessages: boolean;
@@ -21,6 +24,9 @@ interface ChatCanvasProps {
   onCancelEditMessage: (messageId: number) => Promise<number>;
   onUpdateMessage: (messageId: number, content: string) => Promise<number | undefined>;
   onDeleteMessage: (messageId: number) => Promise<void>;
+  onTrashConversation: (conversationId: number) => Promise<void>;
+  onRestoreConversation: (conversationId: number) => Promise<void>;
+  onForceDeleteConversation: (conversationId: number) => Promise<void>;
 }
 
 const MESSAGE_EDIT_WINDOW_SEC = 30;
@@ -28,6 +34,9 @@ const MESSAGE_EDIT_WINDOW_SEC = 30;
 export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   access,
   isConcludedView = false,
+  isTrashView = false,
+  hiddenOnMobile = false,
+  onBackMobile,
   conversation,
   messages,
   loadingMessages,
@@ -43,12 +52,16 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onCancelEditMessage,
   onUpdateMessage,
   onDeleteMessage,
+  onTrashConversation,
+  onRestoreConversation,
+  onForceDeleteConversation,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const canForward = access?.permissions.can_forward_sector ?? false;
   const canClose = access?.permissions.can_close_ticket ?? false;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
   const canReply = access?.permissions.can_reply ?? false;
+  const canDeleteInactive = access?.permissions.can_delete_inactive_conversation ?? false;
 
   const [content, setContent] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -60,6 +73,9 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<number | null>(null);
   const [deletingMsgId, setDeletingMsgId] = useState<number | null>(null);
+  const [confirmTrashConv, setConfirmTrashConv] = useState(false);
+  const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
+  const [trashActionBusy, setTrashActionBusy] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
@@ -120,6 +136,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     setEditingMsgId(null);
     setEditError(null);
     setConfirmDeleteMsgId(null);
+    setConfirmTrashConv(false);
+    setConfirmPermanentDelete(false);
   }, [conversation?.id]);
 
   const handleStartEdit = async (msg: ChatMessage) => {
@@ -246,10 +264,87 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     }
   };
 
+  const handleMoveToTrash = async () => {
+    if (!conversation || trashActionBusy) return;
+    setTrashActionBusy(true);
+    setSendError(null);
+    try {
+      await onTrashConversation(conversation.id);
+      setConfirmTrashConv(false);
+    } catch (err) {
+      setSendError(extractApiError(err, 'Não foi possível mover a conversa para a lixeira.'));
+    } finally {
+      setTrashActionBusy(false);
+    }
+  };
+
+  const handleRestoreFromTrash = async () => {
+    if (!conversation || trashActionBusy) return;
+    setTrashActionBusy(true);
+    setSendError(null);
+    try {
+      await onRestoreConversation(conversation.id);
+      setConfirmPermanentDelete(false);
+    } catch (err) {
+      setSendError(extractApiError(err, 'Não foi possível restaurar a conversa.'));
+    } finally {
+      setTrashActionBusy(false);
+    }
+  };
+
+  const handlePermanentDelete = async () => {
+    if (!conversation || trashActionBusy) return;
+    setTrashActionBusy(true);
+    setSendError(null);
+    try {
+      await onForceDeleteConversation(conversation.id);
+      setConfirmPermanentDelete(false);
+    } catch (err) {
+      setSendError(extractApiError(err, 'Não foi possível excluir permanentemente a conversa.'));
+    } finally {
+      setTrashActionBusy(false);
+    }
+  };
+
   if (!conversation) {
+    const emptyWrapperClass = `${
+      hiddenOnMobile ? 'hidden md:flex' : 'flex'
+    } flex-1 flex-col items-center justify-center bg-white p-6 text-center dark:bg-[#111827] sm:p-8`;
+
+    if (isTrashView) {
+      return (
+        <section className={emptyWrapperClass}>
+          <div className="w-full max-w-md space-y-4 animate-troca-setor">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-red-100 bg-red-50 text-red-600 shadow-xs dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400">
+              <i className="bi bi-trash3 text-3xl" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                Lixeira de Atendimentos
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Selecione um chat inativo ou conversa sem mensagens na lista à esquerda para
+                consultar, restaurar ou excluir permanentemente.
+              </p>
+            </div>
+            {onBackMobile && (
+              <button
+                type="button"
+                onClick={onBackMobile}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 md:hidden cursor-pointer"
+              >
+                <i className="bi bi-arrow-left" />
+                <span>Voltar para a lista</span>
+              </button>
+            )}
+          </div>
+        </section>
+      );
+    }
+
     if (isConcludedView) {
       return (
-        <section className="flex flex-1 flex-col items-center justify-center bg-white p-8 text-center dark:bg-[#111827]">
+        <section className={emptyWrapperClass}>
           <div className="w-full max-w-md space-y-4 animate-troca-setor">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-600 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-400">
               <i className="bi bi-check2-circle text-3xl" />
@@ -263,13 +358,23 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 completo de mensagens, anexos, trilha de encaminhamentos e o despacho final.
               </p>
             </div>
+            {onBackMobile && (
+              <button
+                type="button"
+                onClick={onBackMobile}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 md:hidden cursor-pointer"
+              >
+                <i className="bi bi-arrow-left" />
+                <span>Voltar para a lista</span>
+              </button>
+            )}
           </div>
         </section>
       );
     }
 
     return (
-      <section className="flex flex-1 flex-col items-center justify-center bg-white p-8 text-center dark:bg-[#111827]">
+      <section className={emptyWrapperClass}>
         <div className="w-full max-w-md space-y-5 animate-[surgir_0.35s_ease-out_both]">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-[#005a92] shadow-xs dark:border-slate-700 dark:bg-[#1a2234] dark:text-sky-400">
             <i className="bi bi-buildings text-3xl" />
@@ -320,47 +425,71 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
   const sector = getSectorStyle(conversation.current_sector);
   const isClosed = conversation.status === 'concluido';
+  const isTrashed = Boolean(conversation.is_trashed);
+  const canMoveToTrash = canDeleteInactive && Boolean(conversation.can_move_to_trash) && !isTrashed;
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#111827]">
+    <section
+      className={`${
+        hiddenOnMobile ? 'hidden md:flex' : 'flex'
+      } min-w-0 flex-1 flex-col bg-white dark:bg-[#111827]`}
+    >
       {/* Cabeçalho da Conversa Ativa */}
-      <div className="z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 dark:border-slate-800 dark:bg-[#111827]">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {conversation.title}
-            </h2>
-            {conversation.protocol && (
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                {conversation.protocol}
-              </span>
-            )}
-            <span
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${sector.badgeClass}`}
+      <div className="z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-[#111827] sm:gap-3 sm:px-5 sm:py-3.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {onBackMobile && (
+            <button
+              type="button"
+              onClick={onBackMobile}
+              aria-label="Voltar para lista de atendimentos"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden cursor-pointer"
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${sector.dotColor}`} />
-              {sector.nome}
-            </span>
-            {isClosed && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <i className="bi bi-check-circle-fill" />
-                Concluído
+              <i className="bi bi-arrow-left text-sm" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h2 className="truncate text-xs font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-sm">
+                {conversation.title}
+              </h2>
+              {conversation.protocol && (
+                <span className="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 sm:inline">
+                  {conversation.protocol}
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold sm:px-2 sm:text-[10px] ${sector.badgeClass}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${sector.dotColor}`} />
+                {sector.nome}
               </span>
-            )}
+              {isTrashed && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+                  <i className="bi bi-trash3-fill" />
+                  Na Lixeira
+                </span>
+              )}
+              {!isTrashed && isClosed && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <i className="bi bi-check-circle-fill" />
+                  Concluído
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+              {conversation.subtitle}
+              {conversation.processo_sei ? ` · ${conversation.processo_sei}` : ''}
+            </p>
           </div>
-          <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-            {conversation.subtitle}
-            {conversation.processo_sei ? ` · ${conversation.processo_sei}` : ''}
-          </p>
         </div>
 
         {/* Botões de Ação (restritos ao perfil autenticado) */}
-        <div className="flex shrink-0 items-center gap-2">
-          {canForward && !isClosed && (
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {canForward && !isClosed && !isTrashed && (
             <button
               type="button"
               onClick={() => onOpenForward()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-700 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-600 px-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-700 sm:px-3 cursor-pointer"
               title="Encaminhar atendimento para outro setor SEIOP"
             >
               <i className="bi bi-arrow-left-right" />
@@ -368,11 +497,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             </button>
           )}
 
-          {canClose && !isClosed && (
+          {canClose && !isClosed && !isTrashed && (
             <button
               type="button"
               onClick={onOpenClose}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 sm:px-3 cursor-pointer"
               title="Concluir atendimento"
             >
               <i className="bi bi-check2-circle text-emerald-600 dark:text-emerald-400" />
@@ -380,10 +509,22 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             </button>
           )}
 
+          {canMoveToTrash && (
+            <button
+              type="button"
+              onClick={() => setConfirmTrashConv((v) => !v)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 sm:px-3 cursor-pointer"
+              title={`Excluir chat (${conversation.trash_reason || 'Inativo ou sem mensagens'}) — envia para a Lixeira`}
+            >
+              <i className="bi bi-trash3" />
+              <span className="hidden lg:inline">Excluir</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             title="Imprimir / Exportar Memorando SEIOP"
           >
             <i className="bi bi-printer" />
@@ -406,10 +547,44 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
         </div>
       </div>
 
+      {/* Confirmação inline para Administrador mover chat inativo/vazio para a Lixeira */}
+      {confirmTrashConv && canMoveToTrash && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-200 bg-red-50/90 px-4 py-2.5 text-xs dark:border-red-900/60 dark:bg-red-950/40 animate-troca-setor">
+          <div className="flex items-center gap-2 text-red-800 dark:text-red-200">
+            <i className="bi bi-trash3-fill shrink-0 text-red-600 dark:text-red-400" />
+            <span>
+              <strong>Mover para a Lixeira?</strong>{' '}
+              <span className="opacity-85">
+                ({conversation.trash_reason || 'Chat inativo / sem mensagens'} — você poderá
+                restaurar depois pelo filtro Lixeira).
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmTrashConv(false)}
+              className="rounded-lg px-3 py-1 font-semibold text-slate-600 transition hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={trashActionBusy}
+              onClick={() => void handleMoveToTrash()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1 font-bold text-white shadow-2xs transition hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+            >
+              <i className={`bi ${trashActionBusy ? 'bi-arrow-repeat animate-spin' : 'bi-trash3'}`} />
+              <span>{trashActionBusy ? 'Movendo…' : 'Mover para Lixeira'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Feed de Mensagens */}
       <div
         key={conversation.id}
-        className="animate-troca-setor flex-1 space-y-4 overflow-y-auto bg-slate-50/50 px-5 py-5 dark:bg-[#0a0f1d]/75"
+        className="animate-troca-setor flex-1 space-y-3.5 overflow-y-auto bg-slate-50/50 px-3 py-3.5 dark:bg-[#0a0f1d]/75 sm:space-y-4 sm:px-5 sm:py-5"
       >
         {loadingMessages && messages.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-slate-400">
@@ -453,9 +628,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             // Alinha à direita as mensagens do próprio lado autenticado (Empresa vê suas msgs à direita; Staff vê msgs do atendente à direita)
             const isAttendantMsg = msg.user_id === 1;
             const isMine = isEmpresa ? !isAttendantMsg : isAttendantMsg;
-            const remainingSec = isMine && !isClosed && canReply ? (remainingByMsgId[msg.id] ?? 0) : 0;
-            const isEditingThis = editingMsgId === msg.id && isMine && !isClosed && canReply;
-            const isConfirmingDelete = confirmDeleteMsgId === msg.id && isMine && !isClosed && canReply;
+            const remainingSec =
+              isMine && !isClosed && !isTrashed && canReply ? (remainingByMsgId[msg.id] ?? 0) : 0;
+            const isEditingThis = editingMsgId === msg.id && isMine && !isClosed && !isTrashed && canReply;
+            const isConfirmingDelete =
+              confirmDeleteMsgId === msg.id && isMine && !isClosed && !isTrashed && canReply;
             const canClickActionBtn = remainingSec > 0 && !isEditingThis && !isConfirmingDelete;
 
             return (
@@ -524,8 +701,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   className={[
                     'rounded-2xl shadow-2xs transition-all duration-200',
                     isEditingThis
-                      ? 'w-full max-w-[98%] px-5 py-4 sm:max-w-[94%] lg:max-w-[90%]'
-                      : 'max-w-[85%] px-4 py-2.5 sm:max-w-[70%]',
+                      ? 'w-full max-w-full px-3.5 py-3.5 sm:max-w-[94%] sm:px-5 sm:py-4 lg:max-w-[90%]'
+                      : 'max-w-[90%] px-3.5 py-2.5 sm:max-w-[75%] sm:px-4 lg:max-w-[70%]',
                     isMine
                       ? isEmpresa
                         ? 'rounded-br-sm bg-emerald-600 text-white dark:bg-emerald-700'
@@ -656,11 +833,71 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
         <div ref={feedEndRef} />
       </div>
 
-      {/* Composer de Mensagem (ou banner de Atendimento Concluído / Somente Leitura) */}
-      {isClosed ? (
-        <div className="border-t border-emerald-200/70 bg-emerald-50/70 px-5 py-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+      {/* Composer de Mensagem (ou banner de Lixeira / Concluído / Somente Leitura) */}
+      {isTrashed ? (
+        <div className="border-t border-red-200/80 bg-red-50/80 px-4 py-3 dark:border-red-900/60 dark:bg-red-950/35 sm:px-5 sm:py-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-xs font-semibold text-red-800 dark:text-red-200">
+              <i className="bi bi-trash3-fill mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
+              <span>
+                <strong>Conversa na Lixeira</strong>
+                {conversation.deleted_at_formatted
+                  ? ` (excluída em ${conversation.deleted_at_formatted})`
+                  : ''}
+                {' — '}você pode restaurar este atendimento ou excluí-lo permanentemente.
+              </span>
+            </div>
+
+            {canDeleteInactive && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={trashActionBusy}
+                  onClick={() => void handleRestoreFromTrash()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                >
+                  <i className={`bi ${trashActionBusy ? 'bi-arrow-repeat animate-spin' : 'bi-arrow-counterclockwise'}`} />
+                  <span>Restaurar conversa</span>
+                </button>
+
+                {confirmPermanentDelete ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-2.5 py-1 text-xs font-bold text-red-700 dark:border-red-800 dark:bg-slate-900 dark:text-red-300">
+                    <span>Apagar de vez?</span>
+                    <button
+                      type="button"
+                      disabled={trashActionBusy}
+                      onClick={() => void handlePermanentDelete()}
+                      className="rounded-lg bg-red-600 px-2.5 py-1 text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      Sim
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPermanentDelete(false)}
+                      className="rounded-lg px-2 py-1 text-slate-600 hover:underline dark:text-slate-300 cursor-pointer"
+                    >
+                      Não
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={trashActionBusy}
+                    onClick={() => setConfirmPermanentDelete(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/60 cursor-pointer"
+                  >
+                    <i className="bi bi-x-octagon" />
+                    <span>Excluir permanentemente</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : isClosed ? (
+        <div className="border-t border-emerald-200/70 bg-emerald-50/70 px-4 py-3 dark:border-emerald-900/60 dark:bg-emerald-950/30 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
+            <i className="bi bi-check-circle-fill shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>
               <strong>Atendimento concluído</strong> — conversa arquivada em modo de visualização
               (consulte o histórico, anexos ou utilize <em>Imprimir SEIOP</em>).
@@ -668,9 +905,9 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           </div>
         </div>
       ) : !canReply ? (
-        <div className="border-t border-slate-200/80 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-[#0e1525]">
+        <div className="border-t border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-[#0e1525] sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <i className="bi bi-eye-fill text-[#005a92] dark:text-sky-400" />
+            <i className="bi bi-eye-fill shrink-0 text-[#005a92] dark:text-sky-400" />
             <span>
               Modo <strong>Somente Leitura</strong> (Filtro de acesso GIO — {access?.role_label}):
               você pode consultar todo o histórico deste atendimento sem enviar mensagens ou alterar
@@ -679,7 +916,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           </div>
         </div>
       ) : (
-      <div className="border-t border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+      <div className="border-t border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#111827] sm:p-3.5">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           {isEmpresa ? (
             <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -782,7 +1019,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 ? `Escreva sua mensagem para ${sector.nome}…`
                 : `Responder à empresa como Atendente (${conversation.current_sector.toUpperCase()})…`
             }
-            className="h-10 flex-1 rounded-xl border border-slate-200/80 bg-slate-50 px-4 text-xs text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:text-sm"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200/80 bg-slate-50 px-3 text-sm text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:px-4"
           />
 
           <button

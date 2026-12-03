@@ -1,6 +1,12 @@
 export type SectorKey = 'subfisco' | 'financas' | 'projetos' | 'juridico' | 'protocolo';
 export type FilterSectorKey = 'todos' | SectorKey;
-export type ConversationStatusFilter = 'ativos' | 'aguardando' | 'nao_lidas' | 'concluidos' | 'todos';
+export type ConversationStatusFilter =
+  | 'ativos'
+  | 'aguardando'
+  | 'nao_lidas'
+  | 'concluidos'
+  | 'lixeira'
+  | 'todos';
 export type ActiveView = 'chat' | 'concluidos' | 'empresas' | 'obras';
 export type AccessProfileType = 'admin' | 'auditor' | 'subfisco' | 'setor' | 'empresa';
 export type SimProfileKey =
@@ -24,6 +30,8 @@ export interface AccessPermissions {
   can_close_ticket: boolean;
   can_clear_conversation: boolean;
   can_clear_all: boolean;
+  can_delete_inactive_conversation: boolean;
+  can_view_trash: boolean;
   can_view_companies_directory: boolean;
   can_view_all_projects: boolean;
   can_view_own_projects: boolean;
@@ -121,6 +129,11 @@ export interface Conversation {
   forwarding_history: ForwardingRecord[];
   unread_count?: number;
   awaiting_reply?: boolean;
+  is_trashed?: boolean;
+  can_move_to_trash?: boolean;
+  trash_reason?: string | null;
+  deleted_at?: string | null;
+  deleted_at_formatted?: string | null;
   created_at: string;
   created_at_formatted: string;
   updated_at: string;
@@ -141,6 +154,7 @@ export interface SectorCounts {
   concluidos: number;
   aguardando: number;
   nao_lidas: number;
+  lixeira: number;
 }
 
 export interface GioStats {

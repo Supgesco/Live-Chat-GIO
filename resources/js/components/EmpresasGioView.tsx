@@ -49,7 +49,7 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({ stats, onStart
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 animate-[surgir_0.35s_ease-out_both]">
       {/* KPIs reais do Banco de Dados GIO (padrão cartao-kpi do GioConvênios) */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <div className="cartao-kpi" style={{ ['--cor' as string]: '#005a92' }}>
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -231,7 +231,7 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({ stats, onStart
             </div>
 
             {/* Paginação */}
-            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs dark:border-gray-800">
+            <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 text-xs dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-slate-500 dark:text-slate-400">
                 Mostrando página <strong>{page}</strong> de <strong>{lastPage}</strong> ({total}{' '}
                 empresas encontradas)

@@ -275,6 +275,35 @@ export const chatApi = {
     return data;
   },
 
+  async trashConversation(conversationId: number): Promise<{
+    trashed: boolean;
+    conversation_id: number;
+    reason?: string;
+    counts: SectorCounts;
+  }> {
+    const { data } = await http.delete(`/chat/conversations/${conversationId}`);
+    return data;
+  },
+
+  async restoreConversation(conversationId: number): Promise<{
+    restored: boolean;
+    conversation: Conversation;
+    messages: ChatMessage[];
+    counts: SectorCounts;
+  }> {
+    const { data } = await http.post(`/chat/conversations/${conversationId}/restore`);
+    return data;
+  },
+
+  async forceDeleteConversation(conversationId: number): Promise<{
+    permanently_deleted: boolean;
+    conversation_id: number;
+    counts: SectorCounts;
+  }> {
+    const { data } = await http.delete(`/chat/conversations/${conversationId}/permanent`);
+    return data;
+  },
+
   async getGioStatus(): Promise<{
     access: GioAccessContext;
     gio: GioSummary;

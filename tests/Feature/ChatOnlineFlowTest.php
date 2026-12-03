@@ -58,7 +58,7 @@ class ChatOnlineFlowTest extends TestCase
         $response->assertJsonStructure([
             'access' => ['authenticated', 'source', 'profile', 'role_label', 'permissions'],
             'conversations',
-            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos', 'aguardando', 'nao_lidas'],
+            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos', 'aguardando', 'nao_lidas', 'lixeira'],
             'sectors' => ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
             'gio' => ['database', 'api', 'stats', 'is_integrated'],
             'ecosystem_apps' => [
@@ -474,6 +474,8 @@ class ChatOnlineFlowTest extends TestCase
         $adminBoot->assertJsonPath('access.permissions.can_close_ticket', true);
         $adminBoot->assertJsonPath('access.permissions.can_clear_conversation', false);
         $adminBoot->assertJsonPath('access.permissions.can_clear_all', false);
+        $adminBoot->assertJsonPath('access.permissions.can_delete_inactive_conversation', true);
+        $adminBoot->assertJsonPath('access.permissions.can_view_trash', true);
         $adminBoot->assertJsonPath('access.permissions.can_switch_sender', false);
 
         // Admin sempre responde como Atendente (nunca alterna para Empresa)
@@ -846,5 +848,167 @@ class ChatOnlineFlowTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_admin_pode_excluir_chats_inativos_ou_sem_mensagens_com_filtro_lixeira_e_restauracao(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersSubfisco = ['X-GIO-Sim-Profile' => 'subfisco'];
+        $headersEmpresa = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        // 1. Chat ATIVO com mensagem recente -> NÃO pode ser excluído (422)
+        $convAtiva = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição ativa',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-70001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        Message::create([
+            'conversation_id' => $convAtiva->id,
+            'user_id' => 999,
+            'author_name' => 'MARENGE',
+            'author_role' => 'Empresa Contratada',
+            'content' => 'Conversa em andamento com mensagem recente.',
+        ]);
+
+        // 2. Conversa SEM MENSAGENS (apenas banner de sistema ou 0 msgs) -> elegível para Lixeira
+        $convVazia = Conversation::create([
+            'type' => 'direta',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Sem mensagens',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-70002',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        Message::create([
+            'conversation_id' => $convVazia->id,
+            'user_id' => 0,
+            'author_name' => 'GIO Empresas — Sistema de Atendimento',
+            'author_role' => 'Sistema',
+            'content' => 'Banner inicial sem nenhuma mensagem de participante.',
+        ]);
+
+        // 3. Chat INATIVO (concluído) -> elegível para Lixeira
+        $convConcluida = Conversation::create([
+            'type' => 'obra',
+            'title' => 'CONSTRUTORA AXIAL LTDA',
+            'subtitle' => 'Atendimento encerrado',
+            'gio_empresa_id' => 33,
+            'protocol' => 'EMP-2026-70003',
+            'current_sector' => 'financas',
+            'status' => 'concluido',
+        ]);
+        Message::create([
+            'conversation_id' => $convConcluida->id,
+            'user_id' => 1,
+            'author_name' => 'Atendente (FINANCAS)',
+            'author_role' => 'FINANCAS',
+            'content' => 'Encerrado com pagamento liquidado.',
+        ]);
+
+        // 4. Chat INATIVO por tempo (> 7 dias sem movimentação) -> elegível para Lixeira
+        $convSemMovimento = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Parado há 10 dias',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-70004',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        $oldMsg = Message::create([
+            'conversation_id' => $convSemMovimento->id,
+            'user_id' => 999,
+            'author_name' => 'MARENGE',
+            'author_role' => 'Empresa Contratada',
+            'content' => 'Mensagem antiga há 10 dias.',
+        ]);
+        Message::where('id', $oldMsg->id)->update(['created_at' => now()->subDays(10), 'updated_at' => now()->subDays(10)]);
+        Conversation::where('id', $convSemMovimento->id)->update(['updated_at' => now()->subDays(10)]);
+
+        // Chat ativo não pode ser enviado à lixeira nem pelo Admin (422)
+        $this->withHeaders($headersAdmin)
+            ->deleteJson("/api/v1/chat/conversations/{$convAtiva->id}")
+            ->assertStatus(422);
+
+        // Perfis não-admin (SUBFISCO e Empresa) são bloqueados (403) mesmo em conversa vazia
+        $this->withHeaders($headersSubfisco)
+            ->deleteJson("/api/v1/chat/conversations/{$convVazia->id}")
+            ->assertStatus(403);
+        $this->withHeaders($headersEmpresa)
+            ->deleteJson("/api/v1/chat/conversations/{$convVazia->id}")
+            ->assertStatus(403);
+
+        // Admin move conversa sem mensagens, chat concluído e chat parado > 7 dias para a Lixeira
+        $this->withHeaders($headersAdmin)
+            ->deleteJson("/api/v1/chat/conversations/{$convVazia->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('trashed', true)
+            ->assertJsonPath('counts.lixeira', 1);
+
+        $this->withHeaders($headersAdmin)
+            ->deleteJson("/api/v1/chat/conversations/{$convConcluida->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('trashed', true)
+            ->assertJsonPath('counts.lixeira', 2);
+
+        $this->withHeaders($headersAdmin)
+            ->deleteJson("/api/v1/chat/conversations/{$convSemMovimento->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('trashed', true)
+            ->assertJsonPath('counts.lixeira', 3);
+
+        // Filtro Lixeira lista os 3 para Admin
+        $lixeiraAdmin = $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=lixeira');
+        $lixeiraAdmin->assertStatus(200);
+        $lixeiraAdmin->assertJsonCount(3, 'conversations');
+        $lixeiraAdmin->assertJsonPath('counts.lixeira', 3);
+        $lixeiraAdmin->assertJsonPath('conversations.0.is_trashed', true);
+
+        // Admin consegue abrir detalhes de conversa na Lixeira; SUBFISCO/Empresa recebem 403 e lista vazia
+        $this->withHeaders($headersAdmin)
+            ->getJson("/api/v1/chat/conversations/{$convVazia->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('conversation.is_trashed', true);
+
+        $this->withHeaders($headersSubfisco)
+            ->getJson('/api/v1/chat/conversations?status=lixeira')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'conversations')
+            ->assertJsonPath('counts.lixeira', 0);
+
+        $this->withHeaders($headersSubfisco)
+            ->getJson("/api/v1/chat/conversations/{$convVazia->id}")
+            ->assertStatus(403);
+
+        // Admin restaura conversa concluída da Lixeira -> volta à lista e reduz contador da lixeira
+        $this->withHeaders($headersSubfisco)
+            ->postJson("/api/v1/chat/conversations/{$convConcluida->id}/restore")
+            ->assertStatus(403);
+
+        $this->withHeaders($headersAdmin)
+            ->postJson("/api/v1/chat/conversations/{$convConcluida->id}/restore")
+            ->assertStatus(200)
+            ->assertJsonPath('restored', true)
+            ->assertJsonPath('conversation.is_trashed', false)
+            ->assertJsonPath('counts.lixeira', 2)
+            ->assertJsonPath('counts.concluidos', 1);
+
+        // Admin exclui permanentemente a conversa vazia da Lixeira
+        $this->withHeaders($headersAdmin)
+            ->deleteJson("/api/v1/chat/conversations/{$convVazia->id}/permanent")
+            ->assertStatus(200)
+            ->assertJsonPath('permanently_deleted', true)
+            ->assertJsonPath('counts.lixeira', 1);
+
+        $this->assertDatabaseMissing('conversations', ['id' => $convVazia->id]);
     }
 }

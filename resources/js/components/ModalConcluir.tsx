@@ -42,8 +42,8 @@ export const ModalConcluir: React.FC<ModalConcluirProps> = ({
   };
 
   return (
-    <div className="nao-imprimir fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#111827] animate-[surgir_0.25s_ease-out_both]">
+    <div className="nao-imprimir fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-[2px] sm:p-4">
+      <div className="my-auto w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#111827] animate-[surgir_0.25s_ease-out_both]">
         <div className="flex items-center justify-between bg-gradient-to-r from-[#005a92] to-[#084b7a] px-5 py-3.5 text-white">
           <div className="flex items-center gap-2">
             <i className="bi bi-check2-circle text-emerald-300" />

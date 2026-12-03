@@ -257,9 +257,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   };
 
   return (
-    <div className="nao-imprimir fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]">
+    <div className="nao-imprimir fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-[2px] sm:p-4">
       <div
-        className={`max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 ${
+        className={`my-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 ${
           shaking ? 'animate-tremidinha' : 'animate-[surgir_0.25s_ease-out_both]'
         }`}
       >

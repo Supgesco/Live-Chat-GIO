@@ -1,4 +1,5 @@
 import React from 'react';
+import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import { getSectorStyle } from '@/constants/sectors';
 import type {
   Conversation,
@@ -22,6 +23,7 @@ interface ConversationListProps {
   onSelect: (conv: Conversation) => void;
   onOpenNewCompany: () => void;
   loading: boolean;
+  hiddenOnMobile?: boolean;
 }
 
 export const ConversationList: React.FC<ConversationListProps> = ({
@@ -38,49 +40,67 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   onSelect,
   onOpenNewCompany,
   loading,
+  hiddenOnMobile = false,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
+  const canViewTrash = access?.permissions.can_view_trash ?? false;
+  const isTrashView = statusFilter === 'lixeira';
   const effectiveConcluded = isConcludedView || statusFilter === 'concluidos';
-  const canOpenChat = (access?.permissions.can_open_chat ?? false) && !effectiveConcluded;
+  const canOpenChat =
+    (access?.permissions.can_open_chat ?? false) && !effectiveConcluded && !isTrashView;
 
-  const filterChips: Array<{
-    key: ConversationStatusFilter;
-    label: string;
-    count: number;
-    icon: string;
-    activeClass: string;
-  }> = [
+  const filterOptions: SelectOption[] = [
     {
-      key: 'ativos',
-      label: 'Todos',
-      count: counts.todos,
+      value: 'ativos',
+      label: 'Todos os atendimentos',
+      helper: 'Conversas abertas e em andamento',
       icon: 'bi-chat-dots',
-      activeClass: 'border-[#005a92] bg-[#005a92] text-white dark:border-sky-500 dark:bg-sky-600',
+      badge: counts.todos,
     },
     {
-      key: 'aguardando',
+      value: 'aguardando',
       label: 'Aguardando resposta',
-      count: counts.aguardando,
+      helper: 'Aguardando retorno da equipe SEIOP',
       icon: 'bi-clock-history',
-      activeClass: 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-600',
+      badge: counts.aguardando,
     },
     {
-      key: 'nao_lidas',
+      value: 'nao_lidas',
       label: 'Não lidas',
-      count: counts.nao_lidas,
+      helper: 'Conversas com mensagens ainda não visualizadas',
       icon: 'bi-envelope-exclamation',
-      activeClass: 'border-sky-600 bg-sky-600 text-white dark:border-sky-500 dark:bg-sky-600',
+      badge: counts.nao_lidas,
     },
     {
-      key: 'concluidos',
+      value: 'concluidos',
       label: 'Chats concluídos',
-      count: counts.concluidos,
+      helper: 'Atendimentos encerrados para consulta',
       icon: 'bi-check-circle',
-      activeClass: 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-600',
+      badge: counts.concluidos,
     },
+    ...(canViewTrash
+      ? [
+          {
+            value: 'lixeira',
+            label: 'Lixeira',
+            helper: 'Chats inativos e conversas sem mensagens excluídas',
+            icon: 'bi-trash3',
+            badge: counts.lixeira,
+          },
+        ]
+      : []),
   ];
 
   const emptyState = (() => {
+    if (isTrashView) {
+      return {
+        icon: 'bi-trash3',
+        iconBox:
+          'border-red-100 bg-red-50 text-red-600 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400',
+        title: 'A lixeira está vazia',
+        desc: 'Chats inativos e conversas sem mensagens excluídas pelo administrador aparecerão aqui para restauração ou exclusão definitiva.',
+      };
+    }
     if (effectiveConcluded) {
       return {
         icon: 'bi-check2-circle',
@@ -122,21 +142,30 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   })();
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-r border-slate-200/80 bg-slate-50/40 dark:border-slate-800 dark:bg-[#0e1525]/60 sm:w-80 md:w-[340px]">
+    <aside
+      className={[
+        hiddenOnMobile ? 'hidden md:flex' : 'flex',
+        'w-full shrink-0 flex-col border-r border-slate-200/80 bg-slate-50/40 dark:border-slate-800 dark:bg-[#0e1525]/60 md:w-72 lg:w-80 xl:w-[340px]',
+      ].join(' ')}
+    >
       <div className="space-y-2.5 border-b border-slate-200/70 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            {effectiveConcluded && (
+            {isTrashView ? (
+              <i className="bi bi-trash3-fill text-red-600 dark:text-red-400" />
+            ) : effectiveConcluded ? (
               <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
-            )}
+            ) : null}
             <span>
-              {isConcludedView
-                ? isEmpresa
-                  ? `Meus Concluídos (${conversations.length})`
-                  : `Chats Concluídos (${conversations.length})`
-                : isEmpresa
-                  ? `Meus Atendimentos (${conversations.length})`
-                  : `Atendimentos (${conversations.length})`}
+              {isTrashView
+                ? `Lixeira (${conversations.length})`
+                : isConcludedView
+                  ? isEmpresa
+                    ? `Meus Concluídos (${conversations.length})`
+                    : `Chats Concluídos (${conversations.length})`
+                  : isEmpresa
+                    ? `Meus Atendimentos (${conversations.length})`
+                    : `Atendimentos (${conversations.length})`}
             </span>
           </span>
         </div>
@@ -153,7 +182,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                 ? 'Buscar por protocolo, contrato ou SEI…'
                 : 'Buscar empresa, contrato ou SEI…'
             }
-            className="w-full rounded-xl border border-slate-200/80 bg-slate-50 py-2 pl-9 pr-8 text-xs text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700/80 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100"
+            className="w-full rounded-xl border border-slate-200/80 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700/80 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:text-xs"
           />
           {search && (
             <button
@@ -167,41 +196,16 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           )}
         </div>
 
-        {/* Filtros rápidos abaixo da busca: Todos, Aguardando resposta, Não lidas, Chats concluídos */}
-        {!isConcludedView && (
-          <div className="flex flex-wrap gap-1.5 pt-0.5" role="group" aria-label="Filtrar atendimentos">
-            {filterChips.map((chip) => {
-              const active = statusFilter === chip.key;
-              return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => onStatusFilterChange(chip.key)}
-                  className={[
-                    'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-bold transition-all duration-200 cursor-pointer',
-                    active
-                      ? `${chip.activeClass} shadow-2xs`
-                      : 'border-slate-200/80 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-[#1a2234] dark:text-slate-300 dark:hover:bg-slate-800',
-                  ].join(' ')}
-                >
-                  <i className={`bi ${chip.icon} text-[10px]`} />
-                  <span>{chip.label}</span>
-                  {chip.count > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-px text-[9.5px] font-extrabold tabular-nums ${
-                        active
-                          ? 'bg-white/25 text-white'
-                          : 'bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      {chip.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {/* Filtro selecionável abaixo da busca (opção de escolha) */}
+        <div className="pt-0.5">
+          <SelectGio
+            value={isConcludedView ? 'concluidos' : statusFilter}
+            onChange={(val) => onStatusFilterChange(val as ConversationStatusFilter)}
+            options={filterOptions}
+            prefixIcon="bi-funnel"
+            ariaLabel="Filtrar atendimentos"
+          />
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -249,8 +253,9 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               const isActive = activeId === conv.id;
               const sector = getSectorStyle(conv.current_sector);
               const isClosed = conv.status === 'concluido';
+              const isTrashed = Boolean(conv.is_trashed);
               const unread = conv.unread_count ?? 0;
-              const awaiting = Boolean(conv.awaiting_reply) && !isClosed;
+              const awaiting = Boolean(conv.awaiting_reply) && !isClosed && !isTrashed;
 
               return (
                 <button
@@ -270,7 +275,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                     </div>
                     <span
                       className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#111827] ${
-                        isClosed ? 'bg-slate-400' : awaiting ? 'bg-amber-500' : 'bg-emerald-500'
+                        isTrashed
+                          ? 'bg-red-500'
+                          : isClosed
+                            ? 'bg-slate-400'
+                            : awaiting
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500'
                       }`}
                     />
                   </div>
@@ -315,7 +326,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                           <span className={`h-1.5 w-1.5 rounded-full ${sector.dotColor}`} />
                           {sector.sigla}
                         </span>
-                        {isClosed && (
+                        {isTrashed && (
+                          <span className="inline-flex items-center gap-0.5 rounded-md border border-red-200 bg-red-50 px-1.5 py-0.5 text-[9px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+                            <i className="bi bi-trash3" />
+                            Lixeira
+                          </span>
+                        )}
+                        {!isTrashed && isClosed && (
                           <span className="inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
                             <i className="bi bi-check2" />
                             Concluído

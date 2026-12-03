@@ -112,7 +112,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
       </div>
 
       {/* Lado esquerdo */}
-      <div className="relative z-10 flex min-w-0 items-center gap-3.5">
+      <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2 sm:gap-3.5">
         <button
           type="button"
           onClick={onOpenMobileMenu}
@@ -125,14 +125,16 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         <img
           src="/assets/govlogo.png"
           alt="Governo do Estado do Rio de Janeiro"
-          className="hidden h-9 w-auto object-contain brightness-110 sm:block"
+          className="hidden h-9 w-auto object-contain brightness-110 md:block"
         />
 
-        <div className="hidden h-6 w-px bg-white/20 sm:block" />
+        <div className="hidden h-6 w-px bg-white/20 md:block" />
 
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2">
-            <span className="gio-topbar-crumb">ECOSSISTEMA GIO · GIO EMPRESAS</span>
+            <span className="gio-topbar-crumb truncate">
+              <span className="hidden sm:inline">ECOSSISTEMA GIO · </span>GIO EMPRESAS
+            </span>
             {access && (
               <span className="hidden rounded-full border border-white/25 bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sky-100 sm:inline">
                 {access.role_label}
@@ -144,18 +146,19 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
       </div>
 
       {/* Lado direito */}
-      <div className="relative z-10 flex shrink-0 items-center gap-2.5">
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         {canOpenChat && (
           <button
             type="button"
             onClick={onOpenNewCompany}
-            className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-orange-500 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-400 active:scale-[0.98] cursor-pointer"
+            title={isEmpresa ? 'Novo Atendimento SUBFISCO' : 'Entrar em contato com empresa'}
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-orange-500 px-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-400 active:scale-[0.98] sm:px-3.5 cursor-pointer"
           >
             <i className="bi bi-plus-circle-fill text-xs" />
             <span className="hidden md:inline">
               {isEmpresa ? 'Novo Atendimento SUBFISCO' : 'Entrar em contato com empresa'}
             </span>
-            <span className="md:hidden">Novo</span>
+            <span className="hidden sm:inline md:hidden">Novo</span>
           </button>
         )}
 
@@ -181,7 +184,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 z-50 mt-2 w-88 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 animate-[surgir_0.16s_ease-out_both]">
+            <div className="fixed left-3 right-3 top-[64px] z-50 max-h-[calc(100dvh-76px)] overflow-y-auto rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-88 sm:max-h-[calc(100dvh-90px)] animate-[surgir_0.16s_ease-out_both]">
               {/* Identidade atual e resumo do Filtro de Acesso GIO */}
               <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
                 <div className="flex items-center justify-between gap-2">

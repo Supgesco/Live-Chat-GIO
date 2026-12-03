@@ -16,6 +16,9 @@ Route::prefix('v1')->group(function () {
         Route::delete('/conversations/{id}/messages/{messageId}', [ChatApiController::class, 'deleteMessage'])->name('api.chat.message.delete');
         Route::post('/conversations/{id}/forward', [ChatApiController::class, 'forwardSector'])->name('api.chat.forward');
         Route::post('/conversations/{id}/close', [ChatApiController::class, 'closeTicket'])->name('api.chat.close');
+        Route::delete('/conversations/{id}', [ChatApiController::class, 'trashConversation'])->name('api.chat.trash');
+        Route::post('/conversations/{id}/restore', [ChatApiController::class, 'restoreConversation'])->name('api.chat.restore');
+        Route::delete('/conversations/{id}/permanent', [ChatApiController::class, 'forceDeleteConversation'])->name('api.chat.force-delete');
         Route::post('/conversations/{id}/clear', [ChatApiController::class, 'clearConversation'])->name('api.chat.clear.one');
         Route::post('/conversations/clear', [ChatApiController::class, 'clearAll'])->name('api.chat.clear');
     });

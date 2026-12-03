@@ -168,6 +168,20 @@ class GioAccessContext
         return false;
     }
 
+    /**
+     * Somente Administrador do Sistema (ativo) pode mover chats inativos / conversas sem mensagens para a Lixeira
+     * e gerenciar a Lixeira (visualizar, restaurar ou excluir definitivamente).
+     */
+    public function canDeleteInactiveConversation(): bool
+    {
+        return $this->isAdmin();
+    }
+
+    public function canViewTrash(): bool
+    {
+        return $this->isAdmin();
+    }
+
     public function canViewCompaniesDirectory(): bool
     {
         return $this->isAdmin() || $this->isAuditor() || $this->isSubfisco();
@@ -285,6 +299,8 @@ class GioAccessContext
                 'can_close_ticket' => $this->canCloseTicket(),
                 'can_clear_conversation' => $this->canClearConversation(),
                 'can_clear_all' => $this->canClearAll(),
+                'can_delete_inactive_conversation' => $this->canDeleteInactiveConversation(),
+                'can_view_trash' => $this->canViewTrash(),
                 'can_view_companies_directory' => $this->canViewCompaniesDirectory(),
                 'can_view_all_projects' => $this->canViewAllProjects(),
                 'can_view_own_projects' => $this->canViewOwnProjects(),
