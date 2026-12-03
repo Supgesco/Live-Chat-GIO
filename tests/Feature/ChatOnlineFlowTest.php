@@ -8,6 +8,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class ChatOnlineFlowTest extends TestCase
@@ -382,7 +383,7 @@ class ChatOnlineFlowTest extends TestCase
         $msg->assertJsonPath('message.author_name', 'Atendente (FINANCAS)');
     }
 
-    public function test_subfisco_e_admin_podem_limpar_conversa_individual_e_todos_os_atendimentos(): void
+    public function test_limpar_conversa_e_exclusao_em_massa_estao_desativados_e_subfisco_acessa_gio(): void
     {
         // SUBFISCO acessa empresas e obras paginadas
         $empRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/companies');
@@ -417,42 +418,24 @@ class ChatOnlineFlowTest extends TestCase
             'file_path' => 'chat_attachments/anexo.pdf',
         ]);
 
-        $conv2 = Conversation::create([
-            'type' => 'obra',
-            'title' => 'ENEX CONSTRUÇÕES LTDA',
-            'subtitle' => 'Vistoria',
-            'gio_empresa_id' => 52,
-            'protocol' => 'EMP-2026-30002',
-            'current_sector' => 'subfisco',
-            'status' => 'triagem_subfisco',
-        ]);
-        Message::create([
-            'conversation_id' => $conv2->id,
-            'user_id' => 999,
-            'author_name' => 'ENEX',
-            'author_role' => 'Empresa Contratada',
-            'content' => 'Mensagem da ENEX',
-        ]);
-
-        // 1. SUBFISCO limpa apenas as mensagens da conversa 1 (mantém protocolo aberto e conversa 2 intacta)
-        $clearMsgs = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
-            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'messages']);
-        $clearMsgs->assertStatus(200);
-        $clearMsgs->assertJsonPath('deleted', false);
-        $clearMsgs->assertJsonPath('messages', []);
-        $this->assertDatabaseHas('conversations', ['id' => $conv1->id]);
-        $this->assertEquals(0, Message::where('conversation_id', $conv1->id)->count());
-        $this->assertEquals(0, MessageAttachment::where('message_id', $msg1->id)->count());
-        $this->assertEquals(1, Message::where('conversation_id', $conv2->id)->count());
-
-        // 2. Exclusão da conversa inteira (mode=delete) está desativada (422) e mantém protocolo preservado
+        // 1. Limpar conversa individual está desativado (403) para SUBFISCO e Admin, preservando mensagens e anexos
         $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
-            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'delete'])
-            ->assertStatus(422);
-        $this->assertDatabaseHas('conversations', ['id' => $conv1->id]);
-        $this->assertDatabaseHas('conversations', ['id' => $conv2->id]);
+            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'messages'])
+            ->assertStatus(403);
 
-        // 3. Exclusão em massa de conversas (clearAll) está desativada (403) para preservar histórico
+        $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'messages'])
+            ->assertStatus(403);
+
+        $this->withHeaders(['X-GIO-Sim-Profile' => 'admin'])
+            ->postJson("/api/v1/chat/conversations/{$conv1->id}/clear", ['mode' => 'delete'])
+            ->assertStatus(403);
+
+        $this->assertDatabaseHas('conversations', ['id' => $conv1->id]);
+        $this->assertEquals(1, Message::where('conversation_id', $conv1->id)->count());
+        $this->assertEquals(1, MessageAttachment::where('message_id', $msg1->id)->count());
+
+        // 2. Exclusão em massa de conversas (clearAll) permanece desativada (403)
         $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])
             ->postJson('/api/v1/chat/conversations/clear')
             ->assertStatus(403);
@@ -489,7 +472,7 @@ class ChatOnlineFlowTest extends TestCase
         $adminBoot->assertJsonPath('access.permissions.can_reply', true);
         $adminBoot->assertJsonPath('access.permissions.can_forward_sector', true);
         $adminBoot->assertJsonPath('access.permissions.can_close_ticket', true);
-        $adminBoot->assertJsonPath('access.permissions.can_clear_conversation', true);
+        $adminBoot->assertJsonPath('access.permissions.can_clear_conversation', false);
         $adminBoot->assertJsonPath('access.permissions.can_clear_all', false);
         $adminBoot->assertJsonPath('access.permissions.can_switch_sender', false);
 
@@ -760,67 +743,108 @@ class ChatOnlineFlowTest extends TestCase
             'X-GIO-Sim-Empresa-Id' => '75',
         ];
 
-        $openRes = $this->withHeaders($headersEmpresa)->postJson('/api/v1/chat/company-intake', [
-            'subject' => 'Vistoria',
-            'message' => 'Mensagem inicial da empresa.',
-        ]);
-        $openRes->assertStatus(201);
-        $convId = (int) $openRes->json('conversation.id');
-        $systemMsgId = (int) $openRes->json('messages.0.id');
-        $empMsgId = (int) $openRes->json('messages.1.id');
+        $baseTime = Carbon::create(2026, 12, 2, 12, 0, 0);
+        Carbon::setTestNow($baseTime);
 
-        // 1. Empresa edita própria mensagem dentro de 30 segundos -> 200 + is_edited=true
-        $editRes = $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
-            'content' => 'Mensagem inicial da empresa (corrigida).',
-        ]);
-        $editRes->assertStatus(200);
-        $editRes->assertJsonPath('message.content', 'Mensagem inicial da empresa (corrigida).');
-        $editRes->assertJsonPath('message.is_edited', true);
+        try {
+            $openRes = $this->withHeaders($headersEmpresa)->postJson('/api/v1/chat/company-intake', [
+                'subject' => 'Vistoria',
+                'message' => 'Mensagem inicial da empresa.',
+            ]);
+            $openRes->assertStatus(201);
+            $convId = (int) $openRes->json('conversation.id');
+            $systemMsgId = (int) $openRes->json('messages.0.id');
+            $empMsgId = (int) $openRes->json('messages.1.id');
 
-        // 2. Edição também passa pelo filtro anti-palavrões (422)
-        $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
-            'content' => 'Que porra de sistema.',
-        ])->assertStatus(422);
+            // 1. Passam 10s -> Empresa clica em Editar (restam 20s) e o cronômetro PAUSA
+            Carbon::setTestNow($baseTime->copy()->addSeconds(10));
+            $startRes = $this->withHeaders($headersEmpresa)
+                ->postJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}/start-edit");
+            $startRes->assertStatus(200);
+            $startRes->assertJsonPath('editing', true);
+            $startRes->assertJsonPath('remaining_seconds', 20);
 
-        // 3. Admin não pode editar nem excluir mensagem da Empresa nem mensagem de sistema (403)
-        $this->withHeaders($headersAdmin)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
-            'content' => 'Tentativa indevida',
-        ])->assertStatus(403);
-        $this->withHeaders($headersAdmin)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}")
-            ->assertStatus(403);
-        $this->withHeaders($headersAdmin)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$systemMsgId}")
-            ->assertStatus(403);
+            // 2. Empresa passa 60s inteiros escrevendo (t+70s > 30s!) -> tempo permanece pausado em 20s e salvar funciona!
+            Carbon::setTestNow($baseTime->copy()->addSeconds(70));
+            $detailWhileEditing = $this->withHeaders($headersEmpresa)
+                ->getJson("/api/v1/chat/conversations/{$convId}?mark_read=0");
+            $detailWhileEditing->assertStatus(200);
+            $detailWhileEditing->assertJsonPath('messages.1.edit_paused', true);
+            $detailWhileEditing->assertJsonPath('messages.1.edit_remaining_seconds', 20);
 
-        // 4. Admin envia mensagem própria, edita dentro de 30s e depois exclui dentro de 30s
-        $staffMsgRes = $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convId}/messages", [
-            'content' => 'Agendamento de vistoria para amanhã às 09h.',
-        ]);
-        $staffMsgRes->assertStatus(201);
-        $staffMsgId = (int) $staffMsgRes->json('message.id');
+            // Edição também passa pelo filtro anti-palavrões (422) sem perder a pausa
+            $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
+                'content' => 'Que porra de sistema.',
+            ])->assertStatus(422);
 
-        // Empresa não pode editar/excluir mensagem do Atendente (403)
-        $this->withHeaders($headersEmpresa)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$staffMsgId}")
-            ->assertStatus(403);
+            // Salvar edição válida após 60s de pausa -> 200 + is_edited=true + cronômetro retoma de 20s!
+            $editRes = $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
+                'content' => 'Mensagem inicial da empresa (corrigida após edição longa).',
+            ]);
+            $editRes->assertStatus(200);
+            $editRes->assertJsonPath('message.content', 'Mensagem inicial da empresa (corrigida após edição longa).');
+            $editRes->assertJsonPath('message.is_edited', true);
+            $editRes->assertJsonPath('message.edit_paused', false);
+            $editRes->assertJsonPath('message.edit_remaining_seconds', 20);
 
-        $this->withHeaders($headersAdmin)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$staffMsgId}", [
-            'content' => 'Agendamento de vistoria para amanhã às 10h.',
-        ])->assertStatus(200)->assertJsonPath('message.is_edited', true);
+            // 3. Mais 5s correm (restam 15s) -> clica Editar, espera 40s e clica Cancelar -> retoma exatamente em 15s
+            Carbon::setTestNow($baseTime->copy()->addSeconds(75));
+            $this->withHeaders($headersEmpresa)
+                ->postJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}/start-edit")
+                ->assertStatus(200)
+                ->assertJsonPath('remaining_seconds', 15);
 
-        $this->withHeaders($headersAdmin)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$staffMsgId}")
-            ->assertStatus(200)
-            ->assertJsonPath('deleted', true);
-        $this->assertDatabaseMissing('messages', ['id' => $staffMsgId]);
+            Carbon::setTestNow($baseTime->copy()->addSeconds(115));
+            $this->withHeaders($headersEmpresa)
+                ->postJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}/cancel-edit")
+                ->assertStatus(200)
+                ->assertJsonPath('editing', false)
+                ->assertJsonPath('remaining_seconds', 15);
 
-        // 5. Após 31 segundos, edição e exclusão expiram e retornam 422
-        Message::where('id', $empMsgId)->update([
-            'created_at' => now()->subSeconds(31),
-        ]);
+            // 4. Admin não pode editar nem excluir mensagem da Empresa nem mensagem de sistema (403)
+            $this->withHeaders($headersAdmin)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
+                'content' => 'Tentativa indevida',
+            ])->assertStatus(403);
+            $this->withHeaders($headersAdmin)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}")
+                ->assertStatus(403);
+            $this->withHeaders($headersAdmin)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$systemMsgId}")
+                ->assertStatus(403);
 
-        $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
-            'content' => 'Tentativa após prazo expirado.',
-        ])->assertStatus(422);
+            // 5. Após esgotar os 15s restantes (t+131s), start-edit, PATCH e DELETE expiram (422)
+            Carbon::setTestNow($baseTime->copy()->addSeconds(131));
+            $this->withHeaders($headersEmpresa)
+                ->postJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}/start-edit")
+                ->assertStatus(422);
+            $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}", [
+                'content' => 'Tentativa após prazo expirado.',
+            ])->assertStatus(422);
+            $this->withHeaders($headersEmpresa)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}")
+                ->assertStatus(422);
 
-        $this->withHeaders($headersEmpresa)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$empMsgId}")
-            ->assertStatus(422);
+            // 6. Admin envia mensagem própria, pausa confirmação de exclusão por 40s e exclui com sucesso
+            $staffMsgRes = $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convId}/messages", [
+                'content' => 'Agendamento de vistoria para amanhã às 09h.',
+            ]);
+            $staffMsgRes->assertStatus(201);
+            $staffMsgId = (int) $staffMsgRes->json('message.id');
+
+            // Empresa não pode excluir mensagem do Atendente (403)
+            $this->withHeaders($headersEmpresa)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$staffMsgId}")
+                ->assertStatus(403);
+
+            // Clica em Excluir dentro dos 30s (t+140s), espera 40s na confirmação (t+180s) e confirma exclusão -> 200!
+            Carbon::setTestNow($baseTime->copy()->addSeconds(140));
+            $this->withHeaders($headersAdmin)
+                ->postJson("/api/v1/chat/conversations/{$convId}/messages/{$staffMsgId}/start-edit")
+                ->assertStatus(200);
+
+            Carbon::setTestNow($baseTime->copy()->addSeconds(180));
+            $this->withHeaders($headersAdmin)->deleteJson("/api/v1/chat/conversations/{$convId}/messages/{$staffMsgId}")
+                ->assertStatus(200)
+                ->assertJsonPath('deleted', true);
+            $this->assertDatabaseMissing('messages', ['id' => $staffMsgId]);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

@@ -14,8 +14,6 @@ export type SimProfileKey =
   | 'protocolo'
   | 'empresa';
 
-export type ClearConversationMode = 'messages' | 'delete';
-
 export interface AccessPermissions {
   can_view_all_conversations: boolean;
   can_view_sector_queue: boolean;
@@ -89,6 +87,8 @@ export interface ChatMessage {
   created_at: string;
   edited_at?: string | null;
   is_edited?: boolean;
+  edit_remaining_seconds?: number;
+  edit_paused?: boolean;
   time: string;
   date_time: string;
   attachments: Attachment[];

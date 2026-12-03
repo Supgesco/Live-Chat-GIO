@@ -14,11 +14,12 @@ interface ChatCanvasProps {
   onToggleDrawer: () => void;
   onOpenForward: (defaultSector?: 'financas' | 'projetos', defaultReason?: string) => void;
   onOpenClose: () => void;
-  onOpenClearConversation: () => void;
   onOpenScheduleVistoria: () => void;
   onOpenNewCompany: () => void;
   onSendMessage: (content: string, asCompany: boolean, file: File | null) => Promise<void>;
-  onUpdateMessage: (messageId: number, content: string) => Promise<void>;
+  onStartEditMessage: (messageId: number) => Promise<number>;
+  onCancelEditMessage: (messageId: number) => Promise<number>;
+  onUpdateMessage: (messageId: number, content: string) => Promise<number | undefined>;
   onDeleteMessage: (messageId: number) => Promise<void>;
 }
 
@@ -35,24 +36,24 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onToggleDrawer,
   onOpenForward,
   onOpenClose,
-  onOpenClearConversation,
   onOpenScheduleVistoria,
   onOpenNewCompany,
   onSendMessage,
+  onStartEditMessage,
+  onCancelEditMessage,
   onUpdateMessage,
   onDeleteMessage,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const canForward = access?.permissions.can_forward_sector ?? false;
   const canClose = access?.permissions.can_close_ticket ?? false;
-  const canClearConversation = access?.permissions.can_clear_conversation ?? false;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
   const canReply = access?.permissions.can_reply ?? false;
 
   const [content, setContent] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [remainingByMsgId, setRemainingByMsgId] = useState<Record<number, number>>({});
   const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState('');
   const [editSaving, setEditSaving] = useState(false);
@@ -63,29 +64,56 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
 
-  const getRemainingEditSeconds = (msg: ChatMessage): number => {
-    const createdMs = new Date(msg.created_at).getTime();
-    if (Number.isNaN(createdMs)) return 0;
-    const elapsed = Math.floor((nowMs - createdMs) / 1000);
-    return Math.max(0, MESSAGE_EDIT_WINDOW_SEC - Math.max(0, elapsed));
-  };
+  // Sincroniza segundos restantes a partir do servidor (sem sobrescrever mensagem atualmente em edição/confirmação pausada)
+  useEffect(() => {
+    const now = Date.now();
+    setRemainingByMsgId((prev) => {
+      const next: Record<number, number> = {};
+      for (const msg of messages) {
+        if ((msg.id === editingMsgId || msg.id === confirmDeleteMsgId) && prev[msg.id] !== undefined) {
+          next[msg.id] = prev[msg.id];
+          continue;
+        }
+        if (typeof msg.edit_remaining_seconds === 'number') {
+          next[msg.id] = Math.max(0, msg.edit_remaining_seconds);
+        } else {
+          const createdMs = new Date(msg.created_at).getTime();
+          const elapsed = Number.isNaN(createdMs) ? 999 : Math.floor((now - createdMs) / 1000);
+          next[msg.id] = Math.max(0, MESSAGE_EDIT_WINDOW_SEC - Math.max(0, elapsed));
+        }
+      }
+      return next;
+    });
+  }, [messages, editingMsgId, confirmDeleteMsgId]);
 
-  const hasWindowedMessage = messages.some((msg) => {
+  const hasTickingMessage = messages.some((msg) => {
     if (msg.user_id === 0) return false;
+    if (msg.id === editingMsgId || msg.id === confirmDeleteMsgId) return false;
     const isAttendantMsg = msg.user_id === 1;
     const isMine = isEmpresa ? !isAttendantMsg : isAttendantMsg;
-    return isMine && getRemainingEditSeconds(msg) > 0;
+    return isMine && (remainingByMsgId[msg.id] ?? 0) > 0;
   });
 
+  // Conta apenas mensagens que NÃO estão em edição (pausa automática ao clicar em Editar)
   useEffect(() => {
-    setNowMs(Date.now());
-  }, [messages.length, conversation?.id]);
-
-  useEffect(() => {
-    if (!hasWindowedMessage) return;
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    if (!hasTickingMessage) return;
+    const timer = window.setInterval(() => {
+      setRemainingByMsgId((prev) => {
+        let changed = false;
+        const next: Record<number, number> = { ...prev };
+        for (const [idStr, sec] of Object.entries(prev)) {
+          const id = Number(idStr);
+          if (id === editingMsgId || id === confirmDeleteMsgId) continue;
+          if (sec > 0) {
+            next[id] = sec - 1;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [hasWindowedMessage]);
+  }, [hasTickingMessage, editingMsgId, confirmDeleteMsgId]);
 
   useEffect(() => {
     setSendError(null);
@@ -94,15 +122,87 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     setConfirmDeleteMsgId(null);
   }, [conversation?.id]);
 
+  const handleStartEdit = async (msg: ChatMessage) => {
+    const localRemaining = remainingByMsgId[msg.id] ?? 0;
+    if (localRemaining <= 0) return;
+
+    const prevPausedId = editingMsgId ?? confirmDeleteMsgId;
+    if (prevPausedId !== null && prevPausedId !== msg.id) {
+      void onCancelEditMessage(prevPausedId).catch(() => {});
+    }
+
+    setEditingMsgId(msg.id);
+    setEditingText(msg.content);
+    setEditError(null);
+    setConfirmDeleteMsgId(null);
+
+    try {
+      const serverRemaining = await onStartEditMessage(msg.id);
+      setRemainingByMsgId((prev) => ({ ...prev, [msg.id]: Math.max(1, serverRemaining) }));
+    } catch (err) {
+      setEditingMsgId(null);
+      setEditingText('');
+      setSendError(extractApiError(err, 'O prazo de 30 segundos para iniciar a edição expirou.'));
+    }
+  };
+
+  const handleCancelEdit = async (msgId: number) => {
+    setEditingMsgId(null);
+    setEditingText('');
+    setEditError(null);
+    try {
+      const resumedRemaining = await onCancelEditMessage(msgId);
+      setRemainingByMsgId((prev) => ({ ...prev, [msgId]: Math.max(0, resumedRemaining) }));
+    } catch {
+      // Ignora erro ao retomar timer no cancelamento
+    }
+  };
+
+  const handleStartDelete = async (msg: ChatMessage) => {
+    const localRemaining = remainingByMsgId[msg.id] ?? 0;
+    if (localRemaining <= 0) return;
+
+    const prevPausedId = editingMsgId ?? confirmDeleteMsgId;
+    if (prevPausedId !== null && prevPausedId !== msg.id) {
+      void onCancelEditMessage(prevPausedId).catch(() => {});
+    }
+
+    setConfirmDeleteMsgId(msg.id);
+    setEditingMsgId(null);
+    setEditingText('');
+    setEditError(null);
+
+    try {
+      const serverRemaining = await onStartEditMessage(msg.id);
+      setRemainingByMsgId((prev) => ({ ...prev, [msg.id]: Math.max(1, serverRemaining) }));
+    } catch (err) {
+      setConfirmDeleteMsgId(null);
+      setSendError(extractApiError(err, 'O prazo de 30 segundos para excluir esta mensagem expirou.'));
+    }
+  };
+
+  const handleCancelDelete = async (msgId: number) => {
+    setConfirmDeleteMsgId(null);
+    try {
+      const resumedRemaining = await onCancelEditMessage(msgId);
+      setRemainingByMsgId((prev) => ({ ...prev, [msgId]: Math.max(0, resumedRemaining) }));
+    } catch {
+      // Ignora erro ao retomar timer no cancelamento
+    }
+  };
+
   const handleSaveEdit = async (msgId: number) => {
     const trimmed = editingText.trim();
     if (!trimmed || editSaving) return;
     setEditSaving(true);
     setEditError(null);
     try {
-      await onUpdateMessage(msgId, trimmed);
+      const resumedRemaining = await onUpdateMessage(msgId, trimmed);
       setEditingMsgId(null);
       setEditingText('');
+      if (typeof resumedRemaining === 'number') {
+        setRemainingByMsgId((prev) => ({ ...prev, [msgId]: Math.max(0, resumedRemaining) }));
+      }
     } catch (err) {
       setEditError(extractApiError(err, 'Não foi possível editar a mensagem.'));
     } finally {
@@ -280,18 +380,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             </button>
           )}
 
-          {canClearConversation && (
-            <button
-              type="button"
-              onClick={onOpenClearConversation}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 dark:border-amber-900/60 dark:text-amber-400 dark:hover:bg-amber-950/40 cursor-pointer"
-              title="Limpar mensagens desta conversa mantendo o protocolo (SUBFISCO / Administrador)"
-            >
-              <i className="bi bi-eraser" />
-              <span className="hidden lg:inline">Limpar Conversa</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => window.print()}
@@ -337,8 +425,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               Conversa sem mensagens
             </p>
             <p className="mt-1 max-w-xs text-[11px] text-slate-500 dark:text-slate-400">
-              O histórico desta conversa está limpo. Envie uma nova mensagem abaixo para continuar o
-              atendimento.
+              Nenhuma mensagem registrada ainda nesta conversa. Envie uma mensagem abaixo para
+              continuar o atendimento.
             </p>
           </div>
         ) : (
@@ -365,10 +453,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             // Alinha à direita as mensagens do próprio lado autenticado (Empresa vê suas msgs à direita; Staff vê msgs do atendente à direita)
             const isAttendantMsg = msg.user_id === 1;
             const isMine = isEmpresa ? !isAttendantMsg : isAttendantMsg;
-            const remainingSec = isMine && !isClosed && canReply ? getRemainingEditSeconds(msg) : 0;
-            const canMutateThisMsg = remainingSec > 0;
-            const isEditingThis = editingMsgId === msg.id && canMutateThisMsg;
-            const isConfirmingDelete = confirmDeleteMsgId === msg.id && canMutateThisMsg;
+            const remainingSec = isMine && !isClosed && canReply ? (remainingByMsgId[msg.id] ?? 0) : 0;
+            const isEditingThis = editingMsgId === msg.id && isMine && !isClosed && canReply;
+            const isConfirmingDelete = confirmDeleteMsgId === msg.id && isMine && !isClosed && canReply;
+            const canClickActionBtn = remainingSec > 0 && !isEditingThis && !isConfirmingDelete;
 
             return (
               <div
@@ -383,20 +471,15 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                     <span className="text-slate-400 dark:text-slate-500">· {msg.author_role}</span>
                   )}
 
-                  {canMutateThisMsg && !isEditingThis && !isConfirmingDelete && (
+                  {canClickActionBtn && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-300">
                       <span className="font-mono text-[9.5px] text-amber-600 dark:text-amber-400">
                         {remainingSec}s
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingMsgId(msg.id);
-                          setEditingText(msg.content);
-                          setEditError(null);
-                          setConfirmDeleteMsgId(null);
-                        }}
-                        title="Editar mensagem (disponível por 30s)"
+                        onClick={() => void handleStartEdit(msg)}
+                        title="Editar mensagem (o cronômetro pausa durante a edição)"
                         className="inline-flex items-center gap-0.5 rounded px-1 text-[#005a92] transition hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/50 cursor-pointer"
                       >
                         <i className="bi bi-pencil-square" />
@@ -405,11 +488,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       <span className="text-slate-300 dark:text-slate-600">·</span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setConfirmDeleteMsgId(msg.id);
-                          setEditingMsgId(null);
-                        }}
-                        title="Excluir mensagem (disponível por 30s)"
+                        onClick={() => void handleStartDelete(msg)}
+                        title="Excluir mensagem (30s para clicar; o cronômetro pausa na confirmação)"
                         className="inline-flex items-center gap-0.5 rounded px-1 text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50 cursor-pointer"
                       >
                         <i className="bi bi-trash3" />
@@ -431,7 +511,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteMsgId(null)}
+                        onClick={() => void handleCancelDelete(msg.id)}
                         className="rounded px-1 text-slate-600 hover:underline dark:text-slate-300 cursor-pointer"
                       >
                         Não
@@ -442,7 +522,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
                 <div
                   className={[
-                    'max-w-[85%] rounded-2xl px-4 py-2.5 shadow-2xs sm:max-w-[70%]',
+                    'rounded-2xl shadow-2xs transition-all duration-200',
+                    isEditingThis
+                      ? 'w-full max-w-[98%] px-5 py-4 sm:max-w-[94%] lg:max-w-[90%]'
+                      : 'max-w-[85%] px-4 py-2.5 sm:max-w-[70%]',
                     isMine
                       ? isEmpresa
                         ? 'rounded-br-sm bg-emerald-600 text-white dark:bg-emerald-700'
@@ -451,9 +534,21 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   ].join(' ')}
                 >
                   {isEditingThis ? (
-                    <div className="min-w-[240px] space-y-2 sm:min-w-[320px]">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/20 pb-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-white">
+                          <i className="bi bi-pencil-square" />
+                          <span>Editando mensagem</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-amber-200">
+                          <i className="bi bi-pause-circle-fill" />
+                          <span>Tempo pausado · {remainingSec}s restantes</span>
+                        </span>
+                      </div>
+
                       <textarea
-                        rows={2}
+                        rows={6}
+                        autoFocus
                         value={editingText}
                         onChange={(e) => {
                           setEditingText(e.target.value);
@@ -461,27 +556,27 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Escape') {
-                            setEditingMsgId(null);
-                            setEditError(null);
+                            void handleCancelEdit(msg.id);
                           }
                         }}
-                        className="w-full resize-none rounded-xl border border-white/30 bg-white p-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                        className="min-h-[150px] w-full resize-y rounded-xl border border-white/30 bg-white p-3.5 text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                       />
+
                       {editError && (
-                        <p className="rounded-lg bg-red-600/90 px-2 py-1 text-[10.5px] font-semibold text-white">
+                        <p className="rounded-lg bg-red-600/95 px-3 py-1.5 text-[11px] font-semibold text-white">
                           {editError}
                         </p>
                       )}
-                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                        <span className="font-mono text-white/85">Tempo restante: {remainingSec}s</span>
-                        <div className="flex items-center gap-1.5">
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="text-white/80">
+                          O cronômetro retomará a contagem ao salvar ou cancelar.
+                        </span>
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingMsgId(null);
-                              setEditError(null);
-                            }}
-                            className="rounded-lg bg-white/15 px-2.5 py-1 font-semibold text-white transition hover:bg-white/25 cursor-pointer"
+                            onClick={() => void handleCancelEdit(msg.id)}
+                            className="rounded-xl bg-white/15 px-3.5 py-1.5 font-semibold text-white transition hover:bg-white/25 cursor-pointer"
                           >
                             Cancelar
                           </button>
@@ -489,9 +584,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                             type="button"
                             disabled={editSaving || !editingText.trim()}
                             onClick={() => void handleSaveEdit(msg.id)}
-                            className="rounded-lg bg-white px-2.5 py-1 font-bold text-slate-900 shadow-2xs transition hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-1.5 font-bold text-slate-900 shadow-xs transition hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                           >
-                            {editSaving ? 'Salvando…' : 'Salvar'}
+                            <i className={`bi ${editSaving ? 'bi-arrow-repeat animate-spin' : 'bi-check-lg'}`} />
+                            <span>{editSaving ? 'Salvando…' : 'Salvar Edição'}</span>
                           </button>
                         </div>
                       </div>

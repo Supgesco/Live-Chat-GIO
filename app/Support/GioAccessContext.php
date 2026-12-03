@@ -160,10 +160,7 @@ class GioAccessContext
 
     public function canClearConversation(): bool
     {
-        if ($this->isAdmin()) {
-            return true;
-        }
-        return $this->isSubfisco() && !$this->isReadOnly();
+        return false;
     }
 
     public function canClearAll(): bool

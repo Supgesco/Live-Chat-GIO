@@ -10,6 +10,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/conversations/{id}', [ChatApiController::class, 'show'])->name('api.chat.show');
         Route::post('/company-intake', [ChatApiController::class, 'companyIntake'])->name('api.chat.intake');
         Route::post('/conversations/{id}/messages', [ChatApiController::class, 'sendMessage'])->name('api.chat.message');
+        Route::post('/conversations/{id}/messages/{messageId}/start-edit', [ChatApiController::class, 'startEditMessage'])->name('api.chat.message.start-edit');
+        Route::post('/conversations/{id}/messages/{messageId}/cancel-edit', [ChatApiController::class, 'cancelEditMessage'])->name('api.chat.message.cancel-edit');
         Route::patch('/conversations/{id}/messages/{messageId}', [ChatApiController::class, 'updateMessage'])->name('api.chat.message.update');
         Route::delete('/conversations/{id}/messages/{messageId}', [ChatApiController::class, 'deleteMessage'])->name('api.chat.message.delete');
         Route::post('/conversations/{id}/forward', [ChatApiController::class, 'forwardSector'])->name('api.chat.forward');

@@ -2,7 +2,6 @@ import axios from 'axios';
 import type {
   BootstrapResponse,
   ChatMessage,
-  ClearConversationMode,
   Conversation,
   ConversationStatusFilter,
   EcosystemApp,
@@ -205,6 +204,26 @@ export const chatApi = {
     return data;
   },
 
+  async startEditMessage(
+    conversationId: number,
+    messageId: number
+  ): Promise<{ editing: boolean; message_id: number; remaining_seconds: number }> {
+    const { data } = await http.post(
+      `/chat/conversations/${conversationId}/messages/${messageId}/start-edit`
+    );
+    return data;
+  },
+
+  async cancelEditMessage(
+    conversationId: number,
+    messageId: number
+  ): Promise<{ editing: boolean; message_id: number; remaining_seconds: number }> {
+    const { data } = await http.post(
+      `/chat/conversations/${conversationId}/messages/${messageId}/cancel-edit`
+    );
+    return data;
+  },
+
   async updateMessage(
     conversationId: number,
     messageId: number,
@@ -252,22 +271,6 @@ export const chatApi = {
   }> {
     const { data } = await http.post(`/chat/conversations/${conversationId}/close`, {
       resolution_notes,
-    });
-    return data;
-  },
-
-  async clearConversation(
-    conversationId: number
-  ): Promise<{
-    mode: ClearConversationMode;
-    deleted: boolean;
-    conversation_id: number;
-    conversation: Conversation | null;
-    messages: ChatMessage[];
-    counts: SectorCounts;
-  }> {
-    const { data } = await http.post(`/chat/conversations/${conversationId}/clear`, {
-      mode: 'messages',
     });
     return data;
   },

@@ -13,7 +13,6 @@ import { EmpresasGioView } from '@/components/EmpresasGioView';
 import { ModalAgendarVistoria } from '@/components/ModalAgendarVistoria';
 import { ModalConcluir } from '@/components/ModalConcluir';
 import { ModalEncaminhar } from '@/components/ModalEncaminhar';
-import { ModalLimparConversa } from '@/components/ModalLimparConversa';
 import { ModalNovaEmpresa } from '@/components/ModalNovaEmpresa';
 import { ObrasGioView } from '@/components/ObrasGioView';
 import { PrintMemoSeiop } from '@/components/PrintMemoSeiop';
@@ -92,7 +91,6 @@ export default function App() {
     reason: string;
   }>({ open: false, sector: 'financas', reason: '' });
   const [modalCloseOpen, setModalCloseOpen] = useState(false);
-  const [modalClearOpen, setModalClearOpen] = useState(false);
   const [modalVistoriaOpen, setModalVistoriaOpen] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
@@ -315,8 +313,23 @@ export default function App() {
     showToast(`Atendimento ${res.conversation.protocol} concluído e movido para Chats Concluídos.`);
   };
 
-  const handleUpdateMessage = async (messageId: number, newContent: string) => {
-    if (!activeConversation) return;
+  const handleStartEditMessage = async (messageId: number): Promise<number> => {
+    if (!activeConversation) return 0;
+    const res = await chatApi.startEditMessage(activeConversation.id, messageId);
+    return res.remaining_seconds;
+  };
+
+  const handleCancelEditMessage = async (messageId: number): Promise<number> => {
+    if (!activeConversation) return 0;
+    const res = await chatApi.cancelEditMessage(activeConversation.id, messageId);
+    return res.remaining_seconds;
+  };
+
+  const handleUpdateMessage = async (
+    messageId: number,
+    newContent: string
+  ): Promise<number | undefined> => {
+    if (!activeConversation) return undefined;
     const res = await chatApi.updateMessage(activeConversation.id, messageId, newContent);
     setMessages((prev) => prev.map((m) => (m.id === messageId ? res.message : m)));
     setActiveConversation(res.conversation);
@@ -325,6 +338,7 @@ export default function App() {
     const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
     setConversations(listData.conversations);
     showToast('Mensagem editada com sucesso.');
+    return res.message.edit_remaining_seconds;
   };
 
   const handleDeleteMessage = async (messageId: number) => {
@@ -337,19 +351,6 @@ export default function App() {
     const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
     setConversations(listData.conversations);
     showToast('Mensagem excluída.');
-  };
-
-  const handleClearConversation = async () => {
-    if (!activeConversation || !access?.permissions.can_clear_conversation) return;
-    const targetProtocol = activeConversation.protocol || `#${activeConversation.id}`;
-    const res = await chatApi.clearConversation(activeConversation.id);
-    setCounts(res.counts);
-
-    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
-    setConversations(listData.conversations);
-    setActiveConversation(res.conversation);
-    setMessages([]);
-    showToast(`Mensagens da conversa ${targetProtocol} limpas.`);
   };
 
   const handleRefreshGioStatus = async () => {
@@ -473,10 +474,11 @@ export default function App() {
                   setModalForwardState({ open: true, sector, reason })
                 }
                 onOpenClose={() => setModalCloseOpen(true)}
-                onOpenClearConversation={() => setModalClearOpen(true)}
                 onOpenScheduleVistoria={() => setModalVistoriaOpen(true)}
                 onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
                 onSendMessage={handleSendMessage}
+                onStartEditMessage={handleStartEditMessage}
+                onCancelEditMessage={handleCancelEditMessage}
                 onUpdateMessage={handleUpdateMessage}
                 onDeleteMessage={handleDeleteMessage}
               />
@@ -543,15 +545,6 @@ export default function App() {
           conversation={activeConversation}
           onClose={() => setModalCloseOpen(false)}
           onConfirm={handleCloseTicket}
-        />
-      )}
-
-      {access?.permissions.can_clear_conversation && (
-        <ModalLimparConversa
-          open={modalClearOpen}
-          conversation={activeConversation}
-          onClose={() => setModalClearOpen(false)}
-          onConfirmClearMessages={handleClearConversation}
         />
       )}
 

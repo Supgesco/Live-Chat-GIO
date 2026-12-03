@@ -14,6 +14,7 @@ use App\Services\GioIntegrationService;
 use App\Support\GioAccessContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ChatApiController extends Controller
@@ -166,7 +167,7 @@ class ChatApiController extends Controller
 
         return response()->json([
             'conversation' => $this->serializeConversation($conversation, $ctx),
-            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m))->values(),
+            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m, $ctx))->values(),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -296,7 +297,7 @@ class ChatApiController extends Controller
             ->where('conversation_id', $conversation->id)
             ->oldest()
             ->get()
-            ->map(fn (Message $m) => $this->serializeMessage($m));
+            ->map(fn (Message $m) => $this->serializeMessage($m, $ctx));
 
         $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
 
@@ -384,17 +385,78 @@ class ChatApiController extends Controller
         $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
 
         return response()->json([
-            'message' => $this->serializeMessage($message),
+            'message' => $this->serializeMessage($message, $ctx),
             'conversation' => $this->serializeConversation($freshConversation, $ctx),
         ], 201);
     }
 
     /**
-     * Edita uma mensagem individual do próprio remetente em até 30 segundos após o envio.
+     * Inicia a edição de uma mensagem dentro dos 30s e PAUSA o cronômetro até o usuário concluir ou cancelar.
+     */
+    public function startEditMessage(Request $request, int $id, int $messageId): JsonResponse
+    {
+        $resolved = $this->resolveMutableMessage($request, $id, $messageId, true);
+        if ($resolved instanceof JsonResponse) {
+            return $resolved;
+        }
+
+        ['ctx' => $ctx, 'message' => $message] = $resolved;
+        $userId = (int) ($ctx->userId ?? 0);
+        $activeKey = $this->editActiveCacheKey((int) $message->id, $userId);
+        $existing = Cache::get($activeKey);
+
+        if (is_array($existing)) {
+            return response()->json([
+                'editing' => true,
+                'message_id' => (int) $message->id,
+                'remaining_seconds' => (int) ($existing['remaining_at_start'] ?? 0),
+            ]);
+        }
+
+        $window = $this->getRemainingEditWindow($message, $userId);
+        $remaining = (int) $window['remaining'];
+
+        Cache::put($activeKey, [
+            'started_at' => now()->timestamp,
+            'remaining_at_start' => $remaining,
+        ], 1800);
+
+        return response()->json([
+            'editing' => true,
+            'message_id' => (int) $message->id,
+            'remaining_seconds' => $remaining,
+        ]);
+    }
+
+    /**
+     * Cancela a edição ativa e retoma o cronômetro de onde havia parado.
+     */
+    public function cancelEditMessage(Request $request, int $id, int $messageId): JsonResponse
+    {
+        $resolved = $this->resolveMutableMessage($request, $id, $messageId, true, false);
+        if ($resolved instanceof JsonResponse) {
+            return $resolved;
+        }
+
+        ['ctx' => $ctx, 'message' => $message] = $resolved;
+        $userId = (int) ($ctx->userId ?? 0);
+        $this->finishEditSession((int) $message->id, $userId);
+        $window = $this->getRemainingEditWindow($message, $userId);
+
+        return response()->json([
+            'editing' => false,
+            'message_id' => (int) $message->id,
+            'remaining_seconds' => (int) $window['remaining'],
+        ]);
+    }
+
+    /**
+     * Salva edição da mensagem individual (se iniciada dentro dos 30s, aceita mesmo após pausa longa)
+     * e retoma o cronômetro de onde parou após concluir.
      */
     public function updateMessage(Request $request, int $id, int $messageId): JsonResponse
     {
-        $resolved = $this->resolveMutableMessage($request, $id, $messageId);
+        $resolved = $this->resolveMutableMessage($request, $id, $messageId, true);
         if ($resolved instanceof JsonResponse) {
             return $resolved;
         }
@@ -419,22 +481,25 @@ class ChatApiController extends Controller
             'edited_at' => now(),
         ]);
 
+        $userId = (int) ($ctx->userId ?? 0);
+        $this->finishEditSession((int) $message->id, $userId);
+
         $message->load('attachments');
         $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
 
         return response()->json([
-            'message' => $this->serializeMessage($message),
+            'message' => $this->serializeMessage($message, $ctx),
             'conversation' => $this->serializeConversation($freshConversation, $ctx),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
 
     /**
-     * Exclui uma mensagem individual do próprio remetente em até 30 segundos após o envio.
+     * Exclui uma mensagem individual do próprio remetente dentro do tempo restante dos 30 segundos.
      */
     public function deleteMessage(Request $request, int $id, int $messageId): JsonResponse
     {
-        $resolved = $this->resolveMutableMessage($request, $id, $messageId);
+        $resolved = $this->resolveMutableMessage($request, $id, $messageId, true);
         if ($resolved instanceof JsonResponse) {
             return $resolved;
         }
@@ -442,6 +507,10 @@ class ChatApiController extends Controller
         ['ctx' => $ctx, 'conversation' => $conversation, 'message' => $message] = $resolved;
 
         $deletedId = (int) $message->id;
+        $userId = (int) ($ctx->userId ?? 0);
+        Cache::forget($this->editActiveCacheKey($deletedId, $userId));
+        Cache::forget($this->editPausedCacheKey($deletedId));
+
         MessageAttachment::where('message_id', $deletedId)->delete();
         $message->forceDelete();
 
@@ -457,12 +526,17 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Valida autenticação, permissão, autoria e janela estrita de 30 segundos para editar/excluir mensagem.
+     * Valida autenticação, permissão, autoria e prazo de 30s (com suporte a pausa ativa durante edição).
      *
      * @return JsonResponse|array{ctx: GioAccessContext, conversation: Conversation, message: Message}
      */
-    protected function resolveMutableMessage(Request $request, int $conversationId, int $messageId): JsonResponse|array
-    {
+    protected function resolveMutableMessage(
+        Request $request,
+        int $conversationId,
+        int $messageId,
+        bool $allowActiveEditSession = false,
+        bool $enforceWindow = true
+    ): JsonResponse|array {
         $ctx = $this->accessService->resolve($request);
         if (!$ctx->authenticated) {
             return $this->unauthorizedResponse();
@@ -493,11 +567,17 @@ class ChatApiController extends Controller
             return $this->forbiddenResponse('Você só pode editar ou excluir suas próprias mensagens.');
         }
 
-        $elapsed = $message->created_at ? $message->created_at->diffInSeconds(now(), false) : 999;
-        if ($elapsed > self::MESSAGE_EDIT_WINDOW_SECONDS) {
-            return response()->json([
-                'message' => 'O prazo de 30 segundos para editar ou excluir esta mensagem já expirou.',
-            ], 422);
+        if ($enforceWindow) {
+            $userId = (int) ($ctx->userId ?? 0);
+            $hasActiveSession = $allowActiveEditSession && is_array(Cache::get($this->editActiveCacheKey((int) $message->id, $userId)));
+            if (!$hasActiveSession) {
+                $window = $this->getRemainingEditWindow($message, $userId);
+                if ($window['remaining'] <= 0) {
+                    return response()->json([
+                        'message' => 'O prazo de 30 segundos para editar ou excluir esta mensagem já expirou.',
+                    ], 422);
+                }
+            }
         }
 
         return [
@@ -505,6 +585,56 @@ class ChatApiController extends Controller
             'conversation' => $conversation,
             'message' => $message,
         ];
+    }
+
+    protected function editActiveCacheKey(int $messageId, int $userId): string
+    {
+        return "gio_msg_edit_active:{$messageId}:{$userId}";
+    }
+
+    protected function editPausedCacheKey(int $messageId): string
+    {
+        return "gio_msg_edit_paused:{$messageId}";
+    }
+
+    /**
+     * @return array{remaining: int, paused: bool}
+     */
+    protected function getRemainingEditWindow(Message $message, ?int $userId = null): array
+    {
+        if ($userId !== null) {
+            $active = Cache::get($this->editActiveCacheKey((int) $message->id, $userId));
+            if (is_array($active)) {
+                return [
+                    'remaining' => max(0, (int) ($active['remaining_at_start'] ?? 0)),
+                    'paused' => true,
+                ];
+            }
+        }
+
+        $pausedTotal = (int) Cache::get($this->editPausedCacheKey((int) $message->id), 0);
+        $rawElapsed = $message->created_at ? max(0, now()->timestamp - $message->created_at->timestamp) : 999;
+        $effectiveElapsed = max(0, $rawElapsed - $pausedTotal);
+        $remaining = max(0, self::MESSAGE_EDIT_WINDOW_SECONDS - $effectiveElapsed);
+
+        return [
+            'remaining' => $remaining,
+            'paused' => false,
+        ];
+    }
+
+    protected function finishEditSession(int $messageId, int $userId): void
+    {
+        $active = Cache::pull($this->editActiveCacheKey($messageId, $userId));
+        if (!is_array($active)) {
+            return;
+        }
+
+        $startedAt = (int) ($active['started_at'] ?? now()->timestamp);
+        $delta = max(0, now()->timestamp - $startedAt);
+        $pausedKey = $this->editPausedCacheKey($messageId);
+        $accumulated = (int) Cache::get($pausedKey, 0) + $delta;
+        Cache::put($pausedKey, $accumulated, 3600);
     }
 
     /**
@@ -622,8 +752,7 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Limpa apenas as mensagens de uma conversa específica (mantendo o atendimento/protocolo preservado).
-     * Permitido exclusivamente para SUBFISCO e Administrador GIO.
+     * Opção de limpar conversa desativada para preservar o histórico oficial dos atendimentos.
      */
     public function clearConversation(Request $request, int $id): JsonResponse
     {
@@ -632,38 +761,9 @@ class ChatApiController extends Controller
             return $this->unauthorizedResponse();
         }
 
-        $conversation = Conversation::findOrFail($id);
-        if (!$ctx->canClearConversation() || !$ctx->canViewConversation($conversation)) {
-            return $this->forbiddenResponse(
-                'Acesso negado: apenas a SUBFISCO ou administradores do GIO podem limpar mensagens da conversa.'
-            );
-        }
-
-        $request->validate([
-            'mode' => 'nullable|string|in:messages',
-        ]);
-
-        $messageIds = Message::withTrashed()
-            ->where('conversation_id', $conversation->id)
-            ->pluck('id');
-
-        if ($messageIds->isNotEmpty()) {
-            MessageAttachment::whereIn('message_id', $messageIds)->delete();
-            Message::withTrashed()->where('conversation_id', $conversation->id)->forceDelete();
-        }
-
-        ConversationParticipant::where('conversation_id', $conversation->id)->delete();
-        $conversation->touch();
-        $freshConversation = $conversation->fresh(['messages' => fn ($q) => $q->orderByDesc('id'), 'participants']);
-
-        return response()->json([
-            'mode' => 'messages',
-            'deleted' => false,
-            'conversation_id' => $conversation->id,
-            'conversation' => $this->serializeConversation($freshConversation, $ctx),
-            'messages' => [],
-            'counts' => $this->sectorCounts($ctx),
-        ]);
+        return $this->forbiddenResponse(
+            'A opção de limpar conversa foi desativada para preservar o histórico oficial dos atendimentos.'
+        );
     }
 
     /**
@@ -1064,8 +1164,10 @@ class ChatApiController extends Controller
         ];
     }
 
-    protected function serializeMessage(Message $m): array
+    protected function serializeMessage(Message $m, ?GioAccessContext $ctx = null): array
     {
+        $window = $this->getRemainingEditWindow($m, $ctx?->userId);
+
         return [
             'id' => $m->id,
             'conversation_id' => $m->conversation_id,
@@ -1076,6 +1178,8 @@ class ChatApiController extends Controller
             'created_at' => $m->created_at?->toIso8601String(),
             'edited_at' => $m->edited_at?->toIso8601String(),
             'is_edited' => $m->edited_at !== null,
+            'edit_remaining_seconds' => $window['remaining'],
+            'edit_paused' => $window['paused'],
             'time' => $m->created_at?->format('H:i'),
             'date_time' => $m->created_at?->format('d/m/Y H:i'),
             'attachments' => $m->attachments->map(fn (MessageAttachment $a) => [
