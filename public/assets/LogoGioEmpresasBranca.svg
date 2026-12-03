@@ -1,11 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 474 124" fill="none" role="img" aria-label="GIO Empresas — Chat">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 434 116" fill="none" role="img" aria-label="GIO EMP — GIO Empresas">
   <defs>
-    <linearGradient id="wordGioOrangeDark" x1="12%" y1="10%" x2="88%" y2="90%">
-      <stop offset="0%" stop-color="#ffa71a" />
-      <stop offset="55%" stop-color="#ff7a00" />
-      <stop offset="100%" stop-color="#ea580c" />
-    </linearGradient>
-    <mask id="wordOrangeMaskDark">
+    <mask id="empOrangeBubbleMaskDark">
       <rect width="200" height="200" fill="white" />
       <path
         d="M 68 80 H 106 A 14 14 0 0 1 120 94 V 114 A 14 14 0 0 1 106 128 H 72 L 59 136 L 60.5 125.8 A 14 14 0 0 1 54 114 V 94 A 14 14 0 0 1 68 80 Z"
@@ -15,7 +10,7 @@
         stroke-linejoin="round"
       />
     </mask>
-    <mask id="wordBlueDotsMaskDark">
+    <mask id="empBlueDotsMaskDark">
       <rect width="200" height="200" fill="white" />
       <circle cx="71" cy="104" r="5" fill="black" />
       <circle cx="87" cy="104" r="5" fill="black" />
@@ -25,64 +20,46 @@
 
   <!-- Letra G branca no desenho geométrico oficial do GIO -->
   <path
-    d="M 95.8 28.6 A 52 52 0 1 0 104 82 V 54 H 64 L 54 71 H 87 V 78.25 A 35 35 0 1 1 82.8 39.5 Z"
+    d="M 95.8 24.6 A 52 52 0 1 0 104 78 V 50 H 64 L 54 67 H 87 V 74.25 A 35 35 0 1 1 82.8 35.5 Z"
     fill="#ffffff"
   />
 
   <!-- Letra I branca oficial do GIO -->
-  <rect x="117" y="12" width="18" height="100" fill="#ffffff" />
+  <rect x="117" y="8" width="18" height="100" fill="#ffffff" />
 
-  <!-- Letra O branca com balões de chat (balão traseiro em laranja GIO) -->
-  <g transform="translate(139, 3) scale(0.59)">
+  <!-- Letra O branca com balões de diálogo (monocromático padrão modo escuro GIO FIN) -->
+  <g transform="translate(139, -1) scale(0.59)">
     <circle cx="100" cy="100" r="75" stroke="#ffffff" stroke-width="27" />
     <path
       d="M 97 58 H 131 A 13 13 0 0 1 144 71 V 89 A 13 13 0 0 1 139.2 99.2 L 144 111 L 128 102 H 97 A 13 13 0 0 1 84 89 V 71 A 13 13 0 0 1 97 58 Z"
-      fill="url(#wordGioOrangeDark)"
-      mask="url(#wordOrangeMaskDark)"
+      fill="#ffffff"
+      fill-opacity="0.86"
+      mask="url(#empOrangeBubbleMaskDark)"
     />
     <path
       d="M 68 80 H 106 A 14 14 0 0 1 120 94 V 114 A 14 14 0 0 1 106 128 H 72 L 59 136 L 60.5 125.8 A 14 14 0 0 1 54 114 V 94 A 14 14 0 0 1 68 80 Z"
       fill="#ffffff"
-      mask="url(#wordBlueDotsMaskDark)"
+      mask="url(#empBlueDotsMaskDark)"
     />
   </g>
 
-  <!-- Separador vertical institucional -->
-  <rect x="263" y="24" width="2" height="76" rx="1" fill="#ffffff" fill-opacity="0.28" />
-
-  <!-- Assinatura EMPRESAS + selo CHAT -->
-  <text
-    x="278"
-    y="59"
-    fill="#ffffff"
-    font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
-    font-size="33"
-    font-weight="800"
-    letter-spacing="-0.6"
-  >EMPRESAS</text>
-
-  <rect x="278" y="72" width="84" height="26" rx="13" fill="url(#wordGioOrangeDark)" />
+  <!-- Sigla EMP monocromática branca (padrão modo escuro GIO FIN) -->
+  <!-- Letra E -->
   <path
-    d="M 291 79.5 H 301 A 3 3 0 0 1 304 82.5 V 87.5 A 3 3 0 0 1 301 90.5 H 294.5 L 290.5 93.5 L 291.5 90.5 H 291 A 3 3 0 0 1 288 87.5 V 82.5 A 3 3 0 0 1 291 79.5 Z"
+    d="M 272 50 H 310 V 61 H 283.5 V 73.5 H 306 V 84.5 H 283.5 V 97 H 310 V 108 H 272 Z"
     fill="#ffffff"
   />
-  <text
-    x="310"
-    y="89.5"
-    fill="#ffffff"
-    font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
-    font-size="13.5"
-    font-weight="800"
-    letter-spacing="1.2"
-  >CHAT</text>
 
-  <text
-    x="372"
-    y="89.5"
-    fill="#bae6fd"
-    font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif"
-    font-size="13.5"
-    font-weight="700"
-    letter-spacing="1.3"
-  >SEIOP</text>
+  <!-- Letra M -->
+  <path
+    d="M 324 108 V 50 H 336.5 L 350 83 L 363.5 50 H 376 V 108 H 365 V 70 L 354.5 96 H 345.5 L 335 70 V 108 Z"
+    fill="#ffffff"
+  />
+
+  <!-- Letra P -->
+  <path
+    fill-rule="evenodd"
+    d="M 390 50 H 409.5 A 18.5 18.5 0 0 1 409.5 87 H 401.5 V 108 H 390 Z M 401.5 60.5 V 76.5 H 409 A 8 8 0 0 0 409 60.5 Z"
+    fill="#ffffff"
+  />
 </svg>

@@ -115,14 +115,14 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
               className="flex min-w-0 flex-1 items-center px-1.5 text-left cursor-pointer"
             >
               <img
-                src="/assets/LogoGioEmpresas.svg"
-                alt="GIO Empresas — Chat"
-                className="block h-11 w-auto max-w-full object-contain dark:hidden"
+                src="/assets/LogoGioEmpresas.svg?v=2"
+                alt="GIO EMP — GIO Empresas"
+                className="block h-10 w-auto max-w-full object-contain dark:hidden"
               />
               <img
-                src="/assets/LogoGioEmpresasBranca.svg"
-                alt="GIO Empresas — Chat"
-                className="hidden h-11 w-auto max-w-full object-contain dark:block"
+                src="/assets/LogoGioEmpresasBranca.svg?v=2"
+                alt="GIO EMP — GIO Empresas"
+                className="hidden h-10 w-auto max-w-full object-contain dark:block"
               />
             </button>
           )}
