@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { chatApi, extractApiError } from '@/api/chatApi';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import type {
@@ -7,6 +7,14 @@ import type {
   GioProject,
   PreselectedCompanyPayload,
 } from '@/types';
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 const SUBJECT_OPTIONS: SelectOption[] = [
   { value: 'Dúvida sobre Medição / Pagamento', label: 'Dúvida sobre Medição / Pagamento' },
@@ -68,12 +76,26 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   }, []);
 
   const [companySearch, setCompanySearch] = useState('');
-  const [gioCompanies, setGioCompanies] = useState<GioCompany[]>([]);
+  const [allGioCompanies, setAllGioCompanies] = useState<GioCompany[]>([]);
+  const [totalGioCompanies, setTotalGioCompanies] = useState(0);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const companyFieldRef = useRef<HTMLDivElement>(null);
 
   const [companyProjects, setCompanyProjects] = useState<GioProject[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
+
+  // Fecha o dropdown ao clicar fora do campo de empresa
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (companyFieldRef.current && !companyFieldRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [dropdownOpen]);
 
   // Inicializa campos respeitando o bloqueio de perfil Empresa
   useEffect(() => {
@@ -118,26 +140,49 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     }
   }, [open, preselected, isEmpresaProfile, access?.empresa]);
 
-  // Busca empresas no GIO (apenas para SUBFISCO / Admin; empresas nunca consultam outras empresas)
+  // Carrega TODAS as empresas cadastradas no GIO ao abrir o modal (apenas SUBFISCO / Admin)
   useEffect(() => {
     if (!open || isEmpresaProfile) {
-      setGioCompanies([]);
+      setAllGioCompanies([]);
+      setTotalGioCompanies(0);
       return;
     }
-    const timer = window.setTimeout(async () => {
+    let active = true;
+    const loadAllCompanies = async () => {
       try {
         setLoadingCompanies(true);
-        const res = await chatApi.listGioCompanies(companySearch, 1, 15);
-        setGioCompanies(res.data);
+        const res = await chatApi.listGioCompanies('', 1, 500);
+        if (!active) return;
+        setAllGioCompanies(res.data);
+        setTotalGioCompanies(res.total);
       } catch {
-        setGioCompanies([]);
+        if (!active) return;
+        setAllGioCompanies([]);
+        setTotalGioCompanies(0);
       } finally {
-        setLoadingCompanies(false);
+        if (active) setLoadingCompanies(false);
       }
-    }, 220);
+    };
+    void loadAllCompanies();
+    return () => {
+      active = false;
+    };
+  }, [open, isEmpresaProfile]);
 
-    return () => window.clearTimeout(timer);
-  }, [companySearch, open, isEmpresaProfile]);
+  // Filtro instantâneo sem acento sobre TODAS as empresas cadastradas no GIO (razão social, CNPJ ou município)
+  const filteredCompanies = useMemo(() => {
+    const q = normalizeSearch(companySearch);
+    if (!q) return allGioCompanies;
+    const qDigits = q.replace(/\D+/g, '');
+    return allGioCompanies.filter((emp) => {
+      if (normalizeSearch(emp.nome_empresa).includes(q)) return true;
+      if (qDigits !== '' && (emp.cnpj_raw ?? emp.cnpj).replace(/\D+/g, '').includes(qDigits)) {
+        return true;
+      }
+      if (emp.cnpj.toLowerCase().includes(q)) return true;
+      return emp.municipios.some((m) => normalizeSearch(m).includes(q));
+    });
+  }, [allGioCompanies, companySearch]);
 
   // Carrega obras reais vinculadas à empresa selecionada (ou da própria empresa autenticada)
   useEffect(() => {
@@ -316,15 +361,19 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
               </p>
             </div>
           ) : (
-            <div className="relative">
+            <div className="relative" ref={companyFieldRef}>
               <label className="mb-1 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
                 <span>Empresa Cadastrada no GIO (Razão Social ou CNPJ) *</span>
-                {loadingCompanies && (
+                {loadingCompanies ? (
                   <span className="text-[10px] font-medium text-[#005a92] dark:text-sky-400">
                     <i className="bi bi-arrow-repeat mr-1 animate-spin" />
                     Consultando GIO…
                   </span>
-                )}
+                ) : totalGioCompanies > 0 ? (
+                  <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                    {totalGioCompanies} disponíveis
+                  </span>
+                ) : null}
               </label>
               <input
                 type="text"
@@ -356,32 +405,38 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
                 </p>
               )}
 
-              {dropdownOpen && gioCompanies.length > 0 && (
-                <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-2xl ring-1 ring-black/10">
-                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Empresas cadastradas no GIO (db_sgo_homo)
+              {dropdownOpen && !loadingCompanies && allGioCompanies.length > 0 && (
+                <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-slate-900 shadow-2xl ring-1 ring-black/10">
+                  <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/95 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 backdrop-blur-xs">
+                    Empresas cadastradas no GIO ({filteredCompanies.length} de {allGioCompanies.length})
                   </div>
-                  {gioCompanies.map((emp) => (
-                    <button
-                      key={emp.id_empresa}
-                      type="button"
-                      onClick={() => selectGioCompany(emp)}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-sky-50 cursor-pointer"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-slate-900">
-                          {emp.nome_empresa}
-                        </p>
-                        <p className="font-mono text-[10px] text-slate-600">
-                          CNPJ: {emp.cnpj}
-                          {emp.municipios.length > 0 ? ` · ${emp.municipios[0]}` : ''}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92]">
-                        {emp.total_obras} {emp.total_obras === 1 ? 'obra' : 'obras'}
-                      </span>
-                    </button>
-                  ))}
+                  {filteredCompanies.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-slate-500">
+                      Nenhuma empresa encontrada para “{companySearch}”.
+                    </div>
+                  ) : (
+                    filteredCompanies.map((emp) => (
+                      <button
+                        key={emp.id_empresa}
+                        type="button"
+                        onClick={() => selectGioCompany(emp)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-sky-50 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-slate-900">
+                            {emp.nome_empresa}
+                          </p>
+                          <p className="font-mono text-[10px] text-slate-600">
+                            CNPJ: {emp.cnpj}
+                            {emp.municipios.length > 0 ? ` · ${emp.municipios[0]}` : ''}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92]">
+                          {emp.total_obras} {emp.total_obras === 1 ? 'obra' : 'obras'}
+                        </span>
+                      </button>
+                    ))
+                  )}
                 </div>
               )}
             </div>

@@ -946,7 +946,7 @@ class ChatApiController extends Controller
 
         $search = (string) $request->query('q', '');
         $page = max(1, (int) $request->query('page', 1));
-        $perPage = min(100, max(6, (int) $request->query('per_page', 24)));
+        $perPage = min(500, max(6, (int) $request->query('per_page', 24)));
 
         return response()->json($this->gioService->listCompanies($search, $page, $perPage));
     }

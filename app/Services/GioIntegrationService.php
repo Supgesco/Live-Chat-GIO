@@ -328,7 +328,7 @@ class GioIntegrationService
     {
         $search = trim($search);
         $page = max(1, $page);
-        $perPage = min(100, max(6, $perPage));
+        $perPage = min(500, max(6, $perPage));
 
         $db = $this->checkDatabaseStatus();
         if (!$db['connected']) {

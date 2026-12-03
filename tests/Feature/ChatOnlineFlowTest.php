@@ -385,10 +385,13 @@ class ChatOnlineFlowTest extends TestCase
 
     public function test_limpar_conversa_e_exclusao_em_massa_estao_desativados_e_subfisco_acessa_gio(): void
     {
-        // SUBFISCO acessa empresas e obras paginadas
-        $empRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/companies');
+        // SUBFISCO acessa empresas e obras paginadas (suporta per_page=500 para exibir todo o catálogo no modal)
+        $empRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/companies?per_page=500');
         $empRes->assertStatus(200);
         $empRes->assertJsonStructure(['data', 'total', 'page', 'per_page', 'last_page', 'connected']);
+        if ($empRes->json('connected') && $empRes->json('total') > 0) {
+            $this->assertCount(min(500, (int) $empRes->json('total')), $empRes->json('data'));
+        }
 
         $projRes = $this->withHeaders(['X-GIO-Sim-Profile' => 'subfisco'])->getJson('/api/v1/gio/projects');
         $projRes->assertStatus(200);
