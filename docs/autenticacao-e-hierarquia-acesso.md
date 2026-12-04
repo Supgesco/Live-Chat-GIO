@@ -1,0 +1,40 @@
+# Autenticação e Hierarquia de Acesso
+
+Documentação técnica e funcional da resolução de identidade, controle de acesso e isolamento de dados (`GioAccessService` e `GioAccessContext`).
+
+---
+
+## 1. Para que serve / Por que existe
+
+O GIO Empresas é uma aplicação avulsa do Ecossistema GIO, mas aplica **o mesmo filtro de restrição e hierarquia do portal base (`sgo`)**. O objetivo é garantir que empresas contratadas nunca vejam dados de outras empresas e que servidores internos vejam apenas as filas e obras permitidas ao seu papel.
+
+### Ordem de Resolução da Sessão (`GioAccessService::resolve`)
+1. **Token Sanctum do Portal Base GIO (`Authorization: Bearer {token}` ou `?token=...`):**
+   - No front-end (`web/src/api/chatApi.ts`), `captureRedirectToken()` captura `?token=` na URL de redirecionamento, salva em `sessionStorage` (`token`) e limpa o parâmetro da URL.
+   - O back-end valida o token diretamente na tabela `personal_access_tokens` do PostgreSQL do GIO (`db_sgo_homo`, somente leitura) e exige `users.is_active = true`.
+   - **Impersonation (`X-Simular-Usuario-Id`):** aceito exclusivamente quando o token real pertence a um `administrador_sistema` ativo (fora de produção).
+   - **Fallback API:** se o banco `db_sgo_homo` estiver inacessível, consulta `GET {GIO_API_URL}/eu/acesso` com timeout curto (`GIO_API_TIMEOUT`, máx. 3s).
+2. **Simulação Local (`GIO_ACCESS_SIMULATION=true`):**
+   - Habilitada apenas em desenvolvimento/homologação quando não há token Sanctum.
+   - Lê os headers `X-GIO-Sim-Profile` e `X-GIO-Sim-Empresa-Id` (ou query params `sim_profile` / `sim_empresa_id` no download de anexos).
+3. **Sem Sessão Válida (`GIO_ACCESS_SIMULATION=false` e sem token):**
+   - Retorna contexto não autenticado (`authenticated = false`) e a API responde `401 Unauthorized` com `login_url` para o portal base do GIO.
+
+---
+
+## 2. Perfis e Regras de Acesso
+
+| Perfil (`profile`) | Origem no GIO | Escopo de Conversas | Permissões Principais |
+| :--- | :--- | :--- | :--- |
+| **`admin`** | `usuario_papel_global = administrador_sistema` (ativo) | Todas as filas e setores | Acesso irrestrito: abre chat para qualquer empresa, responde, encaminha, conclui, acessa diretório de empresas/obras e gerencia a **Lixeira**. |
+| **`auditor`** | `usuario_papel_global = auditor_geral` | Todas as filas e setores | **Somente leitura** (`read_only = true`): visualiza chats, diretório de empresas e obras; bloqueado para enviar, encaminhar ou concluir (`403`). |
+| **`subfisco`** | Estrutura/grupo da SUBFISCO | Todas as filas e setores | Porta de entrada: abre chat para qualquer empresa, responde, encaminha para setores, conclui, vê diretório de empresas e obras. Sem acesso à Lixeira. |
+| **`setor`** | Grupos setoriais (`financas`, `projetos`, `juridico`, `protocolo`) | Apenas conversas onde `current_sector` está em `allowed_sectors` | Responde, encaminha entre setores, conclui atendimentos e vê obras (não vê diretório de empresas nem abre novos chats). |
+| **`empresa`** | Vínculo em `empresa.id_usuario` | **Isolamento estrito:** apenas conversas com `gio_empresa_id === empresaId` | Abre atendimentos apenas para a própria empresa (e obras vinculadas a ela no GIO), envia mensagens/anexos e acompanha histórico. Não encaminha nem conclui. |
+| **`consulta`** | `grupo_membro.role = consulta` | Conforme setor/escopo | **Somente leitura** (`read_only = true`): não envia mensagens, não abre chat, não encaminha e não conclui. |
+
+### Regras de Segurança Aplicadas no Servidor
+- **Isolamento SQL (`GioAccessContext::applyConversationScope`):** aplicado diretamente nas queries de listagem e busca de atendimentos ativos vinculados a obras.
+- **Trava de Empresa na Abertura (`companyIntake`):** quando o usuário é `empresa`, o servidor ignora `gio_empresa_id`, `company_name` e `cnpj` enviados no payload e força os dados da empresa autenticada. Se informar `obra_id`, valida via `projectBelongsToCompany()` se a obra pertence à empresa (`403` caso contrário).
+- **Trava de Remetente (`sendMessage`):** empresas sempre gravam `user_id = 999`; servidores sempre gravam `user_id = 1`. O campo `as_company` não permite falsificação de papel.
+- **Lixeira Exclusiva de Admin:** `can_delete_inactive_conversation` e `can_view_trash` retornam `true` somente para `isAdmin()`.
