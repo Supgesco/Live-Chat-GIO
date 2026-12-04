@@ -28,14 +28,20 @@ Aplicação avulsa do **Ecossistema GIO** para atendimento online entre **todas 
 
 ---
 
+## 📁 Estrutura do Projeto
+
+- `api/` — Back-end **Laravel 13 (PHP 8.5+)** servindo a API REST (`/api/v1/*`) e o download seguro de anexos (`/atendimento/anexo/{id}`).
+- `web/` — Front-end **React 19 + TypeScript + Tailwind CSS v4 + Vite 8** (com assets estáticos em `web/public/`).
+
+---
+
 ## 🛠️ Como Executar
 
-```bash
-git clone https://github.com/Supgesco/Live-Chat-GIO.git
-cd Live-Chat-GIO
+### 1. Back-end (`api/`)
 
+```bash
+cd api
 composer install
-npm install
 
 cp .env.example .env
 php artisan key:generate
@@ -43,8 +49,28 @@ php artisan storage:link
 php artisan migrate
 php artisan db:seed
 
-npm run build
-php artisan serve --port=8005
+# Para desenvolvimento local sem token Sanctum do portal GIO:
+# defina GIO_ACCESS_SIMULATION=true no api/.env
+
+php artisan serve
 ```
 
-Acesse: `http://127.0.0.1:8005`
+### 2. Front-end (`web/`)
+
+Em outro terminal:
+
+```bash
+cd web
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Acesse: `http://localhost:5174` (o Vite faz proxy automático de `/api` e `/atendimento` para `http://127.0.0.1:8005`).
+
+Para gerar o build de produção do front-end (`web/dist/`):
+
+```bash
+cd web
+npm run build
+```

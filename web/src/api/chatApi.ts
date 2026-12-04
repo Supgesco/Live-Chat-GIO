@@ -106,25 +106,28 @@ export function extractApiError(err: unknown, fallback = 'Não foi possível con
   return fallback;
 }
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 /**
  * Monta URL autenticada de anexo (preservando token ou simulação ativa).
  */
 export function buildAttachmentUrl(baseUrl: string): string {
   const token = getGioToken();
   const sim = loadSimulationState();
-  const sep = baseUrl.includes('?') ? '&' : '?';
+  const resolvedBase = /^https?:\/\//i.test(baseUrl) ? baseUrl : `${API_ORIGIN}${baseUrl}`;
+  const sep = resolvedBase.includes('?') ? '&' : '?';
   if (token) {
-    return `${baseUrl}${sep}token=${encodeURIComponent(token)}`;
+    return `${resolvedBase}${sep}token=${encodeURIComponent(token)}`;
   }
   const params = new URLSearchParams({ sim_profile: sim.profile });
   if (sim.profile === 'empresa' && sim.empresaId) {
     params.set('sim_empresa_id', String(sim.empresaId));
   }
-  return `${baseUrl}${sep}${params.toString()}`;
+  return `${resolvedBase}${sep}${params.toString()}`;
 }
 
 const http = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${API_ORIGIN}/api/v1`,
   headers: {
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
