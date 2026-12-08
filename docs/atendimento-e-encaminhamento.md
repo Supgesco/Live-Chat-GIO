@@ -49,6 +49,7 @@ Substituir tratativas informais sobre obras e contratos por um canal único com 
      ```
   2. Atualiza `current_sector` para o setor destino e `status` para `'encaminhado'`.
   3. Grava uma mensagem de auditoria (`user_id = 0`, `author_role = 'Auditoria SEIOP'`) na linha do tempo do chat.
+- **Visibilidade do Motivo (`canViewForwardingReason`):** o motivo/justificativa do encaminhamento (`reason` em `forwarding_history` e linha `Motivo: ...` na mensagem de auditoria e em `last_message`) é exibido **exclusivamente** para **Administradores do Sistema** e para o **setor responsável pelo destino** da transferência. Empresas, perfis somente leitura e demais setores visualizam apenas o registro de transferência entre setores, sem acesso ao motivo interno.
 - **Visibilidade da Empresa:** após o encaminhamento, a empresa continua acompanhando o mesmo atendimento (`gio_empresa_id` permanece vinculado), porém o atendimento passa a aparecer na fila do setor destino.
 
 ### 2.3 Agendamento de Vistoria Técnica (`ModalAgendarVistoria`)

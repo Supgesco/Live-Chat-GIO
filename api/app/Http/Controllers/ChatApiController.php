@@ -173,7 +173,7 @@ class ChatApiController extends Controller
 
         return response()->json([
             'conversation' => $this->serializeConversation($conversation, $ctx),
-            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m, $ctx))->values(),
+            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m, $ctx, $conversation))->values(),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -701,7 +701,7 @@ class ChatApiController extends Controller
 
         return response()->json([
             'conversation' => $this->serializeConversation($freshConversation, $ctx),
-            'audit_message' => $this->serializeMessage($auditMsg),
+            'audit_message' => $this->serializeMessage($auditMsg, $ctx, $freshConversation),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -752,7 +752,7 @@ class ChatApiController extends Controller
 
         return response()->json([
             'conversation' => $this->serializeConversation($freshConversation, $ctx),
-            'audit_message' => $this->serializeMessage($auditMsg),
+            'audit_message' => $this->serializeMessage($auditMsg, $ctx, $freshConversation),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -817,7 +817,7 @@ class ChatApiController extends Controller
         return response()->json([
             'restored' => true,
             'conversation' => $this->serializeConversation($freshConversation, $ctx),
-            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m, $ctx))->values(),
+            'messages' => $messages->map(fn (Message $m) => $this->serializeMessage($m, $ctx, $freshConversation))->values(),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -1374,6 +1374,84 @@ class ChatApiController extends Controller
         return ['eligible' => false, 'reason' => null];
     }
 
+    /**
+     * Identifica o setor destino de uma mensagem de auditoria de transferência.
+     */
+    protected function resolveForwardingAuditTargetSector(Message $m, ?Conversation $conversation = null): ?string
+    {
+        if ((int) $m->user_id !== 0) {
+            return null;
+        }
+
+        $content = (string) $m->content;
+        if (!preg_match('/Atendimento transferido\b/i', $content)) {
+            return null;
+        }
+
+        $firstLine = strtok($content, "\r\n") ?: $content;
+        $lowerLine = mb_strtolower($firstLine);
+
+        foreach (self::SECTORS as $key => $info) {
+            $nomeLower = mb_strtolower($info['nome']);
+            if (
+                str_contains($lowerLine, "para {$nomeLower}") ||
+                str_contains($lowerLine, "para o setor {$key}") ||
+                str_contains($lowerLine, "para {$key}")
+            ) {
+                return $key;
+            }
+        }
+
+        return $conversation?->current_sector ? strtolower((string) $conversation->current_sector) : null;
+    }
+
+    /**
+     * Oculta a linha "Motivo: ..." nas mensagens de transferência para empresas e setores não responsáveis.
+     */
+    protected function sanitizeMessageContent(
+        Message $m,
+        ?GioAccessContext $ctx = null,
+        ?Conversation $conversation = null
+    ): string {
+        $content = (string) $m->content;
+        $targetSector = $this->resolveForwardingAuditTargetSector($m, $conversation);
+
+        if ($targetSector === null) {
+            return $content;
+        }
+
+        if ($ctx !== null && $ctx->canViewForwardingReason($targetSector)) {
+            return $content;
+        }
+
+        $cleaned = preg_replace('/\r?\n\s*Motivo:.*$/s', '', $content);
+
+        return trim($cleaned !== null ? $cleaned : $content);
+    }
+
+    /**
+     * Filtra o campo `reason` da trilha de encaminhamentos para aparecer apenas ao setor responsável e administradores.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function sanitizeForwardingHistory(Conversation $c, ?GioAccessContext $ctx = null): array
+    {
+        $rawHistory = is_array($c->forwarding_history) ? $c->forwarding_history : [];
+
+        return array_values(array_map(function ($entry) use ($c, $ctx) {
+            if (!is_array($entry)) {
+                return $entry;
+            }
+
+            $targetSector = strtolower(trim((string) ($entry['to_sector'] ?? $c->current_sector ?? '')));
+            if ($ctx === null || !$ctx->canViewForwardingReason($targetSector)) {
+                $entry['reason'] = null;
+            }
+
+            return $entry;
+        }, $rawHistory));
+    }
+
     protected function serializeConversation(Conversation $c, ?GioAccessContext $ctx = null): array
     {
         $lastMessage = $c->relationLoaded('messages') ? $c->messages->first() : $c->messages()->orderByDesc('id')->first();
@@ -1398,7 +1476,7 @@ class ChatApiController extends Controller
             'current_sector' => $c->current_sector ?: 'subfisco',
             'status' => $c->status ?: 'triagem_subfisco',
             'processo_sei' => $c->processo_sei,
-            'forwarding_history' => $c->forwarding_history ?: [],
+            'forwarding_history' => $this->sanitizeForwardingHistory($c, $ctx),
             'unread_count' => ($ctx && !$isTrashed) ? $this->computeUnreadCount($c, $ctx) : 0,
             'awaiting_reply' => !$isTrashed && $this->isAwaitingReply($c),
             'is_trashed' => $isTrashed,
@@ -1410,15 +1488,18 @@ class ChatApiController extends Controller
             'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
             'updated_at' => $c->updated_at?->toIso8601String(),
             'last_message' => $lastMessage ? [
-                'content' => $lastMessage->content,
+                'content' => $this->sanitizeMessageContent($lastMessage, $ctx, $c),
                 'author_name' => $lastMessage->author_name,
                 'time' => $lastMessage->created_at?->format('H:i'),
             ] : null,
         ];
     }
 
-    protected function serializeMessage(Message $m, ?GioAccessContext $ctx = null): array
-    {
+    protected function serializeMessage(
+        Message $m,
+        ?GioAccessContext $ctx = null,
+        ?Conversation $conversation = null
+    ): array {
         $window = $this->getRemainingEditWindow($m, $ctx?->userId);
 
         return [
@@ -1427,7 +1508,7 @@ class ChatApiController extends Controller
             'user_id' => (int) $m->user_id,
             'author_name' => $m->author_name,
             'author_role' => $m->author_role,
-            'content' => $m->content,
+            'content' => $this->sanitizeMessageContent($m, $ctx, $conversation),
             'created_at' => $m->created_at?->toIso8601String(),
             'edited_at' => $m->edited_at?->toIso8601String(),
             'is_edited' => $m->edited_at !== null,

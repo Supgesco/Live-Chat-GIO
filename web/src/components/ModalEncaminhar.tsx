@@ -145,6 +145,10 @@ export const ModalEncaminhar: React.FC<ModalEncaminharProps> = ({
               placeholder="Fundamente tecnicamente o motivo do encaminhamento para o setor destino…"
               className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
             />
+            <p className="mt-1.5 flex items-center gap-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+              <i className="bi bi-eye-slash shrink-0 text-[#005a92] dark:text-sky-400" />
+              <span>Visível apenas para o setor responsável e administradores (oculto para a empresa).</span>
+            </p>
           </div>
 
           <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-gray-800">

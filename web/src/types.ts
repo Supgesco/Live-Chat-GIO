@@ -108,7 +108,7 @@ export interface ForwardingRecord {
   to_sector: SectorKey;
   date_time: string;
   attendant_name: string;
-  reason: string;
+  reason: string | null;
 }
 
 export interface Conversation {

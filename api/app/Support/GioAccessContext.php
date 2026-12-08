@@ -182,6 +182,42 @@ class GioAccessContext
         return $this->isAdmin();
     }
 
+    /**
+     * Motivo de transferência de atendimento é visível APENAS para:
+     * - Administradores do Sistema (ativos);
+     * - Servidores do setor responsável pelo destino/atendimento.
+     * Empresas, perfis somente leitura e setores não responsáveis NÃO visualizam o motivo.
+     */
+    public function canViewForwardingReason(string $responsibleSector): bool
+    {
+        if (!$this->authenticated || !$this->isActive) {
+            return false;
+        }
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isEmpresa() || $this->isAuditor() || $this->isReadOnly()) {
+            return false;
+        }
+
+        $sector = strtolower(trim($responsibleSector));
+        if ($sector === '') {
+            return false;
+        }
+
+        if ($this->isSubfisco()) {
+            return $sector === 'subfisco';
+        }
+
+        if ($this->isSetor()) {
+            return in_array($sector, $this->allowedSectors, true);
+        }
+
+        return false;
+    }
+
     public function canViewCompaniesDirectory(): bool
     {
         return $this->isAdmin() || $this->isAuditor() || $this->isSubfisco();

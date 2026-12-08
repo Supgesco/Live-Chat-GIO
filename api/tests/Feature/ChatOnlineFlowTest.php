@@ -1067,4 +1067,92 @@ class ChatOnlineFlowTest extends TestCase
         $this->assertNotNull($afterMatched);
         $this->assertNull($afterMatched['active_conversation_id']);
     }
+
+    public function test_motivo_de_transferencia_aparece_apenas_para_setor_responsavel_e_admin_nunca_para_empresa(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersSubfisco = ['X-GIO-Sim-Profile' => 'subfisco'];
+        $headersFinancas = ['X-GIO-Sim-Profile' => 'financas'];
+        $headersAuditor = ['X-GIO-Sim-Profile' => 'auditor'];
+        $headersEmpresa = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        $conv = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Engenheiro • Medição',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-91001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        $motivoFinancas = 'Análise interna de glosa e conferência sigilosa de saldo SIAFE.';
+        $this->withHeaders($headersSubfisco)
+            ->postJson("/api/v1/chat/conversations/{$conv->id}/forward", [
+                'target_sector' => 'financas',
+                'reason' => $motivoFinancas,
+            ])
+            ->assertStatus(200);
+
+        // 1. ADMIN vê o motivo em messages, forwarding_history e last_message
+        $adminShow = $this->withHeaders($headersAdmin)->getJson("/api/v1/chat/conversations/{$conv->id}");
+        $adminShow->assertStatus(200);
+        $adminShow->assertJsonPath('conversation.forwarding_history.0.reason', $motivoFinancas);
+        $this->assertStringContainsString($motivoFinancas, (string) $adminShow->json('messages.0.content'));
+        $this->assertStringContainsString($motivoFinancas, (string) $adminShow->json('conversation.last_message.content'));
+
+        // 2. SETOR RESPONSÁVEL (Finanças) vê o motivo em messages, forwarding_history e last_message
+        $finShow = $this->withHeaders($headersFinancas)->getJson("/api/v1/chat/conversations/{$conv->id}");
+        $finShow->assertStatus(200);
+        $finShow->assertJsonPath('conversation.forwarding_history.0.reason', $motivoFinancas);
+        $this->assertStringContainsString($motivoFinancas, (string) $finShow->json('messages.0.content'));
+        $this->assertStringContainsString($motivoFinancas, (string) $finShow->json('conversation.last_message.content'));
+
+        // 3. EMPRESA NÃO vê o motivo em NENHUM campo (messages, last_message, forwarding_history nem listagem)
+        $empShow = $this->withHeaders($headersEmpresa)->getJson("/api/v1/chat/conversations/{$conv->id}");
+        $empShow->assertStatus(200);
+        $empShow->assertJsonPath('conversation.forwarding_history.0.reason', null);
+        $this->assertStringNotContainsString($motivoFinancas, (string) $empShow->json('messages.0.content'));
+        $this->assertStringNotContainsString('Motivo:', (string) $empShow->json('messages.0.content'));
+        $this->assertStringContainsString('Atendimento transferido pela SUBFISCO para Setor de Finanças.', (string) $empShow->json('messages.0.content'));
+        $this->assertStringNotContainsString($motivoFinancas, (string) $empShow->json('conversation.last_message.content'));
+
+        $empList = $this->withHeaders($headersEmpresa)->getJson('/api/v1/chat/conversations');
+        $empList->assertStatus(200);
+        $empList->assertJsonPath('conversations.0.forwarding_history.0.reason', null);
+        $this->assertStringNotContainsString($motivoFinancas, (string) $empList->json('conversations.0.last_message.content'));
+
+        // 4. Setor NÃO responsável (SUBFISCO após transferir para Finanças) e Auditor NÃO veem o motivo destinado a Finanças
+        foreach ([$headersSubfisco, $headersAuditor] as $otherHeaders) {
+            $otherShow = $this->withHeaders($otherHeaders)->getJson("/api/v1/chat/conversations/{$conv->id}");
+            $otherShow->assertStatus(200);
+            $otherShow->assertJsonPath('conversation.forwarding_history.0.reason', null);
+            $this->assertStringNotContainsString($motivoFinancas, (string) $otherShow->json('messages.0.content'));
+            $this->assertStringNotContainsString('Motivo:', (string) $otherShow->json('messages.0.content'));
+        }
+
+        // 5. Finanças devolve para SUBFISCO -> agora SUBFISCO é o setor responsável desse encaminhamento e vê o novo motivo; Empresa continua sem ver
+        $motivoRetorno = 'Necessária vistoria complementar no canteiro antes da liquidação.';
+        $this->withHeaders($headersFinancas)
+            ->postJson("/api/v1/chat/conversations/{$conv->id}/forward", [
+                'target_sector' => 'subfisco',
+                'reason' => $motivoRetorno,
+            ])
+            ->assertStatus(200);
+
+        $subShow = $this->withHeaders($headersSubfisco)->getJson("/api/v1/chat/conversations/{$conv->id}");
+        $subShow->assertStatus(200);
+        $subShow->assertJsonPath('conversation.forwarding_history.0.reason', null);
+        $subShow->assertJsonPath('conversation.forwarding_history.1.reason', $motivoRetorno);
+        $this->assertStringNotContainsString($motivoFinancas, (string) $subShow->json('messages.0.content'));
+        $this->assertStringContainsString($motivoRetorno, (string) $subShow->json('messages.1.content'));
+
+        $empShowAfter = $this->withHeaders($headersEmpresa)->getJson("/api/v1/chat/conversations/{$conv->id}");
+        $empShowAfter->assertStatus(200);
+        $empShowAfter->assertJsonPath('conversation.forwarding_history.1.reason', null);
+        $this->assertStringNotContainsString($motivoRetorno, (string) $empShowAfter->json('messages.1.content'));
+    }
 }

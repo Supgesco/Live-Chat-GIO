@@ -87,7 +87,9 @@ export const PrintMemoSeiop: React.FC<PrintMemoSeiopProps> = ({ conversation, me
                 <td className="border border-black/30 p-1.5">{enc.from_sector}</td>
                 <td className="border border-black/30 p-1.5">{enc.to_sector.toUpperCase()}</td>
                 <td className="border border-black/30 p-1.5">{enc.attendant_name}</td>
-                <td className="border border-black/30 p-1.5">{enc.reason}</td>
+                <td className="border border-black/30 p-1.5">
+                  {enc.reason || 'Encaminhamento registrado'}
+                </td>
               </tr>
             ))}
           </tbody>

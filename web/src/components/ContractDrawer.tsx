@@ -148,9 +148,11 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({ conversation, op
                   <span className="block truncate font-bold text-slate-800 dark:text-slate-100">
                     {dest.nome}
                   </span>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                    “{item.reason}”
-                  </p>
+                  {item.reason && (
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                      “{item.reason}”
+                    </p>
+                  )}
                   <span className="mt-1.5 block font-mono text-[9.5px] text-slate-400 dark:text-slate-500">
                     {item.date_time} · {item.attendant_name}
                   </span>
