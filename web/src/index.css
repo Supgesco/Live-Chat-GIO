@@ -355,6 +355,175 @@ select optgroup {
   scrollbar-color: #374151 #111827;
 }
 
+/* =============================================================================
+ * Mensagens com formatação HTML segura no Chat GIO Empresas (.chat-html)
+ * ========================================================================== */
+.chat-html {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-html p {
+  margin: 0.25rem 0;
+}
+
+.chat-html p:first-child,
+.chat-html h3:first-child,
+.chat-html h4:first-child,
+.chat-html ul:first-child,
+.chat-html ol:first-child,
+.chat-html blockquote:first-child,
+.chat-html pre:first-child {
+  margin-top: 0;
+}
+
+.chat-html p:last-child,
+.chat-html h3:last-child,
+.chat-html h4:last-child,
+.chat-html ul:last-child,
+.chat-html ol:last-child,
+.chat-html blockquote:last-child,
+.chat-html pre:last-child {
+  margin-bottom: 0;
+}
+
+.chat-html b,
+.chat-html strong {
+  font-weight: 700;
+}
+
+.chat-html i,
+.chat-html em {
+  font-style: italic;
+}
+
+.chat-html u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-html s,
+.chat-html del {
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.chat-html h3 {
+  margin: 0.35rem 0 0.2rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.chat-html h4 {
+  margin: 0.3rem 0 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.chat-html ul {
+  margin: 0.3rem 0;
+  padding-left: 1.25rem;
+  list-style-type: disc;
+  white-space: normal;
+}
+
+.chat-html ol {
+  margin: 0.3rem 0;
+  padding-left: 1.25rem;
+  list-style-type: decimal;
+  white-space: normal;
+}
+
+.chat-html li {
+  margin: 0.15rem 0;
+}
+
+.chat-html blockquote {
+  margin: 0.35rem 0;
+  padding: 0.25rem 0.65rem;
+  border-left: 3px solid #005a92;
+  background-color: rgba(0, 90, 146, 0.06);
+  border-radius: 0 0.5rem 0.5rem 0;
+  font-style: italic;
+}
+
+.dark .chat-html blockquote {
+  border-left-color: #38bdf8;
+  background-color: rgba(56, 189, 248, 0.1);
+}
+
+.chat-html code {
+  padding: 0.08rem 0.32rem;
+  border-radius: 0.35rem;
+  background-color: rgba(15, 23, 42, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+.dark .chat-html code {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.chat-html pre {
+  margin: 0.35rem 0;
+  padding: 0.5rem 0.65rem;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background-color: rgba(15, 23, 42, 0.07);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82em;
+  white-space: pre;
+}
+
+.dark .chat-html pre {
+  background-color: rgba(0, 0, 0, 0.32);
+}
+
+.chat-html pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.chat-html mark {
+  padding: 0.05rem 0.28rem;
+  border-radius: 0.25rem;
+  background-color: #fef08a;
+  color: #0f172a;
+}
+
+.chat-html a {
+  color: #005a92;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-html a:hover {
+  opacity: 0.85;
+}
+
+.dark .chat-html a {
+  color: #7dd3fc;
+}
+
+/* Ajustes de contraste em bolhas enviadas pelo usuário (fundo azul/verde escuro) */
+.chat-html-mine blockquote {
+  border-left-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.chat-html-mine code,
+.chat-html-mine pre {
+  background-color: rgba(0, 0, 0, 0.22);
+  color: #f8fafc;
+}
+
+.chat-html-mine a {
+  color: #e0f2fe;
+}
+
 /* Impressão Oficial SEIOP (Memorando de Atendimento) */
 @media print {
   .nao-imprimir {

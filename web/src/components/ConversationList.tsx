@@ -179,8 +179,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={
               isEmpresa
-                ? 'Buscar por protocolo, contrato ou SEI…'
-                : 'Buscar empresa, contrato ou SEI…'
+                ? 'Buscar por protocolo, contrato ou nº automático…'
+                : 'Buscar empresa, contrato ou nº automático…'
             }
             className="w-full rounded-xl border border-slate-200/80 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700/80 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:text-xs"
           />

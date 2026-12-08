@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ChatMessage, Conversation } from '@/types';
+import { containsHtmlMarkup, sanitizeChatHtml } from '@/utils/safeHtml';
 
 interface PrintMemoSeiopProps {
   conversation: Conversation | null;
@@ -52,7 +53,7 @@ export const PrintMemoSeiop: React.FC<PrintMemoSeiopProps> = ({ conversation, me
           <strong>Setor Atual Responsável:</strong> {conversation.current_sector.toUpperCase()}
         </p>
         <p>
-          <strong>Processo SEI / Contrato GIO:</strong> {conversation.processo_sei || 'Não informado'}
+          <strong>Contrato / Número Automático:</strong> {conversation.processo_sei || 'Não informado'}
         </p>
         <p>
           <strong>Representante / Assunto:</strong> {conversation.subtitle || 'Não informado'}
@@ -109,7 +110,14 @@ export const PrintMemoSeiop: React.FC<PrintMemoSeiopProps> = ({ conversation, me
                 </span>
                 <span className="font-mono text-slate-500">{msg.date_time}</span>
               </div>
-              <p className="whitespace-pre-wrap">{msg.content}</p>
+              {containsHtmlMarkup(msg.content) ? (
+                <div
+                  className="chat-html"
+                  dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(msg.content) }}
+                />
+              ) : (
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+              )}
             </div>
           ))}
         </div>

@@ -1,14 +1,21 @@
 import React, { useEffect } from 'react';
 import { getSectorStyle } from '@/constants/sectors';
-import type { Conversation } from '@/types';
+import type { Conversation, GioAccessContext } from '@/types';
 
 interface ContractDrawerProps {
+  access?: GioAccessContext | null;
   conversation: Conversation;
   open: boolean;
   onClose: () => void;
 }
 
-export const ContractDrawer: React.FC<ContractDrawerProps> = ({ conversation, open, onClose }) => {
+export const ContractDrawer: React.FC<ContractDrawerProps> = ({
+  access,
+  conversation,
+  open,
+  onClose,
+}) => {
+  const isEmpresa = access?.profile === 'empresa';
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -85,7 +92,7 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({ conversation, op
         {conversation.processo_sei && (
           <div className="border-t border-slate-100 pt-2 dark:border-gray-700">
             <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-              Processo SEI / Contrato
+              Contrato / Número Automático
             </span>
             <p className="mt-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
               {conversation.processo_sei}
@@ -93,7 +100,7 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({ conversation, op
           </div>
         )}
 
-        {conversation.portal_obra_url && (
+        {!isEmpresa && conversation.portal_obra_url && (
           <div className="border-t border-slate-100 pt-2.5 dark:border-gray-700">
             <a
               href={conversation.portal_obra_url}

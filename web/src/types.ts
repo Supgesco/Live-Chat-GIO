@@ -223,7 +223,7 @@ export interface GioProject {
   id_empresa?: number;
   nome_empresa?: string;
   cnpj?: string;
-  portal_obra_url: string;
+  portal_obra_url: string | null;
   active_conversation_id?: number | null;
   active_conversation_protocol?: string | null;
   active_conversation_sector?: SectorKey | null;

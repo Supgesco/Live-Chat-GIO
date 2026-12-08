@@ -74,7 +74,7 @@ class ChatService
             'type' => 'direta',
             'title' => $data['company_name'],
             'subtitle' => ($data['contact_person'] ?? 'Representante') . ' • ' . ($data['subject'] ?? 'Atendimento Online'),
-            'description' => 'CNPJ: ' . ($data['cnpj'] ?? 'Não informado') . ' | Processo SEI/Contrato: ' . ($data['processo_sei'] ?? 'Não informado'),
+            'description' => 'CNPJ: ' . ($data['cnpj'] ?? 'Não informado') . ' | Contrato/Nº Automático: ' . ($data['processo_sei'] ?? 'Não informado'),
             'protocol' => $protocol,
             'current_sector' => 'subfisco',
             'status' => 'triagem_subfisco',

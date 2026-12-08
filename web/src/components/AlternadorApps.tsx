@@ -46,6 +46,24 @@ export const AlternadorApps: React.FC<AlternadorAppsProps> = ({ apps }) => {
     atual: true,
   };
 
+  const hasOtherApps = apps.some((a) => !a.atual);
+
+  if (!hasOtherApps) {
+    return (
+      <div
+        title="GIO Empresas — Portal de Atendimento"
+        className="inline-flex h-[34px] min-h-[34px] shrink-0 select-none items-center gap-[8px] rounded-full border border-white/[0.24] bg-white/10 py-[2px] pl-[4px] pr-[10px] text-white backdrop-blur-[12px]"
+      >
+        <span className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full bg-white shadow-[0_1.5px_4px_rgba(0,0,0,0.18)]">
+          <img src={atual.icone} alt="" className="block h-[19px] w-[19px] object-contain" />
+        </span>
+        <span className="hidden whitespace-nowrap text-[13px] font-bold leading-none tracking-[0.01em] text-white sm:inline">
+          {atual.nome}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="relative" ref={menuRef}>
       <button

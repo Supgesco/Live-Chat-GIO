@@ -1155,4 +1155,102 @@ class ChatOnlineFlowTest extends TestCase
         $empShowAfter->assertJsonPath('conversation.forwarding_history.1.reason', null);
         $this->assertStringNotContainsString($motivoRetorno, (string) $empShowAfter->json('messages.1.content'));
     }
+
+    public function test_empresa_nao_recebe_links_do_gio_e_chat_suporta_formatacao_html_segura_sem_xss(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersEmpresa = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        // 1. Empresa NÃO recebe o app 'gio' no alternador nem URLs internas do portal GIO
+        $empBoot = $this->withHeaders($headersEmpresa)->getJson('/api/v1/chat/bootstrap');
+        $empBoot->assertStatus(200);
+        $empAppSlugs = collect($empBoot->json('ecosystem_apps'))->pluck('slug')->all();
+        $this->assertSame(['empresas'], $empAppSlugs);
+        $this->assertNotContains('gio', $empAppSlugs);
+        $this->assertSame('', (string) $empBoot->json('gio.portal_url'));
+
+        // Admin continua recebendo o portal GIO no alternador
+        $adminBoot = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/bootstrap');
+        $adminBoot->assertStatus(200);
+        $this->assertContains('gio', collect($adminBoot->json('ecosystem_apps'))->pluck('slug')->all());
+
+        // 2. Projetos da própria empresa vêm com portal_obra_url = null para perfil Empresa
+        $empProjectsRes = $this->withHeaders($headersEmpresa)->getJson('/api/v1/gio/companies/75/projects');
+        $empProjectsRes->assertStatus(200);
+        foreach ($empProjectsRes->json('projects', []) as $proj) {
+            $this->assertNull($proj['portal_obra_url']);
+        }
+
+        // 3. Conversa vinculada a obra: Empresa recebe portal_obra_url = null; Admin continua recebendo a URL da obra
+        $conv = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Engenheiro • Medição',
+            'obra_id' => 1234,
+            'gio_empresa_id' => 75,
+            'processo_sei' => '012/2025',
+            'protocol' => 'EMP-2026-92001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        $this->withHeaders($headersEmpresa)
+            ->getJson("/api/v1/chat/conversations/{$conv->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('conversation.portal_obra_url', null);
+
+        $adminConvRes = $this->withHeaders($headersAdmin)
+            ->getJson("/api/v1/chat/conversations/{$conv->id}")
+            ->assertStatus(200);
+        $this->assertStringContainsString('/projetos/1234', (string) $adminConvRes->json('conversation.portal_obra_url'));
+
+        // 4. Formatação HTML segura é preservada e XSS (<script>, onerror, javascript:) é removido
+        $htmlPayload = '<b>Medição 04</b><ul><li>Planilha <i>aprovada</i></li></ul>'
+            . '<a href="https://obras.rj.gov.br/doc" onclick="alert(1)">Documento</a> '
+            . '<a href="javascript:alert(2)">Link Malicioso</a>'
+            . '<script>alert("xss")</script><img src="x" onerror="alert(3)">';
+
+        $sendRes = $this->withHeaders($headersEmpresa)->postJson("/api/v1/chat/conversations/{$conv->id}/messages", [
+            'content' => $htmlPayload,
+        ]);
+        $sendRes->assertStatus(201);
+
+        $savedHtml = (string) $sendRes->json('message.content');
+        $msgId = (int) $sendRes->json('message.id');
+
+        $this->assertStringContainsString('<b>Medição 04</b>', $savedHtml);
+        $this->assertStringContainsString('<ul><li>Planilha <i>aprovada</i></li></ul>', $savedHtml);
+        $this->assertStringContainsString('href="https://obras.rj.gov.br/doc"', $savedHtml);
+        $this->assertStringContainsString('rel="noopener noreferrer"', $savedHtml);
+        $this->assertStringContainsString('target="_blank"', $savedHtml);
+        $this->assertStringNotContainsString('<script', $savedHtml);
+        $this->assertStringNotContainsString('<img', $savedHtml);
+        $this->assertStringNotContainsString('onclick', $savedHtml);
+        $this->assertStringNotContainsString('onerror', $savedHtml);
+        $this->assertStringNotContainsString('javascript:', $savedHtml);
+
+        // Prévia last_message.content na lista lateral é texto limpo sem tags HTML
+        $listRes = $this->withHeaders($headersEmpresa)->getJson('/api/v1/chat/conversations');
+        $listRes->assertStatus(200);
+        $preview = (string) $listRes->json('conversations.0.last_message.content');
+        $this->assertStringNotContainsString('<b>', $preview);
+        $this->assertStringNotContainsString('<ul>', $preview);
+        $this->assertStringContainsString('Medição 04', $preview);
+        $this->assertStringContainsString('Planilha aprovada', $preview);
+
+        // 5. Filtro de moderação bloqueia palavrão mesmo fragmentado por tags HTML (422)
+        $this->withHeaders($headersEmpresa)->postJson("/api/v1/chat/conversations/{$conv->id}/messages", [
+            'content' => '<b>p</b>o<i>rra</i> de atraso',
+        ])->assertStatus(422);
+
+        // 6. Edição (PATCH) também sanitiza HTML e bloqueia XSS
+        $editRes = $this->withHeaders($headersEmpresa)->patchJson("/api/v1/chat/conversations/{$conv->id}/messages/{$msgId}", [
+            'content' => '<u>Atualizado</u><script>evil()</script>',
+        ]);
+        $editRes->assertStatus(200);
+        $this->assertSame('<u>Atualizado</u>', (string) $editRes->json('message.content'));
+    }
 }

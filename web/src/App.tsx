@@ -601,6 +601,7 @@ export default function App() {
 
               {activeConversation && (
                 <ContractDrawer
+                  access={access}
                   conversation={activeConversation}
                   open={drawerOpen}
                   onClose={() => setDrawerOpen(false)}

@@ -272,48 +272,50 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                 </div>
               )}
 
-              {/* Status da conexão GIO */}
-              <div className="space-y-2 p-3.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#005a92] dark:text-sky-400">
-                    Integração GIO (SEIOP)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onRefreshGioStatus}
-                    className="rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-[#005a92] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    <i className="bi bi-arrow-clockwise mr-1" />
-                    Testar
-                  </button>
-                </div>
+              {/* Status da conexão GIO (restrito a servidores internos — empresas não acessam o portal GIO) */}
+              {!isEmpresa && (
+                <div className="space-y-2 p-3.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#005a92] dark:text-sky-400">
+                      Integração GIO (SEIOP)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onRefreshGioStatus}
+                      className="rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-[#005a92] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <i className="bi bi-arrow-clockwise mr-1" />
+                      Testar
+                    </button>
+                  </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
-                  <span className="font-semibold">Banco GIO ({gio?.database.database ?? 'db_sgo_homo'})</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      dbConnected
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                    }`}
-                  >
-                    {dbConnected ? 'Online' : 'Stand-by'}
-                  </span>
-                </div>
+                  <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
+                    <span className="font-semibold">Banco GIO ({gio?.database.database ?? 'db_sgo_homo'})</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        dbConnected
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                      }`}
+                    >
+                      {dbConnected ? 'Online' : 'Stand-by'}
+                    </span>
+                  </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
-                  <span className="font-semibold">Portal Base GIO</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      apiConnected
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                    }`}
-                  >
-                    {apiConnected ? 'Online' : 'Stand-by'}
-                  </span>
+                  <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
+                    <span className="font-semibold">Portal Base GIO</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        apiConnected
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                      }`}
+                    >
+                      {apiConnected ? 'Online' : 'Stand-by'}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { chatApi, extractApiError } from '@/api/chatApi';
+import { HtmlFormatToolbar } from '@/components/HtmlFormatToolbar';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import type {
   GioAccessContext,
@@ -7,6 +8,7 @@ import type {
   GioProject,
   PreselectedCompanyPayload,
 } from '@/types';
+import { sanitizeChatHtml } from '@/utils/safeHtml';
 
 function normalizeSearch(value: string): string {
   return value
@@ -50,6 +52,8 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   const [contactPerson, setContactPerson] = useState('');
   const [subject, setSubject] = useState('Dúvida sobre Medição / Pagamento');
   const [message, setMessage] = useState('');
+  const [htmlMode, setHtmlMode] = useState(false);
+  const [htmlPreview, setHtmlPreview] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -103,6 +107,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     setSubmitError(null);
     setMessageError(null);
     setCompanyError(null);
+    setHtmlPreview(false);
     setShaking(false);
 
     if (isEmpresaProfile && access?.empresa) {
@@ -287,6 +292,8 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
 
       await onSubmit(fd);
       setMessage('');
+      setHtmlMode(false);
+      setHtmlPreview(false);
       setContactPerson('');
       setFile(null);
       setSubmitError(null);
@@ -463,7 +470,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
                     label: `[${p.numero_contrato || `Obra #${p.id_obra}`}] ${
                       p.municipio ? `${p.municipio} — ` : ''
                     }${p.titulo}`,
-                    helper: p.processo_sei ? `SEI: ${p.processo_sei}` : undefined,
+                    helper: p.processo_sei ? `Nº automático: ${p.processo_sei}` : undefined,
                   })),
                 ]}
               />
@@ -488,13 +495,13 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
 
             <div className={isEmpresaProfile ? 'sm:col-span-2' : ''}>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Processo SEI / Contrato
+                Contrato / Número Automático
               </label>
               <input
                 type="text"
                 value={processoSei}
                 onChange={(e) => setProcessoSei(e.target.value)}
-                placeholder="Ex: SEI-330001/001275/2024"
+                placeholder="Ex: 012/2025 ou Nº automático"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
               />
             </div>
@@ -523,32 +530,87 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              {isEmpresaProfile
-                ? 'Mensagem Inicial para a SUBFISCO *'
-                : 'Mensagem Inicial do Atendente (SUBFISCO) *'}
-            </label>
-            <textarea
-              ref={messageInputRef}
-              rows={3}
-              value={message}
-              aria-invalid={Boolean(messageError)}
-              onChange={(e) => {
-                setMessage(e.target.value);
-                if (messageError) setMessageError(null);
-              }}
-              placeholder={
-                isEmpresaProfile
-                  ? 'Descreva a solicitação da empresa para a equipe da SUBFISCO…'
-                  : 'Escreva a mensagem inicial da equipe SUBFISCO para a empresa…'
-              }
-              className={[
-                'w-full resize-none rounded-xl border bg-slate-50 p-2.5 text-xs text-slate-900 placeholder-slate-400 transition focus:bg-white focus:outline-none dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:bg-gray-800 dark:focus:text-slate-100',
-                messageError
-                  ? 'border-red-500 ring-2 ring-red-500/20 focus:border-red-500 dark:border-red-500 dark:focus:border-red-400'
-                  : 'border-slate-200 focus:border-[#005a92] dark:border-gray-700 dark:focus:border-sky-500',
-              ].join(' ')}
-            />
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {isEmpresaProfile
+                  ? 'Mensagem Inicial para a SUBFISCO *'
+                  : 'Mensagem Inicial do Atendente (SUBFISCO) *'}
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setHtmlMode((prev) => {
+                    const next = !prev;
+                    if (!next) setHtmlPreview(false);
+                    return next;
+                  });
+                }}
+                className={[
+                  'inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-bold transition cursor-pointer',
+                  htmlMode
+                    ? 'border-[#005a92] bg-[#005a92] text-white dark:border-sky-500 dark:bg-sky-600'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700',
+                ].join(' ')}
+              >
+                <i className="bi bi-code-slash" />
+                <span>{htmlMode ? 'HTML Ativo' : 'Formatar HTML'}</span>
+              </button>
+            </div>
+
+            {htmlMode && (
+              <div className="mb-2">
+                <HtmlFormatToolbar
+                  value={message}
+                  onChange={(next) => {
+                    setMessage(next);
+                    if (messageError) setMessageError(null);
+                  }}
+                  textareaRef={messageInputRef}
+                  previewOpen={htmlPreview}
+                  onTogglePreview={() => setHtmlPreview((v) => !v)}
+                />
+              </div>
+            )}
+
+            {htmlMode && htmlPreview ? (
+              <div className="min-h-[82px] w-full rounded-xl border border-sky-200 bg-sky-50/40 p-2.5 text-xs text-slate-900 dark:border-sky-800/70 dark:bg-gray-800 dark:text-slate-100">
+                {message.trim() ? (
+                  <div
+                    className="chat-html leading-relaxed"
+                    dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(message) }}
+                  />
+                ) : (
+                  <span className="italic text-slate-400">
+                    Digite a mensagem inicial para pré-visualizar a formatação HTML…
+                  </span>
+                )}
+              </div>
+            ) : (
+              <textarea
+                ref={messageInputRef}
+                rows={htmlMode ? 4 : 3}
+                value={message}
+                aria-invalid={Boolean(messageError)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  if (messageError) setMessageError(null);
+                }}
+                placeholder={
+                  htmlMode
+                    ? 'Escreva a mensagem inicial com tags HTML seguras (ex: <b>Medição 04</b>, <ul><li>Item</li></ul>)…'
+                    : isEmpresaProfile
+                      ? 'Descreva a solicitação da empresa para a equipe da SUBFISCO…'
+                      : 'Escreva a mensagem inicial da equipe SUBFISCO para a empresa…'
+                }
+                className={[
+                  'w-full rounded-xl border bg-slate-50 p-2.5 text-xs text-slate-900 placeholder-slate-400 transition focus:bg-white focus:outline-none dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:bg-gray-800 dark:focus:text-slate-100',
+                  htmlMode ? 'resize-y font-mono leading-relaxed' : 'resize-none',
+                  messageError
+                    ? 'border-red-500 ring-2 ring-red-500/20 focus:border-red-500 dark:border-red-500 dark:focus:border-red-400'
+                    : 'border-slate-200 focus:border-[#005a92] dark:border-gray-700 dark:focus:border-sky-500',
+                ].join(' ')}
+              />
+            )}
             {messageError && (
               <p
                 role="alert"

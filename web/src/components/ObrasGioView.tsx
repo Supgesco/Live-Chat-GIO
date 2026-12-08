@@ -83,8 +83,8 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
                 isEmpresa
-                  ? 'Buscar por obra, município, contrato ou SEI…'
-                  : 'Buscar obra, empresa, município, contrato ou SEI…'
+                  ? 'Buscar por obra, município, contrato ou nº automático…'
+                  : 'Buscar obra, empresa, município, contrato ou nº automático…'
               }
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100 sm:text-xs"
             />
@@ -145,30 +145,34 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                   </span>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 dark:border-gray-700/80">
-                  <a
-                    href={p.portal_obra_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
-                  >
-                    <i className="bi bi-box-arrow-up-right" />
-                    <span>Ver mais no Portal GIO</span>
-                  </a>
-                  {p.active_conversation_id && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenConversation(p.active_conversation_id!)}
-                      title={`Abrir atendimento em andamento${
-                        p.active_conversation_protocol ? ` (${p.active_conversation_protocol})` : ''
-                      }`}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 cursor-pointer"
-                    >
-                      <i className="bi bi-chat-right-text-fill" />
-                      <span>Ir para chat</span>
-                    </button>
-                  )}
-                </div>
+                {((!isEmpresa && p.portal_obra_url) || p.active_conversation_id) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 dark:border-gray-700/80">
+                    {!isEmpresa && p.portal_obra_url && (
+                      <a
+                        href={p.portal_obra_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
+                      >
+                        <i className="bi bi-box-arrow-up-right" />
+                        <span>Ver mais no Portal GIO</span>
+                      </a>
+                    )}
+                    {p.active_conversation_id && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenConversation(p.active_conversation_id!)}
+                        title={`Abrir atendimento em andamento${
+                          p.active_conversation_protocol ? ` (${p.active_conversation_protocol})` : ''
+                        }`}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 cursor-pointer"
+                      >
+                        <i className="bi bi-chat-right-text-fill" />
+                        <span>Ir para chat</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -182,7 +186,7 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                 {!isEmpresa && <th className="px-3.5 py-3">Empresa Contratada</th>}
                 <th className="px-3.5 py-3">Objeto / Obra</th>
                 <th className="px-3.5 py-3">Município</th>
-                <th className="px-3.5 py-3">Contrato / SEI</th>
+                <th className="px-3.5 py-3">Contrato / Nº Automático</th>
                 <th className="px-3.5 py-3">Fase</th>
                 <th className="px-3.5 py-3 text-right">Ações</th>
               </tr>
@@ -238,16 +242,18 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 text-right align-top">
                       <div className="inline-flex items-center gap-1.5">
-                        <a
-                          href={p.portal_obra_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Ver mais detalhes da obra no Portal GIO"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
-                        >
-                          <i className="bi bi-box-arrow-up-right" />
-                          <span>Ver mais no Portal GIO</span>
-                        </a>
+                        {!isEmpresa && p.portal_obra_url && (
+                          <a
+                            href={p.portal_obra_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Ver mais detalhes da obra no Portal GIO"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-gray-700 dark:text-slate-300 dark:hover:bg-gray-800"
+                          >
+                            <i className="bi bi-box-arrow-up-right" />
+                            <span>Ver mais no Portal GIO</span>
+                          </a>
+                        )}
                         {p.active_conversation_id && (
                           <button
                             type="button"
@@ -260,6 +266,9 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                             <i className="bi bi-chat-right-text-fill" />
                             <span>Ir para chat</span>
                           </button>
+                        )}
+                        {isEmpresa && !p.active_conversation_id && (
+                          <span className="text-[11px] text-slate-400">—</span>
                         )}
                       </div>
                     </td>

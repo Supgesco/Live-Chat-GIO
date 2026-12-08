@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { buildAttachmentUrl, extractApiError } from '@/api/chatApi';
+import { HtmlFormatToolbar } from '@/components/HtmlFormatToolbar';
 import { getSectorStyle } from '@/constants/sectors';
 import type { ChatMessage, Conversation, GioAccessContext } from '@/types';
+import { containsHtmlMarkup, sanitizeChatHtml } from '@/utils/safeHtml';
 
 interface ChatCanvasProps {
   access: GioAccessContext | null;
@@ -64,11 +66,14 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const canDeleteInactive = access?.permissions.can_delete_inactive_conversation ?? false;
 
   const [content, setContent] = useState('');
+  const [htmlMode, setHtmlMode] = useState(false);
+  const [htmlPreview, setHtmlPreview] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [remainingByMsgId, setRemainingByMsgId] = useState<Record<number, number>>({});
   const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [editPreview, setEditPreview] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<number | null>(null);
@@ -78,6 +83,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const [trashActionBusy, setTrashActionBusy] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const editTextareaRef = useRef<HTMLTextAreaElement>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
 
   // Sincroniza segundos restantes a partir do servidor (sem sobrescrever mensagem atualmente em edição/confirmação pausada)
@@ -134,7 +141,9 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   useEffect(() => {
     setSendError(null);
     setEditingMsgId(null);
+    setEditPreview(false);
     setEditError(null);
+    setHtmlPreview(false);
     setConfirmDeleteMsgId(null);
     setConfirmTrashConv(false);
     setConfirmPermanentDelete(false);
@@ -151,6 +160,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
     setEditingMsgId(msg.id);
     setEditingText(msg.content);
+    setEditPreview(false);
     setEditError(null);
     setConfirmDeleteMsgId(null);
 
@@ -167,6 +177,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const handleCancelEdit = async (msgId: number) => {
     setEditingMsgId(null);
     setEditingText('');
+    setEditPreview(false);
     setEditError(null);
     try {
       const resumedRemaining = await onCancelEditMessage(msgId);
@@ -257,6 +268,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     try {
       await onSendMessage(text, isEmpresa, file);
       setContent('');
+      setHtmlPreview(false);
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (err) {
@@ -723,21 +735,47 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                         </span>
                       </div>
 
-                      <textarea
-                        rows={6}
-                        autoFocus
+                      <HtmlFormatToolbar
+                        variant="bubble"
                         value={editingText}
-                        onChange={(e) => {
-                          setEditingText(e.target.value);
+                        onChange={(next) => {
+                          setEditingText(next);
                           if (editError) setEditError(null);
                         }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            void handleCancelEdit(msg.id);
-                          }
-                        }}
-                        className="min-h-[150px] w-full resize-y rounded-xl border border-white/30 bg-white p-3.5 text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                        textareaRef={editTextareaRef}
+                        previewOpen={editPreview}
+                        onTogglePreview={() => setEditPreview((v) => !v)}
                       />
+
+                      {editPreview ? (
+                        <div className="min-h-[150px] w-full rounded-xl border border-white/30 bg-white/15 p-3.5 text-sm leading-relaxed text-white">
+                          {editingText.trim() ? (
+                            <div
+                              className="chat-html chat-html-mine"
+                              dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(editingText) }}
+                            />
+                          ) : (
+                            <span className="italic text-white/70">Nada para pré-visualizar…</span>
+                          )}
+                        </div>
+                      ) : (
+                        <textarea
+                          ref={editTextareaRef}
+                          rows={6}
+                          autoFocus
+                          value={editingText}
+                          onChange={(e) => {
+                            setEditingText(e.target.value);
+                            if (editError) setEditError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              void handleCancelEdit(msg.id);
+                            }
+                          }}
+                          className="min-h-[150px] w-full resize-y rounded-xl border border-white/30 bg-white p-3.5 text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                        />
+                      )}
 
                       {editError && (
                         <p className="rounded-lg bg-red-600/95 px-3 py-1.5 text-[11px] font-semibold text-white">
@@ -769,6 +807,11 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                         </div>
                       </div>
                     </div>
+                  ) : containsHtmlMarkup(msg.content) ? (
+                    <div
+                      className={`chat-html ${isMine ? 'chat-html-mine' : ''} text-xs leading-relaxed sm:text-[13.5px]`}
+                      dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(msg.content) }}
+                    />
                   ) : (
                     <p className="whitespace-pre-wrap break-words text-xs leading-relaxed sm:text-[13.5px]">
                       {msg.content}
@@ -933,8 +976,29 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             </div>
           )}
 
-          {!isEmpresa && (
-            <div className="flex items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => {
+                setHtmlMode((prev) => {
+                  const next = !prev;
+                  if (!next) setHtmlPreview(false);
+                  return next;
+                });
+              }}
+              title="Ativar ou desativar formatação HTML na mensagem"
+              className={[
+                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-bold transition cursor-pointer',
+                htmlMode
+                  ? 'border-[#005a92] bg-[#005a92] text-white shadow-2xs hover:bg-[#075f9a] dark:border-sky-500 dark:bg-sky-600 dark:hover:bg-sky-500'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800',
+              ].join(' ')}
+            >
+              <i className="bi bi-code-slash text-[11px]" />
+              <span>{htmlMode ? 'HTML Ativo' : 'Formatar HTML'}</span>
+            </button>
+
+            {!isEmpresa && (
               <button
                 type="button"
                 onClick={onOpenScheduleVistoria}
@@ -944,9 +1008,24 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 <i className="bi bi-calendar2-check-fill text-[11px]" />
                 <span>Agendar Vistoria</span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
+
+        {htmlMode && (
+          <div className="mb-2">
+            <HtmlFormatToolbar
+              value={content}
+              onChange={(next) => {
+                setContent(next);
+                if (sendError) setSendError(null);
+              }}
+              textareaRef={composerTextareaRef}
+              previewOpen={htmlPreview}
+              onTogglePreview={() => setHtmlPreview((v) => !v)}
+            />
+          </div>
+        )}
 
         {sendError && (
           <div
@@ -990,7 +1069,10 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+        <form
+          onSubmit={handleSubmit}
+          className={`flex gap-2 ${htmlMode ? 'items-end' : 'items-center'}`}
+        >
           <input
             ref={fileInputRef}
             type="file"
@@ -1007,20 +1089,62 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             <i className="bi bi-paperclip text-base" />
           </button>
 
-          <input
-            type="text"
-            value={content}
-            onChange={(e) => {
-              setContent(e.target.value);
-              if (sendError) setSendError(null);
-            }}
-            placeholder={
-              isEmpresa
-                ? `Escreva sua mensagem para ${sector.nome}…`
-                : `Responder à empresa como Atendente (${conversation.current_sector.toUpperCase()})…`
-            }
-            className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200/80 bg-slate-50 px-3 text-sm text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:px-4"
-          />
+          {htmlMode ? (
+            htmlPreview ? (
+              <div className="min-h-[84px] max-h-44 min-w-0 flex-1 overflow-y-auto rounded-xl border border-sky-200 bg-sky-50/40 px-3.5 py-2.5 text-sm text-slate-900 dark:border-sky-800/70 dark:bg-[#1a2234] dark:text-slate-100">
+                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#005a92] dark:text-sky-400">
+                  Pré-visualização HTML
+                </span>
+                {content.trim() ? (
+                  <div
+                    className="chat-html text-xs leading-relaxed sm:text-[13.5px]"
+                    dangerouslySetInnerHTML={{ __html: sanitizeChatHtml(content) }}
+                  />
+                ) : (
+                  <p className="text-xs italic text-slate-400">
+                    Digite ou selecione uma formatação HTML para visualizar aqui…
+                  </p>
+                )}
+              </div>
+            ) : (
+              <textarea
+                ref={composerTextareaRef}
+                rows={3}
+                value={content}
+                onChange={(e) => {
+                  setContent(e.target.value);
+                  if (sendError) setSendError(null);
+                }}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder={
+                  isEmpresa
+                    ? `Escreva em HTML para ${sector.nome} (ex: <b>Medição 04</b>, <ul><li>Item</li></ul>) · Ctrl+Enter envia`
+                    : `Responder em HTML como Atendente (${conversation.current_sector.toUpperCase()}) · Ctrl+Enter envia`
+                }
+                className="min-h-[84px] min-w-0 flex-1 resize-y rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 font-mono text-xs leading-relaxed text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:px-3.5"
+              />
+            )
+          ) : (
+            <input
+              type="text"
+              value={content}
+              onChange={(e) => {
+                setContent(e.target.value);
+                if (sendError) setSendError(null);
+              }}
+              placeholder={
+                isEmpresa
+                  ? `Escreva sua mensagem para ${sector.nome}…`
+                  : `Responder à empresa como Atendente (${conversation.current_sector.toUpperCase()})…`
+              }
+              className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200/80 bg-slate-50 px-3 text-sm text-slate-900 placeholder-slate-400 transition focus:border-[#005a92] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-slate-700 dark:bg-[#1a2234] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-[#1a2234] dark:focus:text-slate-100 sm:px-4"
+            />
+          )}
 
           <button
             type="submit"
@@ -1036,6 +1160,21 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             <span className="hidden sm:inline">{sending ? 'Enviando' : 'Enviar'}</span>
           </button>
         </form>
+        {htmlMode && (
+          <p className="mt-1.5 text-[10.5px] text-slate-400 dark:text-slate-500">
+            Tags suportadas: <code className="font-mono">&lt;b&gt;</code>,{' '}
+            <code className="font-mono">&lt;i&gt;</code>,{' '}
+            <code className="font-mono">&lt;u&gt;</code>,{' '}
+            <code className="font-mono">&lt;s&gt;</code>,{' '}
+            <code className="font-mono">&lt;h4&gt;</code>,{' '}
+            <code className="font-mono">&lt;ul&gt;/&lt;ol&gt;</code>,{' '}
+            <code className="font-mono">&lt;blockquote&gt;</code>,{' '}
+            <code className="font-mono">&lt;mark&gt;</code>,{' '}
+            <code className="font-mono">&lt;code&gt;</code>,{' '}
+            <code className="font-mono">&lt;a href&gt;</code> e{' '}
+            <code className="font-mono">&lt;br&gt;</code> · Atalho: <kbd>Ctrl+Enter</kbd> envia.
+          </p>
+        )}
       </div>
       )}
     </section>

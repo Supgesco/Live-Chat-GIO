@@ -11,6 +11,7 @@ use App\Models\MessageAttachment;
 use App\Services\ContentModerationService;
 use App\Services\GioAccessService;
 use App\Services\GioIntegrationService;
+use App\Services\HtmlSanitizerService;
 use App\Support\GioAccessContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,7 @@ class ChatApiController extends Controller
         protected GioIntegrationService $gioService,
         protected GioAccessService $accessService,
         protected ContentModerationService $moderation,
+        protected HtmlSanitizerService $htmlSanitizer,
     ) {
     }
 
@@ -212,12 +214,21 @@ class ChatApiController extends Controller
 
         $validated = $request->validate($rules);
 
+        $rawInitialMsg = (string) ($validated['message'] ?? '');
+        $plainInitialMsg = $this->htmlSanitizer->toPlainText($rawInitialMsg);
+
         if ($this->moderation->hasOffensiveContent(
-            $validated['message'] ?? null,
+            $rawInitialMsg,
+            $plainInitialMsg,
             $validated['subject'] ?? null,
             $validated['contact_person'] ?? null,
         )) {
             return $this->moderationBlockedResponse();
+        }
+
+        $sanitizedInitialMsg = $this->htmlSanitizer->sanitize($rawInitialMsg);
+        if ($plainInitialMsg === '' && $sanitizedInitialMsg === '') {
+            return response()->json(['message' => 'Informe a mensagem inicial do atendimento.'], 422);
         }
 
         if ($ctx->isEmpresa()) {
@@ -250,7 +261,7 @@ class ChatApiController extends Controller
 
         $descParts = [
             'CNPJ: ' . $cnpjFormatted,
-            'SEI/Contrato: ' . ($processoSei ?: 'Não informado'),
+            'Contrato/Nº Automático: ' . ($processoSei ?: 'Não informado'),
         ];
         if ($municipio !== '') {
             $descParts[] = 'Município: ' . $municipio;
@@ -289,7 +300,7 @@ class ChatApiController extends Controller
             'user_id' => $openedByEmpresa ? 999 : 1,
             'author_name' => $openedByEmpresa ? "{$contactPerson} ({$companyName})" : 'Atendente (SUBFISCO)',
             'author_role' => $openedByEmpresa ? 'Empresa Contratada' : 'SUBFISCO',
-            'content' => $validated['message'],
+            'content' => $sanitizedInitialMsg,
         ]);
 
         if ($request->hasFile('attachment')) {
@@ -345,11 +356,15 @@ class ChatApiController extends Controller
             'attachment' => 'nullable|file|max:25600',
         ]);
 
-        if (empty(trim((string) ($validated['content'] ?? ''))) && !$request->hasFile('attachment')) {
+        $rawContent = trim((string) ($validated['content'] ?? ''));
+        $sanitizedContent = $rawContent !== '' ? $this->htmlSanitizer->sanitize($rawContent) : '';
+        $plainContent = $rawContent !== '' ? $this->htmlSanitizer->toPlainText($rawContent) : '';
+
+        if ($sanitizedContent === '' && !$request->hasFile('attachment')) {
             return response()->json(['message' => 'Informe uma mensagem ou anexe um arquivo.'], 422);
         }
 
-        if ($this->moderation->hasOffensiveContent($validated['content'] ?? null)) {
+        if ($this->moderation->hasOffensiveContent($rawContent, $plainContent)) {
             return $this->moderationBlockedResponse();
         }
 
@@ -377,7 +392,7 @@ class ChatApiController extends Controller
             'user_id' => $userId,
             'author_name' => $authorName,
             'author_role' => $authorRole,
-            'content' => trim((string) ($validated['content'] ?? ''))
+            'content' => $sanitizedContent
                 ?: ($asCompany ? 'Documento enviado pela empresa.' : 'Arquivo enviado pelo atendente.'),
         ]);
 
@@ -473,12 +488,14 @@ class ChatApiController extends Controller
             'content' => 'required|string|max:5000',
         ]);
 
-        $newContent = trim((string) $validated['content']);
+        $rawNewContent = trim((string) $validated['content']);
+        $plainNewContent = $this->htmlSanitizer->toPlainText($rawNewContent);
+        $newContent = $this->htmlSanitizer->sanitize($rawNewContent);
         if ($newContent === '') {
             return response()->json(['message' => 'Informe o texto da mensagem.'], 422);
         }
 
-        if ($this->moderation->hasOffensiveContent($newContent)) {
+        if ($this->moderation->hasOffensiveContent($rawNewContent, $plainNewContent)) {
             return $this->moderationBlockedResponse();
         }
 
@@ -917,6 +934,11 @@ class ChatApiController extends Controller
             $ownProjectsCount = $ctx->empresaId
                 ? count($this->gioService->getCompanyProjects($ctx->empresaId))
                 : 0;
+            $gioSummary['portal_url'] = '';
+            $gioSummary['api']['portal_url'] = '';
+            $gioSummary['api']['url'] = '';
+            $gioSummary['database']['host'] = '';
+            $gioSummary['database']['database'] = '';
             $gioSummary['stats'] = [
                 'total_empresas' => 1,
                 'total_projetos' => $ownProjectsCount,
@@ -966,8 +988,16 @@ class ChatApiController extends Controller
             );
         }
 
+        $projects = $this->gioService->getCompanyProjects($empresaId);
+        if ($ctx->isEmpresa()) {
+            $projects = array_map(function (array $p) {
+                $p['portal_obra_url'] = null;
+                return $p;
+            }, $projects);
+        }
+
         return response()->json([
-            'projects' => $this->gioService->getCompanyProjects($empresaId),
+            'projects' => $projects,
         ]);
     }
 
@@ -1471,7 +1501,7 @@ class ChatApiController extends Controller
             'gio_empresa_id' => $c->gio_empresa_id,
             'cnpj' => $c->cnpj,
             'municipio' => $c->municipio,
-            'portal_obra_url' => $c->obra_id ? "{$portalUrl}/projetos/{$c->obra_id}" : null,
+            'portal_obra_url' => ($c->obra_id && !$ctx?->isEmpresa()) ? "{$portalUrl}/projetos/{$c->obra_id}" : null,
             'protocol' => $c->protocol,
             'current_sector' => $c->current_sector ?: 'subfisco',
             'status' => $c->status ?: 'triagem_subfisco',
@@ -1488,7 +1518,7 @@ class ChatApiController extends Controller
             'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
             'updated_at' => $c->updated_at?->toIso8601String(),
             'last_message' => $lastMessage ? [
-                'content' => $this->sanitizeMessageContent($lastMessage, $ctx, $c),
+                'content' => $this->htmlSanitizer->toPlainText($this->sanitizeMessageContent($lastMessage, $ctx, $c)),
                 'author_name' => $lastMessage->author_name,
                 'time' => $lastMessage->created_at?->format('H:i'),
             ] : null,

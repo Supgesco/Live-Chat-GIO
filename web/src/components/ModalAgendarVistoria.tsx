@@ -91,7 +91,7 @@ export const ModalAgendarVistoria: React.FC<ModalAgendarVistoriaProps> = ({
       `• Local: ${local.trim()}`,
     ];
     if (conversation.processo_sei) {
-      lines.push(`• Processo SEI: ${conversation.processo_sei}`);
+      lines.push(`• Contrato / Nº Automático: ${conversation.processo_sei}`);
     }
     if (observacoes.trim()) {
       lines.push(`• Orientações: ${observacoes.trim()}`);
