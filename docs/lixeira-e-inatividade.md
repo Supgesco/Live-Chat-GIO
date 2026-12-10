@@ -29,7 +29,7 @@ Se não atender a nenhum critério, `DELETE /api/v1/chat/conversations/{id}` é 
 - **Mover para a Lixeira (`DELETE .../conversations/{id}`):** exclusivo para **Administrador do Sistema** ativo (`isAdmin()`). Demais perfis recebem `403 Forbidden`.
 - **Visualizar Lixeira (`status=lixeira`):** exclusivo para **Admin**. Para outros perfis, a consulta retorna array vazio e `counts.lixeira = 0`.
 - **Restaurar da Lixeira (`POST .../restore`):** exclusivo para **Admin** (`403` para demais). Restaura `deleted_at = null` mantendo o setor e status originais.
-- **Excluir Permanentemente (`DELETE .../permanent`):** exclusivo para **Admin** (`403` para demais). Atua apenas sobre registros já na Lixeira (`onlyTrashed()`), removendo `message_attachments`, `messages` (`forceDelete`), `conversation_participants` e a `conversation` (`forceDelete`).
+- **Exclusão Permanente Desativada (`DELETE .../permanent`):** retorna **`403 Forbidden`** para todos os perfis (incluindo Admin), preservando integralmente o histórico oficial dos atendimentos na Lixeira (apenas restauração é permitida).
 
 ### 2.3 Desativação da Limpeza de Histórico (`clear` / `clearAll`)
 Os endpoints `POST /api/v1/chat/conversations/{id}/clear` e `POST /api/v1/chat/conversations/clear` existem na rota, mas retornam **`403 Forbidden`** para **todos** os perfis (incluindo Admin), com `can_clear_conversation = false` e `can_clear_all = false` em `permissions`, para garantir a integridade da trilha de auditoria SEIOP.

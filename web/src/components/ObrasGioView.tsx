@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { chatApi } from '@/api/chatApi';
+import { getFaseStyle } from '@/constants/fases';
 import type { GioAccessContext, GioProject } from '@/types';
 
 interface ObrasGioViewProps {
@@ -46,18 +47,6 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
     };
   }, [debounced, page, access?.profile, access?.empresa?.id_empresa]);
 
-  const faseBadge = (fase?: string | null) => {
-    const f = (fase ?? '').toUpperCase();
-    if (f.includes('EXECU')) return 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300';
-    if (f.includes('CONCLU')) {
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
-    }
-    if (f.includes('PARALIS') || f.includes('CANCEL')) {
-      return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
-    }
-    return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
-  };
-
   return (
     <div className="mx-auto w-full max-w-7xl animate-[surgir_0.35s_ease-out_both]">
       <div className="cartao-gio p-4 sm:p-5">
@@ -103,7 +92,9 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
               Nenhuma obra encontrada para o filtro informado.
             </div>
           ) : (
-            projects.map((p) => (
+            projects.map((p) => {
+              const faseStyle = getFaseStyle(p.fase);
+              return (
               <div
                 key={`mob-${p.id_obra}`}
                 className="rounded-xl border border-slate-200/90 bg-white p-3.5 text-xs shadow-2xs dark:border-gray-700 dark:bg-gray-800/70"
@@ -122,10 +113,9 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                     </span>
                   )}
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-bold ${faseBadge(
-                      p.fase
-                    )}`}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${faseStyle.badgeClass}`}
                   >
+                    <span className={`h-1.5 w-1.5 rounded-full ${faseStyle.dotClass}`} />
                     {p.fase || 'EM ACOMPANHAMENTO'}
                   </span>
                 </div>
@@ -174,7 +164,8 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                   </div>
                 )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -206,7 +197,9 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                   </td>
                 </tr>
               ) : (
-                projects.map((p) => (
+                projects.map((p) => {
+                  const faseStyle = getFaseStyle(p.fase);
+                  return (
                   <tr
                     key={p.id_obra}
                     className="transition hover:bg-sky-50/50 dark:hover:bg-gray-800/60"
@@ -233,10 +226,9 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 align-top">
                       <span
-                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${faseBadge(
-                          p.fase
-                        )}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${faseStyle.badgeClass}`}
                       >
+                        <span className={`h-1.5 w-1.5 rounded-full ${faseStyle.dotClass}`} />
                         {p.fase || 'EM ACOMPANHAMENTO'}
                       </span>
                     </td>
@@ -273,7 +265,8 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

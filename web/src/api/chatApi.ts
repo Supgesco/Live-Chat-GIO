@@ -298,15 +298,6 @@ export const chatApi = {
     return data;
   },
 
-  async forceDeleteConversation(conversationId: number): Promise<{
-    permanently_deleted: boolean;
-    conversation_id: number;
-    counts: SectorCounts;
-  }> {
-    const { data } = await http.delete(`/chat/conversations/${conversationId}/permanent`);
-    return data;
-  },
-
   async getGioStatus(): Promise<{
     access: GioAccessContext;
     gio: GioSummary;

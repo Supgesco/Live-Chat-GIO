@@ -111,7 +111,7 @@ Conclui o atendimento (`status = 'concluido'`) e grava despacho final de auditor
 ### 1.9 Lixeira e Limpeza
 - **`DELETE /api/v1/chat/conversations/{id}`** *(Admin)*: Move conversa elegível (sem mensagens, concluída ou >= 7 dias inativa) para a Lixeira (`200 OK` ou `422`).
 - **`POST /api/v1/chat/conversations/{id}/restore`** *(Admin)*: Restaura conversa da Lixeira (`200 OK`).
-- **`DELETE /api/v1/chat/conversations/{id}/permanent`** *(Admin)*: Exclui permanentemente conversa já presente na Lixeira (`200 OK`).
+- **`DELETE /api/v1/chat/conversations/{id}/permanent`**: Desativado intencionalmente — sempre retorna **`403 Forbidden`** para preservar o histórico oficial.
 - **`POST /api/v1/chat/conversations/{id}/clear`** e **`POST /api/v1/chat/conversations/clear`**: Desativados intencionalmente — sempre retornam **`403 Forbidden`**.
 
 ---

@@ -28,7 +28,6 @@ interface ChatCanvasProps {
   onDeleteMessage: (messageId: number) => Promise<void>;
   onTrashConversation: (conversationId: number) => Promise<void>;
   onRestoreConversation: (conversationId: number) => Promise<void>;
-  onForceDeleteConversation: (conversationId: number) => Promise<void>;
 }
 
 const MESSAGE_EDIT_WINDOW_SEC = 30;
@@ -56,7 +55,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onDeleteMessage,
   onTrashConversation,
   onRestoreConversation,
-  onForceDeleteConversation,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const canForward = access?.permissions.can_forward_sector ?? false;
@@ -79,7 +77,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<number | null>(null);
   const [deletingMsgId, setDeletingMsgId] = useState<number | null>(null);
   const [confirmTrashConv, setConfirmTrashConv] = useState(false);
-  const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
   const [trashActionBusy, setTrashActionBusy] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -146,7 +143,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     setHtmlPreview(false);
     setConfirmDeleteMsgId(null);
     setConfirmTrashConv(false);
-    setConfirmPermanentDelete(false);
   }, [conversation?.id]);
 
   const handleStartEdit = async (msg: ChatMessage) => {
@@ -296,23 +292,8 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
     setSendError(null);
     try {
       await onRestoreConversation(conversation.id);
-      setConfirmPermanentDelete(false);
     } catch (err) {
       setSendError(extractApiError(err, 'Não foi possível restaurar a conversa.'));
-    } finally {
-      setTrashActionBusy(false);
-    }
-  };
-
-  const handlePermanentDelete = async () => {
-    if (!conversation || trashActionBusy) return;
-    setTrashActionBusy(true);
-    setSendError(null);
-    try {
-      await onForceDeleteConversation(conversation.id);
-      setConfirmPermanentDelete(false);
-    } catch (err) {
-      setSendError(extractApiError(err, 'Não foi possível excluir permanentemente a conversa.'));
     } finally {
       setTrashActionBusy(false);
     }
@@ -336,7 +317,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 Selecione um chat inativo ou conversa sem mensagens na lista à esquerda para
-                consultar, restaurar ou excluir permanentemente.
+                consultar ou restaurar.
               </p>
             </div>
             {onBackMobile && (
@@ -887,7 +868,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 {conversation.deleted_at_formatted
                   ? ` (excluída em ${conversation.deleted_at_formatted})`
                   : ''}
-                {' — '}você pode restaurar este atendimento ou excluí-lo permanentemente.
+                {' — '}você pode restaurar este atendimento a qualquer momento.
               </span>
             </div>
 
@@ -902,37 +883,6 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   <i className={`bi ${trashActionBusy ? 'bi-arrow-repeat animate-spin' : 'bi-arrow-counterclockwise'}`} />
                   <span>Restaurar conversa</span>
                 </button>
-
-                {confirmPermanentDelete ? (
-                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-2.5 py-1 text-xs font-bold text-red-700 dark:border-red-800 dark:bg-slate-900 dark:text-red-300">
-                    <span>Apagar de vez?</span>
-                    <button
-                      type="button"
-                      disabled={trashActionBusy}
-                      onClick={() => void handlePermanentDelete()}
-                      className="rounded-lg bg-red-600 px-2.5 py-1 text-white transition hover:bg-red-700 disabled:opacity-50 cursor-pointer"
-                    >
-                      Sim
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmPermanentDelete(false)}
-                      className="rounded-lg px-2 py-1 text-slate-600 hover:underline dark:text-slate-300 cursor-pointer"
-                    >
-                      Não
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={trashActionBusy}
-                    onClick={() => setConfirmPermanentDelete(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/60 cursor-pointer"
-                  >
-                    <i className="bi bi-x-octagon" />
-                    <span>Excluir permanentemente</span>
-                  </button>
-                )}
               </div>
             )}
           </div>

@@ -1005,14 +1005,12 @@ class ChatOnlineFlowTest extends TestCase
             ->assertJsonPath('counts.lixeira', 2)
             ->assertJsonPath('counts.concluidos', 1);
 
-        // Admin exclui permanentemente a conversa vazia da Lixeira
+        // Exclusão permanente está desativada mesmo para Admin (403) — conversa permanece preservada na Lixeira
         $this->withHeaders($headersAdmin)
             ->deleteJson("/api/v1/chat/conversations/{$convVazia->id}/permanent")
-            ->assertStatus(200)
-            ->assertJsonPath('permanently_deleted', true)
-            ->assertJsonPath('counts.lixeira', 1);
+            ->assertStatus(403);
 
-        $this->assertDatabaseMissing('conversations', ['id' => $convVazia->id]);
+        $this->assertSoftDeleted('conversations', ['id' => $convVazia->id]);
     }
 
     public function test_obras_retorna_active_conversation_id_apenas_para_chats_em_andamento(): void

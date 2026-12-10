@@ -840,7 +840,7 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Exclui permanentemente uma conversa já presente na Lixeira (exclusivo para Admin).
+     * Exclusão permanente desativada para preservar o histórico oficial dos atendimentos.
      */
     public function forceDeleteConversation(Request $request, int $id): JsonResponse
     {
@@ -848,26 +848,10 @@ class ChatApiController extends Controller
         if (!$ctx->authenticated) {
             return $this->unauthorizedResponse();
         }
-        if (!$ctx->canDeleteInactiveConversation()) {
-            return $this->forbiddenResponse(
-                'Acesso negado: apenas administradores podem esvaziar atendimentos da lixeira.'
-            );
-        }
 
-        $conversation = Conversation::onlyTrashed()->findOrFail($id);
-        $msgIds = Message::withTrashed()->where('conversation_id', $conversation->id)->pluck('id');
-        if ($msgIds->isNotEmpty()) {
-            MessageAttachment::whereIn('message_id', $msgIds)->delete();
-            Message::withTrashed()->whereIn('id', $msgIds)->forceDelete();
-        }
-        ConversationParticipant::where('conversation_id', $conversation->id)->delete();
-        $conversation->forceDelete();
-
-        return response()->json([
-            'permanently_deleted' => true,
-            'conversation_id' => $id,
-            'counts' => $this->sectorCounts($ctx),
-        ]);
+        return $this->forbiddenResponse(
+            'A opção de excluir permanentemente foi desativada para preservar o histórico oficial dos atendimentos.'
+        );
     }
 
     /**

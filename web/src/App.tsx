@@ -424,22 +424,6 @@ export default function App() {
     showToast(`Conversa ${res.conversation.protocol || ''} restaurada com sucesso.`);
   };
 
-  const handleForceDeleteConversation = async (conversationId: number) => {
-    const res = await chatApi.forceDeleteConversation(conversationId);
-    setCounts(res.counts);
-    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
-    setConversations(listData.conversations);
-    const nextConv = listData.conversations[0] ?? null;
-    setActiveConversation(nextConv);
-    if (nextConv) {
-      void loadConversationDetail(nextConv.id, false, false);
-    } else {
-      setMessages([]);
-      setMobileChatOpen(false);
-    }
-    showToast('Conversa excluída permanentemente da Lixeira.');
-  };
-
   const handleRefreshGioStatus = async () => {
     try {
       const res = await chatApi.getGioStatus();
@@ -596,7 +580,6 @@ export default function App() {
                 onDeleteMessage={handleDeleteMessage}
                 onTrashConversation={handleTrashConversation}
                 onRestoreConversation={handleRestoreConversation}
-                onForceDeleteConversation={handleForceDeleteConversation}
               />
 
               {activeConversation && (

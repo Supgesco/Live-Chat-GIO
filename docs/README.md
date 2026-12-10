@@ -23,7 +23,7 @@ O repositório é dividido em duas aplicações independentes na raiz:
 | [autenticacao-e-hierarquia-acesso.md](autenticacao-e-hierarquia-acesso.md) | Token Sanctum do GIO, `X-Simular-Usuario-Id`, modo simulação local, perfis, permissões e isolamento por empresa/setor |
 | [atendimento-e-encaminhamento.md](atendimento-e-encaminhamento.md) | Abertura na SUBFISCO, protocolo, setores SEIOP, encaminhamento com trilha de auditoria, conclusão e Memorando Oficial |
 | [mensagens-edicao-e-moderacao.md](mensagens-edicao-e-moderacao.md) | Envio de mensagens, identidade de remetente, janela de edição/exclusão de 30s com pausa, moderação de conteúdo e anexos |
-| [lixeira-e-inatividade.md](lixeira-e-inatividade.md) | Regras de elegibilidade (sem mensagens, concluído ou 7 dias inativo), Lixeira, restauração, exclusão permanente e bloqueio de `clear` |
+| [lixeira-e-inatividade.md](lixeira-e-inatividade.md) | Regras de elegibilidade (sem mensagens, concluído ou 7 dias inativo), Lixeira, restauração e bloqueio de exclusão permanente/`clear` |
 | [integracao-gio-e-ecossistema.md](integracao-gio-e-ecossistema.md) | Conexão somente leitura ao PostgreSQL `db_sgo_homo`, sonda TCP rápida (`0.8s`), fallback API e Alternador de Ecossistema |
 | [contrato-api-v1.md](contrato-api-v1.md) | Contrato completo dos endpoints REST (`/api/v1/chat/*`, `/api/v1/gio/*` e `/atendimento/anexo/{id}`) com payloads e códigos HTTP |
 | [modelo-de-dados.md](modelo-de-dados.md) | Estrutura das tabelas locais (SQLite) e tabelas lidas do banco do GIO (`db_sgo_homo`) |
