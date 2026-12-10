@@ -289,22 +289,6 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                 </div>
               )}
 
-              {access?.source === 'company_login' && onLogout && (
-                <div className="border-t border-gray-100 p-3 dark:border-gray-800">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onLogout();
-                    }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 cursor-pointer"
-                  >
-                    <i className="bi bi-box-arrow-right" />
-                    <span>Sair da conta</span>
-                  </button>
-                </div>
-              )}
-
               {/* Status da conexão GIO (restrito a servidores internos — empresas não acessam o portal GIO) */}
               {!isEmpresa && (
                 <div className="space-y-2 p-3.5 text-xs">
@@ -371,6 +355,24 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                       </span>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Opção Sair (padrão MenuUsuario oficial do GIO — sempre disponível) */}
+              {onLogout && (
+                <div className="border-t border-gray-100 p-1.5 dark:border-gray-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
+                    role="menuitem"
+                  >
+                    <i className="bi bi-box-arrow-right text-sm" />
+                    <span>Sair</span>
+                  </button>
                 </div>
               )}
             </div>

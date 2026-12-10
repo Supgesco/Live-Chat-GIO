@@ -390,23 +390,26 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
           )}
         </nav>
 
-        {/* Rodapé da Sidebar: Tema + Sair (quando login de empresa) + Perfil Autenticado */}
+        {/* Rodapé da Sidebar: Tema + Sair (padrão oficial GIO) + Perfil Autenticado */}
         <div className="space-y-1.5 border-t border-gray-200 p-3 dark:border-gray-700">
           <BotaoTema expandida={!collapsed} modoEscuro={darkMode} onTrocar={onSetDarkMode} />
 
-          {access?.source === 'company_login' && onLogout && (
+          {onLogout && (
             <button
               type="button"
-              onClick={onLogout}
-              title={collapsed ? 'Sair da conta' : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer ${
+              onClick={() => {
+                onCloseMobile();
+                onLogout();
+              }}
+              title={collapsed ? 'Sair' : undefined}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer ${
                 collapsed ? 'lg:justify-center lg:px-0' : ''
               }`}
             >
               <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                <i className="bi bi-box-arrow-right text-sm" />
+                <i className="bi bi-box-arrow-right text-base" />
               </span>
-              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>Sair da conta</span>
+              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>Sair</span>
             </button>
           )}
 

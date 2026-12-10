@@ -342,7 +342,10 @@ export default function App() {
   };
 
   const handleCompanyLogout = async () => {
-    await chatApi.companyLogout();
+    const token = getGioToken();
+    if (token?.startsWith('gioemp_')) {
+      await chatApi.companyLogout();
+    }
     clearGioToken();
     setAccess(null);
     setConversations([]);
