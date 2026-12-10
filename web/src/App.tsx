@@ -554,6 +554,14 @@ export default function App() {
     }
   };
 
+  const handleToggleDarkModeSimple = () => {
+    const next = !darkMode;
+    document.documentElement.classList.toggle('dark', next);
+    document.documentElement.style.colorScheme = next ? 'dark' : 'light';
+    localStorage.setItem('sidebar-dark-mode', String(next));
+    setDarkMode(next);
+  };
+
   // Tela de Login para Empresas (rota /login ou acesso não autenticado — padrão oficial GIO)
   if (loginRoute || authBlocked) {
     return (
@@ -561,6 +569,8 @@ export default function App() {
         noticeMessage={authBlocked?.message ?? null}
         canReturnToPanel={Boolean(loginRoute && !authBlocked && !getGioToken())}
         onReturnToPanel={handleReturnFromLogin}
+        darkMode={darkMode}
+        onToggleDarkMode={handleToggleDarkModeSimple}
         onAuthenticated={() => handleCompanyAuthenticated()}
       />
     );

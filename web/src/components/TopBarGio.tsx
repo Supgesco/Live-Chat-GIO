@@ -188,7 +188,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
           </button>
 
           {menuOpen && (
-            <div className="fixed left-3 right-3 top-[64px] z-50 max-h-[calc(100dvh-76px)] overflow-y-auto rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-88 sm:max-h-[calc(100dvh-90px)] animate-[surgir_0.16s_ease-out_both]">
+            <div className="fixed left-3 right-3 top-[64px] z-50 max-h-[calc(100dvh-76px)] overflow-y-auto rounded-2xl border border-gray-200 bg-white text-slate-800 shadow-2xl dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[340px] sm:max-h-[calc(100dvh-90px)] animate-[surgir_0.16s_ease-out_both]">
               {/* Identidade atual e resumo do Filtro de Acesso GIO */}
               <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
                 <div className="flex items-center justify-between gap-2">

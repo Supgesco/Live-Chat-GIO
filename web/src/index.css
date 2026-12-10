@@ -85,34 +85,128 @@
   }
 }
 
-* {
-  box-sizing: border-box;
+@layer base {
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  .dark * {
+    scrollbar-color: #374151 #111827;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: #f9fafb;
+    color: #0f172a;
+  }
+
+  .dark body {
+    background-color: #0a0f1d;
+    color: #f1f5f9;
+  }
+
+  /* Opções de <select><option> nativo sempre com fundo branco e texto escuro legível */
+  select option,
+  select optgroup {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: light;
+  }
+
+  /* Evita fundo amarelo/azulado brusco no autofill de inputs em modo claro e escuro */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0f172a;
+    box-shadow: 0 0 0 1000px #f8fafc inset;
+    transition: background-color 9999s ease-out;
+  }
+
+  .dark input:-webkit-autofill,
+  .dark input:-webkit-autofill:hover,
+  .dark input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f1f5f9;
+    box-shadow: 0 0 0 1000px #1f2937 inset;
+    transition: background-color 9999s ease-out;
+  }
 }
 
-html,
-body {
-  overflow-x: clip;
+/* =============================================================================
+ * GIO-LOGIN — Fundo institucional oficial do GIO (compatível 100% com Tailwind v4)
+ * ========================================================================== */
+.gio-login-bg {
+  background: linear-gradient(135deg, #041d33 0%, #083b66 50%, #075f9a 100%);
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  background-color: #f9fafb;
-  color: #0f172a;
+.gio-login-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.9) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.9) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.045;
 }
 
-.dark body {
-  background-color: #0a0f1d;
-  color: #f1f5f9;
+.gio-login-glow {
+  background:
+    radial-gradient(circle at 10% 20%, #0f172a 0%, transparent 45%),
+    radial-gradient(circle at 90% 80%, #1e3a8a 0%, transparent 45%),
+    radial-gradient(circle at 100% 100%, #2563eb 0%, transparent 50%);
+  opacity: 0.32;
 }
 
-/* Opções de <select><option> nativo sempre com fundo branco e texto escuro legível */
-select option,
-select optgroup {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  color-scheme: light;
+/* Input padrão oficial do GIO (sgo/web/src/components/shadcn/input.tsx) */
+.gio-input {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gio-input::placeholder {
+  color: #94a3b8;
+}
+
+.gio-input:focus {
+  border-color: #0ea5e9;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
+}
+
+.gio-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.dark .gio-input {
+  border-color: #374151;
+  background-color: #1f2937;
+  color: #f3f4f6;
+  color-scheme: dark;
+}
+
+.dark .gio-input::placeholder {
+  color: #6b7280;
+}
+
+.dark .gio-input:focus {
+  border-color: #38bdf8;
+  background-color: #1f2937;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 }
 
 /* =============================================================================
@@ -344,15 +438,6 @@ select optgroup {
 
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #4b5563;
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
-}
-
-.dark * {
-  scrollbar-color: #374151 #111827;
 }
 
 /* =============================================================================

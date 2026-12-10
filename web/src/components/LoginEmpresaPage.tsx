@@ -6,6 +6,8 @@ interface LoginEmpresaPageProps {
   noticeMessage?: string | null;
   canReturnToPanel?: boolean;
   onReturnToPanel?: () => void;
+  darkMode?: boolean;
+  onToggleDarkMode?: () => void;
   onAuthenticated: (result: CompanyLoginResponse) => void;
 }
 
@@ -21,7 +23,6 @@ function formatCnpjInput(raw: string): string {
 }
 
 function formatIdentifierSmart(raw: string): string {
-  // Se o usuário digitar letras ou '@', mantém como e-mail sem máscara
   if (/[a-zA-Z@]/.test(raw)) {
     return raw;
   }
@@ -53,12 +54,14 @@ const INDICADORES = [
 
 /**
  * Tela de login das empresas contratadas — fiel ao padrão visual oficial do GIO
- * (`sgo/web/src/layouts/LayoutLogin.tsx` + `FundoGio` + `SecaoInformacoes` + `SecaoFormulario`).
+ * (`LayoutLogin`, `FundoGio`, `SecaoInformacoes`, `SecaoFormulario` e `CampoFormulario`).
  */
 export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   noticeMessage,
   canReturnToPanel = false,
   onReturnToPanel,
+  darkMode = false,
+  onToggleDarkMode,
   onAuthenticated,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -174,84 +177,88 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   };
 
   return (
-    <div className="relative flex min-h-screen min-h-[100dvh] flex-col overflow-hidden text-white">
-      {/* Fundo institucional oficial do GIO (FundoGio) */}
+    <div className="relative flex min-h-dvh flex-col overflow-x-hidden text-white">
+      {/* Fundo institucional oficial do GIO (FundoGio com grid técnico real) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(135deg,#041D33_0%,#083B66_50%,#075F9A_100%)]"
+        className="gio-login-bg pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
-        {/* Grid técnico */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:40px_40px] opacity-[0.04]" />
-
-        {/* Overlay com a mesma paleta do cabeçalho */}
-        <div className="absolute inset-0 z-[1] bg-[radial-gradient(circle_at_10%_20%,#0f172a_0%,transparent_45%),radial-gradient(circle_at_90%_80%,#1e3a8a_0%,transparent_45%),radial-gradient(circle_at_100%_100%,#2563eb_0%,transparent_50%)] opacity-30" />
-
-        {/* Linha decorativa 1 */}
-        <div className="absolute left-[-100px] top-[-200px] z-[1] h-[600px] w-[600px] rounded-full border border-dashed border-white/10" />
-
-        {/* Linha decorativa 2 */}
-        <div className="absolute bottom-[-100px] right-[5%] z-[1] h-[400px] w-[400px] rotate-45 border border-dashed border-white/10" />
+        <div className="gio-login-grid absolute inset-0" />
+        <div className="gio-login-glow absolute inset-0 z-[1]" />
+        <div className="absolute left-[-120px] top-[-220px] z-[1] h-[600px] w-[600px] rounded-full border border-dashed border-white/12" />
+        <div className="absolute bottom-[-120px] right-[4%] z-[1] h-[420px] w-[420px] rotate-45 border border-dashed border-white/12" />
       </div>
 
-      {/* Conteúdo */}
-      <div className="relative z-10 flex min-h-screen min-h-[100dvh] flex-col">
+      {/* Camada de conteúdo */}
+      <div className="relative z-10 flex min-h-dvh flex-col">
         {/* Header oficial do LayoutLogin GIO */}
         <header className="w-full bg-transparent">
-          <div className="mx-auto flex w-full items-center justify-between gap-4 px-6 py-4">
+          <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
             <img
               src="/assets/govlogo.png"
               alt="Governo do Estado do Rio de Janeiro"
-              className="h-10 w-auto"
+              className="h-9 w-auto object-contain sm:h-10"
             />
 
-            {canReturnToPanel && onReturnToPanel && (
-              <button
-                type="button"
-                onClick={onReturnToPanel}
-                className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/20 backdrop-blur-sm transition-all hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 cursor-pointer sm:text-sm"
-              >
-                <i
-                  className="bi bi-arrow-left text-sm leading-none transition-transform group-hover:-translate-x-0.5"
-                  aria-hidden="true"
-                />
-                <span>Voltar ao Painel</span>
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {onToggleDarkMode && (
+                <button
+                  type="button"
+                  onClick={onToggleDarkMode}
+                  title={darkMode ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
+                  aria-label={darkMode ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 cursor-pointer"
+                >
+                  <i className={`bi ${darkMode ? 'bi-sun-fill text-amber-300' : 'bi-moon-stars-fill text-sky-200'} text-sm`} />
+                </button>
+              )}
+
+              {canReturnToPanel && onReturnToPanel && (
+                <button
+                  type="button"
+                  onClick={onReturnToPanel}
+                  className="group inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-white/20 backdrop-blur-sm transition-all hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 cursor-pointer sm:text-sm"
+                >
+                  <i
+                    className="bi bi-arrow-left text-sm leading-none transition-transform group-hover:-translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>Voltar ao Painel</span>
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
-        {/* Main: layout dividido idêntico ao GIO Login */}
-        <main className="flex flex-1 flex-col items-center justify-center">
-          <div className="w-full max-w-[1400px] px-4 pb-10 pt-4 sm:px-6 sm:pb-12 sm:pt-6">
-            <div className="flex flex-1 flex-col items-center justify-center gap-10 p-2 sm:p-6 lg:flex-row lg:gap-18">
+        {/* Main: layout dividido oficial do GIO */}
+        <main className="flex flex-1 flex-col items-center justify-center py-4 sm:py-6">
+          <div className="w-full max-w-[1320px] px-4 sm:px-8">
+            <div className="flex flex-col items-center justify-center gap-10 lg:flex-row lg:items-center lg:justify-between lg:gap-14 xl:gap-20">
               {/* Coluna esquerda — SecaoInformacoes padrão GIO */}
-              <section className="flex w-full flex-col items-center justify-center lg:max-w-[580px] lg:items-start">
-                {/* Identificação institucional */}
-                <div className="inline-flex w-fit items-center gap-2 rounded-[20px] border border-sgo-sky/30 bg-sgo-sky/12 px-4 py-1.5 text-xs font-semibold uppercase tracking-[1px] text-sgo-sky">
+              <section className="flex w-full flex-col items-center justify-center lg:max-w-[560px] lg:items-start">
+                <div className="inline-flex w-fit items-center gap-2 rounded-full border border-sgo-sky/35 bg-sgo-sky/15 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sky-300 sm:text-xs">
                   SEIOP • Governo do Estado do Rio de Janeiro
                 </div>
 
-                {/* Título */}
-                <h1 className="mt-5 max-w-2xl text-center text-3xl font-bold tracking-tight md:text-4xl lg:text-left">
+                <h1 className="mt-5 max-w-2xl text-center text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-left">
                   Canal de Atendimento para{' '}
                   <span className="text-sgo-sky">Empresas Contratadas</span>
                 </h1>
 
-                {/* Descrição */}
-                <p className="mt-5 max-w-2xl text-center text-base leading-7 text-white/90 md:text-lg lg:text-left">
+                <p className="mt-4 max-w-xl text-center text-sm leading-7 text-slate-200/90 sm:text-base lg:text-left lg:text-[17px]">
                   Plataforma oficial e privada para comunicação direta com a SUBFISCO, envio de
                   medições, documentos técnicos e acompanhamento de encaminhamentos dos seus
                   contratos.
                 </p>
 
                 {/* Recursos (ItemRecurso padrão GIO) */}
-                <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
+                <div className="mt-7 flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:justify-start">
                   {RECURSOS.map((item) => (
                     <div
                       key={item.label}
-                      className="inline-flex items-center gap-2 rounded-[10px] border border-white/12 bg-white/6 px-3.5 py-2 text-[13px] font-medium text-[#E9EDF1] backdrop-blur-[4px]"
+                      className="inline-flex items-center gap-2 rounded-[10px] border border-white/15 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-[#E9EDF1] backdrop-blur-xs sm:text-[13px]"
                     >
-                      <span className="text-yellow-400">
+                      <span className="text-amber-400">
                         <i className={`bi ${item.icon}`} aria-hidden="true" />
                       </span>
                       <span>{item.label}</span>
@@ -260,10 +267,10 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                 </div>
 
                 {/* Indicadores (ItemIndicador padrão GIO) */}
-                <div className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-4 lg:justify-start">
+                <div className="mt-9 flex flex-wrap justify-center gap-x-7 gap-y-3.5 sm:gap-x-8 lg:justify-start">
                   {INDICADORES.map((label) => (
-                    <div key={label} className="border-l-2 border-orange-500 pl-4">
-                      <p className="text-sm text-white/95">{label}</p>
+                    <div key={label} className="border-l-2 border-orange-500 pl-3.5">
+                      <p className="text-xs font-medium text-white/95 sm:text-sm">{label}</p>
                     </div>
                   ))}
                 </div>
@@ -271,51 +278,51 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
               {/* Coluna direita — SecaoFormulario padrão GIO */}
               <section
-                className={`relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-transparent bg-white p-6 text-gray-900 shadow-2xl transition-colors dark:border-slate-800 dark:bg-gray-900/95 dark:text-slate-100 ${
+                className={`relative w-full max-w-[430px] shrink-0 overflow-hidden rounded-2xl border border-slate-200/60 bg-white p-6 text-gray-900 shadow-2xl shadow-slate-950/35 transition-colors dark:border-slate-700/80 dark:bg-gray-900/95 dark:text-slate-100 sm:p-8 ${
                   shaking ? 'animate-tremidinha' : 'animate-[surgir_0.35s_ease-out_both]'
                 }`}
               >
                 {/* Faixa superior laranja assinatura GIO */}
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-[4px] rounded-t-2xl bg-orange-500/90"
+                  className="absolute inset-x-0 top-0 h-[4px] bg-orange-500"
                 />
 
                 {/* Logo GIO EMP centralizada */}
-                <div className="mb-4 mt-3 flex items-end justify-center gap-1.5">
+                <div className="mb-5 mt-1 flex items-end justify-center gap-1.5">
                   <img
                     src="/assets/LogoGioEmpresas.svg?v=3"
                     alt="GIO Empresas"
-                    className="block h-12 w-auto object-contain dark:hidden"
+                    className="block h-11 w-auto object-contain dark:hidden sm:h-12"
                   />
                   <img
                     src="/assets/LogoGioEmpresasBranca.svg?v=3"
                     alt="GIO Empresas"
-                    className="hidden h-12 w-auto object-contain dark:block"
+                    className="hidden h-11 w-auto object-contain dark:block sm:h-12"
                   />
                   <span
                     aria-hidden="true"
-                    className="relative select-none text-[1.85rem] font-extrabold leading-none tracking-[0.02em] text-[#0b3d91] dark:text-white"
+                    className="relative select-none text-[1.75rem] font-extrabold leading-none tracking-[0.02em] text-[#0b3d91] dark:text-white sm:text-[1.86rem]"
                   >
                     EMP
-                    <span className="absolute left-0 top-[47%] h-[3.6px] w-[0.88rem] bg-[#f59e0b] dark:bg-white" />
+                    <span className="absolute left-0 top-[46.5%] h-[3.5px] w-[0.84rem] bg-[#f59e0b] dark:bg-white sm:w-[0.89rem]" />
                   </span>
                 </div>
 
                 {/* Título do Card */}
                 <div className="mb-6 text-center">
-                  <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
                     {mode === 'login' ? 'Acesse sua conta' : 'Primeiro acesso'}
                   </h2>
-                  <p className="mt-1.5 text-sm text-gray-500 dark:text-slate-400">
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                     {mode === 'login'
-                      ? 'Entre com o CNPJ ou e-mail da sua empresa'
+                      ? 'Entre com o CNPJ ou e-mail corporativo da empresa'
                       : 'Valide o CNPJ cadastrado na SEIOP e crie sua senha'}
                   </p>
                 </div>
 
                 {noticeMessage && !errorMsg && (
-                  <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                     <i className="bi bi-info-circle-fill mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span>{noticeMessage}</span>
                   </div>
@@ -324,7 +331,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                 {errorMsg && (
                   <div
                     role="alert"
-                    className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                    className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
                   >
                     <i className="bi bi-exclamation-octagon-fill mt-0.5 shrink-0" />
                     <span>{errorMsg}</span>
@@ -333,14 +340,20 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
                 {mode === 'login' ? (
                   <form className="space-y-4" onSubmit={handleLoginSubmit} noValidate>
-                    {/* CNPJ ou E-mail */}
-                    <div>
-                      <label
-                        htmlFor="empresa-login-identifier"
-                        className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-slate-200"
-                      >
-                        CNPJ ou E-mail corporativo <span className="text-orange-500">*</span>
-                      </label>
+                    {/* Campo CNPJ ou E-mail (padrão CampoFormulario GIO) */}
+                    <div className="group flex flex-col gap-1.5">
+                      <div className="flex items-center gap-1.5 px-0.5">
+                        <label
+                          htmlFor="empresa-login-identifier"
+                          className="text-xs font-semibold tracking-tight text-slate-600 transition-colors group-focus-within:text-slate-800 dark:text-slate-300 dark:group-focus-within:text-white sm:text-[13px]"
+                        >
+                          CNPJ ou E-mail corporativo
+                        </label>
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                          aria-hidden="true"
+                        />
+                      </div>
                       <input
                         id="empresa-login-identifier"
                         type="text"
@@ -352,18 +365,24 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                         }}
                         placeholder="00.000.000/0001-00 ou contato@empresa.com.br"
                         disabled={loading}
-                        className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                        className="gio-input"
                       />
                     </div>
 
-                    {/* Senha */}
-                    <div>
-                      <label
-                        htmlFor="empresa-login-password"
-                        className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-slate-200"
-                      >
-                        Senha <span className="text-orange-500">*</span>
-                      </label>
+                    {/* Campo Senha (padrão CampoFormulario GIO) */}
+                    <div className="group flex flex-col gap-1.5">
+                      <div className="flex items-center gap-1.5 px-0.5">
+                        <label
+                          htmlFor="empresa-login-password"
+                          className="text-xs font-semibold tracking-tight text-slate-600 transition-colors group-focus-within:text-slate-800 dark:text-slate-300 dark:group-focus-within:text-white sm:text-[13px]"
+                        >
+                          Senha
+                        </label>
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                          aria-hidden="true"
+                        />
+                      </div>
                       <div className="relative">
                         <input
                           id="empresa-login-password"
@@ -379,20 +398,20 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           onBlur={() => setCapsLock(false)}
                           placeholder="Digite sua senha"
                           disabled={loading}
-                          className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 pr-10 text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                          className="gio-input pr-11"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((prev) => !prev)}
                           aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                           disabled={loading}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-orange-500/90 dark:text-slate-400 dark:hover:text-orange-400 cursor-pointer"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:text-orange-500 dark:text-slate-400 dark:hover:text-orange-400 cursor-pointer"
                         >
-                          <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                          <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'} text-base`} />
                         </button>
                       </div>
                       {capsLock && (
-                        <p className="mt-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                        <p className="px-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                           <i className="bi bi-capslock-fill mr-1" />
                           Caps Lock está ativado
                         </p>
@@ -400,12 +419,12 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                     </div>
 
                     {/* Manter conectado */}
-                    <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-slate-400 cursor-pointer select-none">
+                    <label className="flex items-center gap-2 px-0.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={remember}
                         onChange={(e) => setRemember(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-gray-300 text-orange-500 focus:ring-orange-500/40"
+                        className="h-4 w-4 rounded border-slate-300 accent-orange-500"
                       />
                       <span>Manter minha empresa conectada</span>
                     </label>
@@ -414,7 +433,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-orange-500/90 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-orange-500/80 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
                       {loading ? (
                         <>
@@ -427,34 +446,34 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                     </button>
 
                     {/* Separador oficial GIO */}
-                    <div className="flex items-center gap-3">
-                      <div className="h-px flex-1 bg-gray-200 dark:bg-slate-800" />
-                      <span className="text-xs text-gray-400 dark:text-slate-500">ou</span>
-                      <div className="h-px flex-1 bg-gray-200 dark:bg-slate-800" />
+                    <div className="flex items-center gap-3 py-0.5">
+                      <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                      <span className="text-xs text-slate-400 dark:text-slate-500">ou</span>
+                      <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                     </div>
 
                     {/* Primeiro acesso + Esqueci senha */}
-                    <div className="space-y-2.5 text-center">
+                    <div className="space-y-3 text-center">
                       <button
                         type="button"
                         onClick={() => switchMode('register')}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[#005a92]/25 bg-sky-50/70 px-4 py-2 text-xs font-bold text-[#005a92] transition hover:bg-sky-100/80 dark:border-sky-500/30 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/70 cursor-pointer"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#005a92]/25 bg-sky-50/75 px-4 py-2.5 text-xs font-bold text-[#005a92] transition hover:bg-sky-100/80 dark:border-sky-500/30 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/70 cursor-pointer"
                       >
-                        <i className="bi bi-building-add" />
+                        <i className="bi bi-building-add text-sm" />
                         <span>Primeiro acesso? Ativar acesso da empresa</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setShowForgotHelp((prev) => !prev)}
-                        className="text-xs font-medium text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                        className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                       >
                         Esqueceu sua senha?
                       </button>
 
                       {showForgotHelp && (
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-[11px] leading-relaxed text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
-                          <strong className="block text-slate-800 dark:text-slate-100">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-left text-[11.5px] leading-relaxed text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 animate-troca-setor">
+                          <strong className="mb-0.5 block text-slate-800 dark:text-slate-100">
                             Redefinição de senha corporativa
                           </strong>
                           Para redefinir a senha ou solicitar credenciamento, entre em contato com a
@@ -467,13 +486,16 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                 ) : (
                   <form className="space-y-3.5" onSubmit={handleRegisterSubmit} noValidate>
                     {/* CNPJ */}
-                    <div>
-                      <label
-                        htmlFor="empresa-reg-cnpj"
-                        className="mb-1 block text-xs font-semibold text-gray-700 dark:text-slate-200"
-                      >
-                        CNPJ da Empresa <span className="text-orange-500">*</span>
-                      </label>
+                    <div className="group flex flex-col gap-1">
+                      <div className="flex items-center gap-1.5 px-0.5">
+                        <label
+                          htmlFor="empresa-reg-cnpj"
+                          className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                        >
+                          CNPJ da Empresa
+                        </label>
+                        <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
+                      </div>
                       <input
                         id="empresa-reg-cnpj"
                         type="text"
@@ -485,18 +507,21 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                         }}
                         placeholder="00.000.000/0001-00"
                         disabled={loading}
-                        className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 font-mono text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                        className="gio-input font-mono"
                       />
                     </div>
 
                     {/* E-mail corporativo */}
-                    <div>
-                      <label
-                        htmlFor="empresa-reg-email"
-                        className="mb-1 block text-xs font-semibold text-gray-700 dark:text-slate-200"
-                      >
-                        E-mail corporativo <span className="text-orange-500">*</span>
-                      </label>
+                    <div className="group flex flex-col gap-1">
+                      <div className="flex items-center gap-1.5 px-0.5">
+                        <label
+                          htmlFor="empresa-reg-email"
+                          className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                        >
+                          E-mail corporativo
+                        </label>
+                        <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
+                      </div>
                       <input
                         id="empresa-reg-email"
                         type="email"
@@ -508,15 +533,15 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                         }}
                         placeholder="contato@empresa.com.br"
                         disabled={loading}
-                        className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                        className="gio-input"
                       />
                     </div>
 
                     {/* Responsável */}
-                    <div>
+                    <div className="group flex flex-col gap-1">
                       <label
                         htmlFor="empresa-reg-contact"
-                        className="mb-1 block text-xs font-semibold text-gray-700 dark:text-slate-200"
+                        className="px-0.5 text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
                       >
                         Responsável / Engenheiro (Opcional)
                       </label>
@@ -527,19 +552,22 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                         onChange={(e) => setRegContact(e.target.value)}
                         placeholder="Ex: Eng. Residente"
                         disabled={loading}
-                        className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                        className="gio-input"
                       />
                     </div>
 
                     {/* Senha + Confirmar */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="empresa-reg-password"
-                          className="mb-1 block text-xs font-semibold text-gray-700 dark:text-slate-200"
-                        >
-                          Criar senha <span className="text-orange-500">*</span>
-                        </label>
+                      <div className="group flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 px-0.5">
+                          <label
+                            htmlFor="empresa-reg-password"
+                            className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                          >
+                            Criar senha
+                          </label>
+                          <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
+                        </div>
                         <div className="relative">
                           <input
                             id="empresa-reg-password"
@@ -552,26 +580,29 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                             }}
                             placeholder="Mín. 6 caracteres"
                             disabled={loading}
-                            className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 pr-9 text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                            className="gio-input pr-10"
                           />
                           <button
                             type="button"
                             onClick={() => setShowRegPassword((v) => !v)}
                             aria-label={showRegPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-orange-500 cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-orange-500 cursor-pointer"
                           >
                             <i className={`bi ${showRegPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
                           </button>
                         </div>
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="empresa-reg-password-confirm"
-                          className="mb-1 block text-xs font-semibold text-gray-700 dark:text-slate-200"
-                        >
-                          Confirmar senha <span className="text-orange-500">*</span>
-                        </label>
+                      <div className="group flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 px-0.5">
+                          <label
+                            htmlFor="empresa-reg-password-confirm"
+                            className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                          >
+                            Confirmar senha
+                          </label>
+                          <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
+                        </div>
                         <input
                           id="empresa-reg-password-confirm"
                           type={showRegPassword ? 'text' : 'password'}
@@ -583,7 +614,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           }}
                           placeholder="Repita a senha"
                           disabled={loading}
-                          className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder-gray-400 shadow-2xs transition focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 disabled:opacity-60 dark:border-slate-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500"
+                          className="gio-input"
                         />
                       </div>
                     </div>
@@ -591,7 +622,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-orange-500/90 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-orange-500/80 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                      className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     >
                       {loading ? (
                         <>
@@ -607,7 +638,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                       <button
                         type="button"
                         onClick={() => switchMode('login')}
-                        className="text-xs font-medium text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                        className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                       >
                         Já possui cadastro? Voltar para o login
                       </button>
@@ -621,12 +652,12 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
         {/* Footer oficial do LayoutLogin GIO */}
         <footer className="w-full bg-transparent">
-          <div className="flex flex-wrap justify-center border-t border-white/10 px-6 py-4 text-center text-xs text-white/90 sm:text-sm">
-            Secretaria de Infraestrutura de Obras Públicas (SEIOP)
-            <span className="mx-2">•</span>
-            GIO Empresas
-            <span className="mx-2">•</span>
-            Ambiente seguro
+          <div className="flex flex-wrap items-center justify-center gap-y-1 border-t border-white/10 px-6 py-4 text-center text-xs text-white/85 sm:text-sm">
+            <span>Secretaria de Infraestrutura e Obras Públicas (SEIOP)</span>
+            <span className="mx-2 opacity-60">•</span>
+            <span>GIO Empresas</span>
+            <span className="mx-2 opacity-60">•</span>
+            <span>Ambiente seguro</span>
           </div>
         </footer>
       </div>

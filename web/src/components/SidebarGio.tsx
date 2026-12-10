@@ -97,7 +97,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
 
       <aside
         className={[
-          'nao-imprimir z-[60] flex h-screen h-[100dvh] shrink-0 flex-col border-r transition-all duration-200',
+          'nao-imprimir z-[60] flex h-dvh shrink-0 flex-col border-r transition-all duration-200',
           'lg:sticky lg:top-0 lg:translate-x-0',
           collapsed ? 'lg:w-16' : 'lg:w-64',
           'fixed inset-y-0 left-0 w-64 max-w-[85vw]',
@@ -390,31 +390,12 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
           )}
         </nav>
 
-        {/* Rodapé da Sidebar: Tema + Sair (padrão oficial GIO) + Perfil Autenticado */}
-        <div className="space-y-1.5 border-t border-gray-200 p-3 dark:border-gray-700">
+        {/* Rodapé da Sidebar: Tema + Perfil Autenticado + Sair (padrão oficial GIO) */}
+        <div className="space-y-2 border-t border-gray-200 p-3 dark:border-gray-700">
           <BotaoTema expandida={!collapsed} modoEscuro={darkMode} onTrocar={onSetDarkMode} />
 
-          {onLogout && (
-            <button
-              type="button"
-              onClick={() => {
-                onCloseMobile();
-                onLogout();
-              }}
-              title={collapsed ? 'Sair' : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer ${
-                collapsed ? 'lg:justify-center lg:px-0' : ''
-              }`}
-            >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-                <i className="bi bi-box-arrow-right text-base" />
-              </span>
-              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>Sair</span>
-            </button>
-          )}
-
           {!collapsed && (
-            <div className="flex items-center gap-2.5 rounded-lg border border-gray-200/80 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800/70">
+            <div className="flex items-center gap-2.5 rounded-xl border border-gray-200/80 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800/70">
               <div
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
                   isAdmin
@@ -444,6 +425,25 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                 </p>
               </div>
             </div>
+          )}
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile();
+                onLogout();
+              }}
+              title={collapsed ? 'Sair' : undefined}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer ${
+                collapsed ? 'lg:justify-center lg:px-0' : ''
+              }`}
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                <i className="bi bi-box-arrow-right text-base" />
+              </span>
+              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>Sair</span>
+            </button>
           )}
         </div>
       </aside>
