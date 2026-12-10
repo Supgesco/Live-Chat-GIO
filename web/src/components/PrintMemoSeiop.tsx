@@ -1,4 +1,5 @@
 import React from 'react';
+import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import type { ChatMessage, Conversation } from '@/types';
 import { containsHtmlMarkup, sanitizeChatHtml } from '@/utils/safeHtml';
 
@@ -58,6 +59,12 @@ export const PrintMemoSeiop: React.FC<PrintMemoSeiopProps> = ({ conversation, me
         <p>
           <strong>Representante / Assunto:</strong> {conversation.subtitle || 'Não informado'}
         </p>
+        {conversation.status === 'concluido' && (
+          <p>
+            <strong>Status de Conclusão:</strong>{' '}
+            {getConclusionStatusStyle(conversation.conclusion_status).label}
+          </p>
+        )}
       </div>
 
       <div className="mb-6">

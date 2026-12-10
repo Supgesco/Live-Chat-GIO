@@ -101,10 +101,12 @@ Encaminha o atendimento para outro setor da SEIOP e registra trilha de auditoria
 - **Falha:** `401` || `403` || `404` || `422`
 
 ### 1.8 `POST /api/v1/chat/conversations/{id}/close`
-Conclui o atendimento (`status = 'concluido'`) e grava despacho final de auditoria.
+Conclui o atendimento (`status = 'concluido'`) com fase de conclusão (`conclusion_status`) e grava despacho final de auditoria.
 
 - **Autorização:** `admin`, `subfisco` ou `setor` (não somente leitura). Bloqueado para `empresa` (`403`).
-- **Body:** `{ "resolution_notes": "string opcional, máx. 1000" }`
+- **Body:**
+  - `conclusion_status`: opcional (padrão `concluido_sucesso`), um de `concluido_sucesso`, `semi_concluido`, `nao_concluido`, `encerrado_inatividade`, `cancelado`
+  - `resolution_notes`: string opcional, máx. 1000
 - **Sucesso:** `200 OK` → `{ "conversation": {...}, "audit_message": {...}, "counts": {...} }`
 - **Falha:** `401` || `403` || `404` || `422`
 

@@ -1257,4 +1257,91 @@ class ChatOnlineFlowTest extends TestCase
         $editRes->assertStatus(200);
         $this->assertSame('<u>Atualizado</u>', (string) $editRes->json('message.content'));
     }
+
+    public function test_conclusao_de_chat_persiste_fase_de_encerramento_e_permite_filtro_por_status(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+
+        $convSucesso = Conversation::create([
+            'type' => 'obra',
+            'title' => 'EMPRESA A LTDA',
+            'subtitle' => 'Medição 01',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-93001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        $convSemi = Conversation::create([
+            'type' => 'obra',
+            'title' => 'EMPRESA B LTDA',
+            'subtitle' => 'Pendência documental',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-93002',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        $convNao = Conversation::create([
+            'type' => 'obra',
+            'title' => 'EMPRESA C LTDA',
+            'subtitle' => 'Solicitação inviável',
+            'gio_empresa_id' => 33,
+            'protocol' => 'EMP-2026-93003',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        // Status de conclusão inválido retorna 422
+        $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convSucesso->id}/close", [
+            'conclusion_status' => 'fase_inexistente',
+            'resolution_notes' => 'Teste',
+        ])->assertStatus(422);
+
+        // 1. Concluído com Sucesso (padrão quando omitido)
+        $res1 = $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convSucesso->id}/close", [
+            'resolution_notes' => 'Medição validada integralmente.',
+        ]);
+        $res1->assertStatus(200)
+            ->assertJsonPath('conversation.status', 'concluido')
+            ->assertJsonPath('conversation.conclusion_status', 'concluido_sucesso')
+            ->assertJsonPath('conversation.conclusion_status_label', 'Concluído com Sucesso');
+        $this->assertStringContainsString('Concluído com Sucesso', (string) $res1->json('audit_message.content'));
+
+        // 2. Semi-concluído
+        $res2 = $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convSemi->id}/close", [
+            'conclusion_status' => 'semi_concluido',
+            'resolution_notes' => 'Etapa 1 aprovada; aguarda complemento.',
+        ]);
+        $res2->assertStatus(200)
+            ->assertJsonPath('conversation.conclusion_status', 'semi_concluido')
+            ->assertJsonPath('conversation.conclusion_status_label', 'Semi-concluído');
+        $this->assertStringContainsString('Semi-concluído', (string) $res2->json('audit_message.content'));
+
+        // 3. Não Concluído
+        $res3 = $this->withHeaders($headersAdmin)->postJson("/api/v1/chat/conversations/{$convNao->id}/close", [
+            'conclusion_status' => 'nao_concluido',
+            'resolution_notes' => 'Documentação obrigatória não apresentada.',
+        ]);
+        $res3->assertStatus(200)
+            ->assertJsonPath('conversation.conclusion_status', 'nao_concluido')
+            ->assertJsonPath('conversation.conclusion_status_label', 'Não Concluído');
+
+        // Filtro por fase de conclusão retorna apenas as conversas daquela fase
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=concluidos')
+            ->assertStatus(200)
+            ->assertJsonCount(3, 'conversations');
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=concluidos&conclusion_status=semi_concluido')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('conversations.0.id', $convSemi->id)
+            ->assertJsonPath('conversations.0.conclusion_status', 'semi_concluido');
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/chat/conversations?status=concluidos&conclusion_status=nao_concluido')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('conversations.0.id', $convNao->id);
+    }
 }

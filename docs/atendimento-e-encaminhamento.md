@@ -56,8 +56,14 @@ Substituir tratativas informais sobre obras e contratos por um canal único com 
 - Disponível no front-end para perfis internos com `can_reply` (`admin`, `subfisco`, `setor`).
 - Envia uma mensagem formatada no chat (via `POST /api/v1/chat/conversations/{id}/messages`) com tipo de vistoria/reunião, data, horário, local e orientações.
 
-### 2.4 Conclusão e Memorando Oficial (`closeTicket` / `PrintMemoSeiop`)
+### 2.4 Conclusão com Fase de Encerramento e Memorando Oficial (`closeTicket` / `PrintMemoSeiop`)
 - **Quem pode concluir:** `admin`, `subfisco` e `setor` (não somente leitura). Bloqueado para `empresa` (`403`).
-- Atualiza `status = 'concluido'` e grava mensagem de auditoria (`user_id = 0`) com o despacho final (`resolution_notes`, ou texto padrão caso omitido).
-- Conversas concluídas vão para a aba **Chats Concluídos**, ficam bloqueadas para novas mensagens ou edições (`422`) e tornam-se elegíveis para a **Lixeira** (somente Admin).
-- **Memorando Oficial SEIOP (`web/src/components/PrintMemoSeiop.tsx`):** layout exclusivo de impressão (`@media print`) exibindo cabeçalho oficial do Governo RJ / SEIOP / SUBFISCO, dados da empresa/CNPJ/obra/SEI, histórico de encaminhamentos e transcrição completa das mensagens.
+- Atualiza `status = 'concluido'` e `conclusion_status` com uma das fases oficiais (`ChatApiController::CONCLUSION_STATUSES`):
+  - `concluido_sucesso` (**Concluído com Sucesso** — padrão, verde)
+  - `semi_concluido` (**Semi-concluído** — âmbar)
+  - `nao_concluido` (**Não Concluído** — vermelho)
+  - `encerrado_inatividade` (**Encerrado por Inatividade** — cinza ardósia)
+  - `cancelado` (**Cancelado / Desistência** — rosa escuro)
+- Grava mensagem de auditoria (`user_id = 0`) registrando a fase escolhida e o despacho final (`resolution_notes`, ou texto padrão caso omitido).
+- Conversas concluídas vão para a aba **Chats Concluídos** (com filtro por fase de conclusão), ficam bloqueadas para novas mensagens ou edições (`422`) e tornam-se elegíveis para a **Lixeira** (somente Admin).
+- **Memorando Oficial SEIOP (`web/src/components/PrintMemoSeiop.tsx`):** layout exclusivo de impressão (`@media print`) exibindo cabeçalho oficial do Governo RJ / SEIOP / SUBFISCO, dados da empresa/CNPJ/contrato/nº automático, status de conclusão, histórico de encaminhamentos e transcrição completa das mensagens.

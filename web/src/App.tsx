@@ -21,6 +21,8 @@ import { TopBarGio } from '@/components/TopBarGio';
 import type {
   ActiveView,
   ChatMessage,
+  ConclusionStatusFilter,
+  ConclusionStatusKey,
   Conversation,
   ConversationStatusFilter,
   EcosystemApp,
@@ -70,6 +72,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('chat');
   const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
   const [listFilter, setListFilter] = useState<ConversationStatusFilter>('ativos');
+  const [conclusionFilter, setConclusionFilter] = useState<ConclusionStatusFilter>('todos');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -140,6 +143,7 @@ export default function App() {
     setMessages([]);
     setMobileChatOpen(false);
     setListFilter('ativos');
+    setConclusionFilter('todos');
     setSearch('');
     setDebouncedSearch('');
     setActiveSector(
@@ -167,6 +171,8 @@ export default function App() {
   const isTrashView = statusFilter === 'lixeira';
   const querySector: FilterSectorKey =
     isConcludedView || statusFilter === 'concluidos' || isTrashView ? 'todos' : activeSector;
+  const activeConclusionFilter: ConclusionStatusFilter =
+    statusFilter === 'concluidos' ? conclusionFilter : 'todos';
 
   // Bootstrap + recarga sempre que perfil, aba (ativos/concluídos), setor ou busca mudam
   useEffect(() => {
@@ -175,7 +181,12 @@ export default function App() {
     const fetchAll = async () => {
       setLoadingList(true);
       try {
-        const data = await chatApi.bootstrap(querySector, debouncedSearch, statusFilter);
+        const data = await chatApi.bootstrap(
+          querySector,
+          debouncedSearch,
+          statusFilter,
+          activeConclusionFilter
+        );
         if (!active) return;
 
         setAuthBlocked(null);
@@ -231,14 +242,27 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [tokenReady, simulation, querySector, statusFilter, debouncedSearch, loadConversationDetail]);
+  }, [
+    tokenReady,
+    simulation,
+    querySector,
+    statusFilter,
+    activeConclusionFilter,
+    debouncedSearch,
+    loadConversationDetail,
+  ]);
 
   // Polling leve (4.5s) para novas mensagens e status
   useEffect(() => {
     if ((activeView !== 'chat' && activeView !== 'concluidos') || authBlocked) return;
     const interval = window.setInterval(async () => {
       try {
-        const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+        const listData = await chatApi.listConversations(
+          querySector,
+          debouncedSearch,
+          statusFilter,
+          activeConclusionFilter
+        );
         setConversations(listData.conversations);
         setCounts(listData.counts);
         if (activeConversation && listData.conversations.some((c) => c.id === activeConversation.id)) {
@@ -252,7 +276,15 @@ export default function App() {
     }, 4500);
 
     return () => window.clearInterval(interval);
-  }, [activeView, querySector, statusFilter, debouncedSearch, activeConversation?.id, authBlocked]);
+  }, [
+    activeView,
+    querySector,
+    statusFilter,
+    activeConclusionFilter,
+    debouncedSearch,
+    activeConversation?.id,
+    authBlocked,
+  ]);
 
   const handleOpenNewCompanyModal = (preset: PreselectedCompanyPayload | null = null) => {
     if (!access?.permissions.can_open_chat) return;
@@ -284,6 +316,9 @@ export default function App() {
     if (isConcludedView && nextFilter !== 'concluidos') {
       setActiveView('chat');
     }
+    if (nextFilter !== 'concluidos') {
+      setConclusionFilter('todos');
+    }
     setListFilter(nextFilter);
   };
 
@@ -292,6 +327,7 @@ export default function App() {
     setCounts(result.counts);
     setActiveSector('todos');
     setListFilter('ativos');
+    setConclusionFilter('todos');
     setSearch('');
     setActiveView('chat');
     const listData = await chatApi.listConversations('todos', '', 'ativos');
@@ -335,12 +371,17 @@ export default function App() {
     showToast(`Atendimento encaminhado para ${targetSector.toUpperCase()} com auditoria SEIOP.`);
   };
 
-  const handleCloseTicket = async (notes: string) => {
+  const handleCloseTicket = async (notes: string, conclusionStatus: ConclusionStatusKey) => {
     if (!activeConversation) return;
-    const res = await chatApi.closeTicket(activeConversation.id, notes);
+    const res = await chatApi.closeTicket(activeConversation.id, notes, conclusionStatus);
     setCounts(res.counts);
 
-    const listData = await chatApi.listConversations(querySector, debouncedSearch, statusFilter);
+    const listData = await chatApi.listConversations(
+      querySector,
+      debouncedSearch,
+      statusFilter,
+      activeConclusionFilter
+    );
     setConversations(listData.conversations);
     const nextConv = listData.conversations[0] ?? null;
     setActiveConversation(nextConv);
@@ -349,7 +390,8 @@ export default function App() {
     } else {
       setMessages([]);
     }
-    showToast(`Atendimento ${res.conversation.protocol} concluído e movido para Chats Concluídos.`);
+    const statusLabel = res.conversation.conclusion_status_label || 'Concluído';
+    showToast(`Atendimento ${res.conversation.protocol} encerrado (${statusLabel}).`);
   };
 
   const handleStartEditMessage = async (messageId: number): Promise<number> => {
@@ -543,6 +585,8 @@ export default function App() {
                 activeSector={activeSector}
                 statusFilter={statusFilter}
                 onStatusFilterChange={handleStatusFilterChange}
+                conclusionFilter={conclusionFilter}
+                onConclusionFilterChange={setConclusionFilter}
                 counts={counts}
                 isConcludedView={isConcludedView}
                 conversations={conversations}

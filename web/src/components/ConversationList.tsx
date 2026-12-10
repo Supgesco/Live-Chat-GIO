@@ -1,7 +1,12 @@
 import React from 'react';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
+import {
+  CONCLUSION_STATUS_LIST,
+  getConclusionStatusStyle,
+} from '@/constants/conclusionStatuses';
 import { getSectorStyle } from '@/constants/sectors';
 import type {
+  ConclusionStatusFilter,
   Conversation,
   ConversationStatusFilter,
   FilterSectorKey,
@@ -14,6 +19,8 @@ interface ConversationListProps {
   activeSector: FilterSectorKey;
   statusFilter: ConversationStatusFilter;
   onStatusFilterChange: (filter: ConversationStatusFilter) => void;
+  conclusionFilter: ConclusionStatusFilter;
+  onConclusionFilterChange: (filter: ConclusionStatusFilter) => void;
   counts: SectorCounts;
   isConcludedView?: boolean;
   conversations: Conversation[];
@@ -31,6 +38,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   activeSector,
   statusFilter,
   onStatusFilterChange,
+  conclusionFilter,
+  onConclusionFilterChange,
   counts,
   isConcludedView = false,
   conversations,
@@ -91,6 +100,21 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       : []),
   ];
 
+  const conclusionFilterOptions: SelectOption[] = [
+    {
+      value: 'todos',
+      label: 'Todas as fases de conclusão',
+      helper: 'Exibir todos os atendimentos encerrados',
+      icon: 'bi-layers',
+    },
+    ...CONCLUSION_STATUS_LIST.map((st) => ({
+      value: st.key,
+      label: st.label,
+      helper: st.description,
+      icon: st.icon,
+    })),
+  ];
+
   const emptyState = (() => {
     if (isTrashView) {
       return {
@@ -98,7 +122,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         iconBox:
           'border-red-100 bg-red-50 text-red-600 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400',
         title: 'A lixeira está vazia',
-        desc: 'Chats inativos e conversas sem mensagens excluídas pelo administrador aparecerão aqui para restauração ou exclusão definitiva.',
+        desc: 'Chats inativos e conversas sem mensagens movidos pelo administrador aparecerão aqui para consulta e restauração.',
       };
     }
     if (effectiveConcluded) {
@@ -197,7 +221,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         </div>
 
         {/* Filtro selecionável abaixo da busca (opção de escolha) */}
-        <div className="pt-0.5">
+        <div className="space-y-2 pt-0.5">
           <SelectGio
             value={isConcludedView ? 'concluidos' : statusFilter}
             onChange={(val) => onStatusFilterChange(val as ConversationStatusFilter)}
@@ -205,6 +229,16 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             prefixIcon="bi-funnel"
             ariaLabel="Filtrar atendimentos"
           />
+
+          {effectiveConcluded && (
+            <SelectGio
+              value={conclusionFilter}
+              onChange={(val) => onConclusionFilterChange(val as ConclusionStatusFilter)}
+              options={conclusionFilterOptions}
+              prefixIcon="bi-flag"
+              ariaLabel="Filtrar por fase de conclusão"
+            />
+          )}
         </div>
       </div>
 
@@ -253,6 +287,9 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               const isActive = activeId === conv.id;
               const sector = getSectorStyle(conv.current_sector);
               const isClosed = conv.status === 'concluido';
+              const conclusionStyle = isClosed
+                ? getConclusionStatusStyle(conv.conclusion_status)
+                : null;
               const isTrashed = Boolean(conv.is_trashed);
               const unread = conv.unread_count ?? 0;
               const awaiting = Boolean(conv.awaiting_reply) && !isClosed && !isTrashed;
@@ -277,8 +314,8 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                       className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#111827] ${
                         isTrashed
                           ? 'bg-red-500'
-                          : isClosed
-                            ? 'bg-slate-400'
+                          : isClosed && conclusionStyle
+                            ? conclusionStyle.dotClass
                             : awaiting
                               ? 'bg-amber-500'
                               : 'bg-emerald-500'
@@ -332,10 +369,13 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                             Lixeira
                           </span>
                         )}
-                        {!isTrashed && isClosed && (
-                          <span className="inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-                            <i className="bi bi-check2" />
-                            Concluído
+                        {!isTrashed && isClosed && conclusionStyle && (
+                          <span
+                            title={conclusionStyle.label}
+                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9px] font-bold ${conclusionStyle.badgeClass}`}
+                          >
+                            <i className={`bi ${conclusionStyle.icon}`} />
+                            {conclusionStyle.shortLabel}
                           </span>
                         )}
                         {awaiting && (

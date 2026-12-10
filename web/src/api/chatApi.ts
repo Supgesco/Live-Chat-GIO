@@ -2,6 +2,8 @@ import axios from 'axios';
 import type {
   BootstrapResponse,
   ChatMessage,
+  ConclusionStatusFilter,
+  ConclusionStatusKey,
   Conversation,
   ConversationStatusFilter,
   EcosystemApp,
@@ -157,10 +159,16 @@ export const chatApi = {
   async bootstrap(
     setor: FilterSectorKey,
     busca: string,
-    status: ConversationStatusFilter = 'ativos'
+    status: ConversationStatusFilter = 'ativos',
+    conclusionStatus: ConclusionStatusFilter = 'todos'
   ): Promise<BootstrapResponse> {
     const { data } = await http.get<BootstrapResponse>('/chat/bootstrap', {
-      params: { setor, busca, status },
+      params: {
+        setor,
+        busca,
+        status,
+        ...(conclusionStatus !== 'todos' ? { conclusion_status: conclusionStatus } : {}),
+      },
     });
     return data;
   },
@@ -168,10 +176,16 @@ export const chatApi = {
   async listConversations(
     setor: FilterSectorKey,
     busca: string,
-    status: ConversationStatusFilter = 'ativos'
+    status: ConversationStatusFilter = 'ativos',
+    conclusionStatus: ConclusionStatusFilter = 'todos'
   ): Promise<{ conversations: Conversation[]; counts: SectorCounts }> {
     const { data } = await http.get('/chat/conversations', {
-      params: { setor, busca, status },
+      params: {
+        setor,
+        busca,
+        status,
+        ...(conclusionStatus !== 'todos' ? { conclusion_status: conclusionStatus } : {}),
+      },
     });
     return data;
   },
@@ -266,7 +280,8 @@ export const chatApi = {
 
   async closeTicket(
     conversationId: number,
-    resolution_notes: string
+    resolution_notes: string,
+    conclusion_status: ConclusionStatusKey = 'concluido_sucesso'
   ): Promise<{
     conversation: Conversation;
     audit_message: ChatMessage;
@@ -274,6 +289,7 @@ export const chatApi = {
   }> {
     const { data } = await http.post(`/chat/conversations/${conversationId}/close`, {
       resolution_notes,
+      conclusion_status,
     });
     return data;
   },

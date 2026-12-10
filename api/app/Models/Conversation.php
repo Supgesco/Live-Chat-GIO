@@ -26,6 +26,7 @@ class Conversation extends Model
         'protocol',
         'current_sector',
         'status',
+        'conclusion_status',
         'forwarding_history',
     ];
 

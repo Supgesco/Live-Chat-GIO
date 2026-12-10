@@ -56,6 +56,39 @@ class ChatApiController extends Controller
         ],
     ];
 
+    public const CONCLUSION_STATUSES = [
+        'concluido_sucesso' => [
+            'key' => 'concluido_sucesso',
+            'label' => 'Concluído com Sucesso',
+            'short_label' => 'Concluído c/ Sucesso',
+            'description' => 'Demanda atendida integralmente e finalizada sem pendências.',
+        ],
+        'semi_concluido' => [
+            'key' => 'semi_concluido',
+            'label' => 'Semi-concluído',
+            'short_label' => 'Semi-concluído',
+            'description' => 'Atendimento concluído parcialmente ou com pendências complementares.',
+        ],
+        'nao_concluido' => [
+            'key' => 'nao_concluido',
+            'label' => 'Não Concluído',
+            'short_label' => 'Não Concluído',
+            'description' => 'Encerrado sem conclusão da demanda (impedimento técnico ou documental).',
+        ],
+        'encerrado_inatividade' => [
+            'key' => 'encerrado_inatividade',
+            'label' => 'Encerrado por Inatividade',
+            'short_label' => 'Por Inatividade',
+            'description' => 'Encerrado por ausência prolongada de retorno da empresa.',
+        ],
+        'cancelado' => [
+            'key' => 'cancelado',
+            'label' => 'Cancelado / Desistência',
+            'short_label' => 'Cancelado',
+            'description' => 'Solicitação cancelada pela empresa, aberta em duplicidade ou descartada.',
+        ],
+    ];
+
     public function __construct(
         protected GioIntegrationService $gioService,
         protected GioAccessService $accessService,
@@ -99,8 +132,9 @@ class ChatApiController extends Controller
         $filtroSetor = (string) $request->query('setor', 'todos');
         $busca = trim((string) $request->query('busca', ''));
         $filtroStatus = (string) $request->query('status', 'ativos');
+        $filtroConclusao = trim((string) $request->query('conclusion_status', ''));
 
-        $conversations = $this->queryConversations($ctx, $filtroSetor, $busca, $filtroStatus);
+        $conversations = $this->queryConversations($ctx, $filtroSetor, $busca, $filtroStatus, $filtroConclusao);
         $gioSummary = $this->buildScopedGioSummary($ctx, false);
 
         $allApps = $this->gioService->getEcosystemApps();
@@ -114,6 +148,7 @@ class ChatApiController extends Controller
             'conversations' => $conversations,
             'counts' => $this->sectorCounts($ctx),
             'sectors' => self::SECTORS,
+            'conclusion_statuses' => self::CONCLUSION_STATUSES,
             'gio' => $gioSummary,
             'ecosystem_apps' => $authorizedApps,
         ]);
@@ -132,9 +167,10 @@ class ChatApiController extends Controller
         $filtroSetor = (string) $request->query('setor', 'todos');
         $busca = trim((string) $request->query('busca', ''));
         $filtroStatus = (string) $request->query('status', 'ativos');
+        $filtroConclusao = trim((string) $request->query('conclusion_status', ''));
 
         return response()->json([
-            'conversations' => $this->queryConversations($ctx, $filtroSetor, $busca, $filtroStatus),
+            'conversations' => $this->queryConversations($ctx, $filtroSetor, $busca, $filtroStatus, $filtroConclusao),
             'counts' => $this->sectorCounts($ctx),
         ]);
     }
@@ -742,6 +778,7 @@ class ChatApiController extends Controller
 
         $validated = $request->validate([
             'resolution_notes' => 'nullable|string|max:1000',
+            'conclusion_status' => 'nullable|string|in:' . implode(',', array_keys(self::CONCLUSION_STATUSES)),
         ]);
 
         if ($this->moderation->hasOffensiveContent($validated['resolution_notes'] ?? null)) {
@@ -749,11 +786,17 @@ class ChatApiController extends Controller
         }
 
         $setor = strtoupper((string) $conversation->current_sector);
+        $conclusionStatus = (string) ($validated['conclusion_status'] ?? 'concluido_sucesso');
+        if (!isset(self::CONCLUSION_STATUSES[$conclusionStatus])) {
+            $conclusionStatus = 'concluido_sucesso';
+        }
+        $conclusionLabel = self::CONCLUSION_STATUSES[$conclusionStatus]['label'];
         $notes = trim((string) ($validated['resolution_notes'] ?? ''))
             ?: 'Demanda atendida e orientações prestadas à empresa contratada.';
 
         $conversation->update([
             'status' => 'concluido',
+            'conclusion_status' => $conclusionStatus,
         ]);
 
         $auditMsg = Message::create([
@@ -761,7 +804,7 @@ class ChatApiController extends Controller
             'user_id' => 0,
             'author_name' => 'GIO Empresas',
             'author_role' => 'Auditoria SEIOP',
-            'content' => "Atendimento concluído pelo setor {$setor}.\nDespacho final: {$notes}",
+            'content' => "Atendimento concluído pelo setor {$setor} — Status: {$conclusionLabel}.\nDespacho final: {$notes}",
         ]);
 
         $this->markConversationRead($conversation, $ctx, (int) $auditMsg->id);
@@ -1168,7 +1211,8 @@ class ChatApiController extends Controller
         GioAccessContext $ctx,
         string $filtroSetor,
         string $busca,
-        string $filtroStatus = 'ativos'
+        string $filtroStatus = 'ativos',
+        string $filtroConclusao = ''
     ): array {
         if ($filtroStatus === 'lixeira') {
             if (!$ctx->canViewTrash()) {
@@ -1190,6 +1234,16 @@ class ChatApiController extends Controller
 
             if ($filtroStatus === 'concluidos') {
                 $query->where('status', 'concluido');
+                if ($filtroConclusao !== '' && $filtroConclusao !== 'todos' && isset(self::CONCLUSION_STATUSES[$filtroConclusao])) {
+                    if ($filtroConclusao === 'concluido_sucesso') {
+                        $query->where(function ($q) {
+                            $q->where('conclusion_status', 'concluido_sucesso')
+                                ->orWhereNull('conclusion_status');
+                        });
+                    } else {
+                        $query->where('conclusion_status', $filtroConclusao);
+                    }
+                }
             } elseif ($filtroStatus === 'ativos' || $filtroStatus === 'aguardando') {
                 $query->where(function ($q) {
                     $q->whereNull('status')->orWhere('status', '!=', 'concluido');
@@ -1474,6 +1528,14 @@ class ChatApiController extends Controller
         $trashEval = (!$isTrashed && $ctx?->canDeleteInactiveConversation())
             ? $this->evaluateTrashEligibility($c)
             : ['eligible' => false, 'reason' => null];
+        $conclusionStatusKey = $c->status === 'concluido'
+            ? (($c->conclusion_status && isset(self::CONCLUSION_STATUSES[$c->conclusion_status]))
+                ? (string) $c->conclusion_status
+                : 'concluido_sucesso')
+            : null;
+        $conclusionStatusLabel = $conclusionStatusKey !== null
+            ? self::CONCLUSION_STATUSES[$conclusionStatusKey]['label']
+            : null;
 
         return [
             'id' => $c->id,
@@ -1489,6 +1551,8 @@ class ChatApiController extends Controller
             'protocol' => $c->protocol,
             'current_sector' => $c->current_sector ?: 'subfisco',
             'status' => $c->status ?: 'triagem_subfisco',
+            'conclusion_status' => $conclusionStatusKey,
+            'conclusion_status_label' => $conclusionStatusLabel,
             'processo_sei' => $c->processo_sei,
             'forwarding_history' => $this->sanitizeForwardingHistory($c, $ctx),
             'unread_count' => ($ctx && !$isTrashed) ? $this->computeUnreadCount($c, $ctx) : 0,

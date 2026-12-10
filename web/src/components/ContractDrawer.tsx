@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getSectorStyle } from '@/constants/sectors';
 import type { Conversation, GioAccessContext } from '@/types';
 
@@ -18,6 +19,10 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({
   onClose,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
+  const isClosed = conversation.status === 'concluido';
+  const conclusionStyle = isClosed
+    ? getConclusionStatusStyle(conversation.conclusion_status)
+    : null;
   const cleanPortalBase = (gioPortalUrl ?? '').replace(/\/+$/, '');
   const fallbackPortalUrl = cleanPortalBase ? `${cleanPortalBase}/visao-executiva` : null;
   useEffect(() => {
@@ -101,6 +106,22 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({
             <p className="mt-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
               {conversation.processo_sei}
             </p>
+          </div>
+        )}
+
+        {isClosed && conclusionStyle && (
+          <div className="border-t border-slate-100 pt-2 dark:border-gray-700">
+            <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+              Fase de Conclusão
+            </span>
+            <div className="mt-1">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${conclusionStyle.badgeClass}`}
+              >
+                <i className={`bi ${conclusionStyle.icon}`} />
+                <span>{conclusionStyle.label}</span>
+              </span>
+            </div>
           </div>
         )}
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { buildAttachmentUrl, extractApiError } from '@/api/chatApi';
 import { HtmlFormatToolbar } from '@/components/HtmlFormatToolbar';
+import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getSectorStyle } from '@/constants/sectors';
 import type { ChatMessage, Conversation, GioAccessContext } from '@/types';
 import { containsHtmlMarkup, sanitizeChatHtml } from '@/utils/safeHtml';
@@ -418,6 +419,9 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
 
   const sector = getSectorStyle(conversation.current_sector);
   const isClosed = conversation.status === 'concluido';
+  const conclusionStyle = isClosed
+    ? getConclusionStatusStyle(conversation.conclusion_status)
+    : null;
   const isTrashed = Boolean(conversation.is_trashed);
   const canMoveToTrash = canDeleteInactive && Boolean(conversation.can_move_to_trash) && !isTrashed;
 
@@ -462,10 +466,13 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   Na Lixeira
                 </span>
               )}
-              {!isTrashed && isClosed && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  <i className="bi bi-check-circle-fill" />
-                  Concluído
+              {!isTrashed && isClosed && conclusionStyle && (
+                <span
+                  title={conclusionStyle.description}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${conclusionStyle.badgeClass}`}
+                >
+                  <i className={`bi ${conclusionStyle.icon}`} />
+                  {conclusionStyle.label}
                 </span>
               )}
             </div>
@@ -887,12 +894,12 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
             )}
           </div>
         </div>
-      ) : isClosed ? (
-        <div className="border-t border-emerald-200/70 bg-emerald-50/70 px-4 py-3 dark:border-emerald-900/60 dark:bg-emerald-950/30 sm:px-5 sm:py-3.5">
-          <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            <i className="bi bi-check-circle-fill shrink-0 text-emerald-600 dark:text-emerald-400" />
+      ) : isClosed && conclusionStyle ? (
+        <div className={`border-t px-4 py-3 sm:px-5 sm:py-3.5 ${conclusionStyle.bannerClass}`}>
+          <div className="flex items-center gap-2.5 text-xs font-semibold">
+            <i className={`bi ${conclusionStyle.icon} shrink-0 ${conclusionStyle.bannerIconClass}`} />
             <span>
-              <strong>Atendimento concluído</strong> — conversa arquivada em modo de visualização
+              <strong>{conclusionStyle.label}</strong> — conversa arquivada em modo de visualização
               (consulte o histórico, anexos ou utilize <em>Imprimir SEIOP</em>).
             </span>
           </div>

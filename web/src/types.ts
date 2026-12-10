@@ -7,6 +7,13 @@ export type ConversationStatusFilter =
   | 'concluidos'
   | 'lixeira'
   | 'todos';
+export type ConclusionStatusKey =
+  | 'concluido_sucesso'
+  | 'semi_concluido'
+  | 'nao_concluido'
+  | 'encerrado_inatividade'
+  | 'cancelado';
+export type ConclusionStatusFilter = 'todos' | ConclusionStatusKey;
 export type ActiveView = 'chat' | 'concluidos' | 'empresas' | 'obras';
 export type AccessProfileType = 'admin' | 'auditor' | 'subfisco' | 'setor' | 'empresa';
 export type SimProfileKey =
@@ -125,6 +132,8 @@ export interface Conversation {
   protocol: string | null;
   current_sector: SectorKey;
   status: 'triagem_subfisco' | 'encaminhado' | 'concluido' | string;
+  conclusion_status?: ConclusionStatusKey | null;
+  conclusion_status_label?: string | null;
   processo_sei: string | null;
   forwarding_history: ForwardingRecord[];
   unread_count?: number;
