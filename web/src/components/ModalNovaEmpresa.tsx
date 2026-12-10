@@ -553,7 +553,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
                 ].join(' ')}
               >
                 <i className="bi bi-code-slash" />
-                <span>{htmlMode ? 'HTML Ativo' : 'Formatar HTML'}</span>
+                <span>Formatar</span>
               </button>
             </div>
 

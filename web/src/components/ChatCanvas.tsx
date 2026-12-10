@@ -945,7 +945,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               ].join(' ')}
             >
               <i className="bi bi-code-slash text-[11px]" />
-              <span>{htmlMode ? 'HTML Ativo' : 'Formatar HTML'}</span>
+              <span>Formatar</span>
             </button>
 
             {!isEmpresa && (

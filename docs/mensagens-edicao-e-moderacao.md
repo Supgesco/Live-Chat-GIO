@@ -40,7 +40,7 @@ Constante `ChatApiController::MESSAGE_EDIT_WINDOW_SECONDS = 30`.
 - O contador `unread_count` considera apenas mensagens posteriores ao `last_read_message_id` (ou `last_read_at`), ignorando mensagens de sistema (`user_id = 0`) e mensagens do próprio lado remetente.
 
 ### 2.4 Formatação HTML Segura (`HtmlSanitizerService` + `safeHtml.ts`)
-- Tanto no composer do chat quanto na edição em 30 segundos e na abertura de atendimento, o usuário pode ativar o botão **`Formatar HTML`** (`HtmlFormatToolbar`), com atalhos para negrito, itálico, sublinhado, tachado, subtítulo, listas, citação, destaque, código, link, quebra de linha e **Prévia** em tempo real.
+- Tanto no composer do chat quanto na edição em 30 segundos e na abertura de atendimento, o usuário pode ativar o botão **`Formatar`** (`HtmlFormatToolbar`), com atalhos para negrito, itálico, sublinhado, tachado, subtítulo, listas, citação, destaque, código, link, quebra de linha e **Prévia** em tempo real.
 - **Allowlist estrita anti-XSS (back-end + front-end):**
   - Tags permitidas: `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<br>`, `<p>`, `<div>`, `<ul>`, `<ol>`, `<li>`, `<blockquote>`, `<code>`, `<pre>`, `<mark>`, `<span>`, `<a>`, `<h3>`, `<h4>`.
   - Tags perigosas (`<script>`, `<style>`, `<iframe>`, `<img>`, `<svg>`, `<form>`, etc.) são removidas juntamente com seu conteúdo.
