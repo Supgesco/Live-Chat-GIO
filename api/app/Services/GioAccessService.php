@@ -391,6 +391,9 @@ class GioAccessService
         }
 
         if ($hasSubfisco) {
+            if (!in_array('gio', $authorizedApps, true)) {
+                array_unshift($authorizedApps, 'gio');
+            }
             $roleLabel = $ehTitular
                 ? 'Titular da Estrutura · SUBFISCO'
                 : ($canWrite ? 'Atendente SUBFISCO' : 'Consulta SUBFISCO (Somente Leitura)');
@@ -665,6 +668,7 @@ class GioAccessService
             $userId = isset($data['usuario']['id']) ? (int) $data['usuario']['id'] : null;
 
             if ($papelGlobal === GioAccessContext::GLOBAL_ADMIN) {
+                $adminApps = array_values(array_unique(['gio', ...$apps, 'empresas']));
                 return new GioAccessContext(
                     authenticated: true,
                     source: 'gio_api',
@@ -676,7 +680,7 @@ class GioAccessService
                     empresaNome: null,
                     empresaCnpj: null,
                     allowedSectors: self::ALL_SECTORS,
-                    authorizedAppSlugs: $apps,
+                    authorizedAppSlugs: $adminApps,
                     simulationEnabled: $simulationEnabled,
                     isActive: true,
                     papelGlobal: GioAccessContext::GLOBAL_ADMIN,
@@ -714,6 +718,7 @@ class GioAccessService
 
             $perfis = $data['perfis_fluxo_demanda'] ?? [];
             if (!empty($perfis['subexec']) || !empty($perfis['gabinete']) || !empty($data['eh_estrutura_comite'])) {
+                $subfiscoApps = array_values(array_unique(['gio', ...$apps, 'empresas']));
                 return new GioAccessContext(
                     authenticated: true,
                     source: 'gio_api',
@@ -725,7 +730,7 @@ class GioAccessService
                     empresaNome: null,
                     empresaCnpj: null,
                     allowedSectors: self::ALL_SECTORS,
-                    authorizedAppSlugs: $apps,
+                    authorizedAppSlugs: $subfiscoApps,
                     simulationEnabled: $simulationEnabled,
                     isActive: true,
                     papelGlobal: $papelGlobal,

@@ -4,6 +4,7 @@ import type { Conversation, GioAccessContext } from '@/types';
 
 interface ContractDrawerProps {
   access?: GioAccessContext | null;
+  gioPortalUrl?: string | null;
   conversation: Conversation;
   open: boolean;
   onClose: () => void;
@@ -11,11 +12,14 @@ interface ContractDrawerProps {
 
 export const ContractDrawer: React.FC<ContractDrawerProps> = ({
   access,
+  gioPortalUrl,
   conversation,
   open,
   onClose,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
+  const cleanPortalBase = (gioPortalUrl ?? '').replace(/\/+$/, '');
+  const fallbackPortalUrl = cleanPortalBase ? `${cleanPortalBase}/visao-executiva` : null;
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -100,16 +104,20 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({
           </div>
         )}
 
-        {!isEmpresa && conversation.portal_obra_url && (
+        {!isEmpresa && (conversation.portal_obra_url || fallbackPortalUrl) && (
           <div className="border-t border-slate-100 pt-2.5 dark:border-gray-700">
             <a
-              href={conversation.portal_obra_url}
+              href={conversation.portal_obra_url || fallbackPortalUrl!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#005a92] px-3 py-2 text-[11px] font-bold text-white transition hover:bg-[#075f9a]"
             >
               <i className="bi bi-box-arrow-up-right" />
-              <span>Abrir Obra #{conversation.obra_id} no Portal GIO</span>
+              <span>
+                {conversation.portal_obra_url && conversation.obra_id
+                  ? `Abrir Obra #${conversation.obra_id} no Portal GIO`
+                  : 'Acessar Portal GIO'}
+              </span>
             </a>
           </div>
         )}

@@ -585,6 +585,7 @@ export default function App() {
               {activeConversation && (
                 <ContractDrawer
                   access={access}
+                  gioPortalUrl={gioSummary?.portal_url}
                   conversation={activeConversation}
                   open={drawerOpen}
                   onClose={() => setDrawerOpen(false)}

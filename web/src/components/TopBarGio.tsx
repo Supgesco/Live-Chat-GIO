@@ -302,18 +302,42 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
-                    <span className="font-semibold">Portal Base GIO</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        apiConnected
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      }`}
+                  {gio?.portal_url ? (
+                    <a
+                      href={`${gio.portal_url.replace(/\/+$/, '')}/visao-executiva`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] transition hover:border-sky-200 hover:bg-sky-50/70 dark:border-slate-800 dark:bg-gray-850 dark:hover:border-sky-800 dark:hover:bg-sky-950/40"
                     >
-                      {apiConnected ? 'Online' : 'Stand-by'}
-                    </span>
-                  </div>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#005a92] dark:text-sky-300">
+                        <span>Portal Base GIO</span>
+                        <i className="bi bi-box-arrow-up-right text-[10px]" />
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          apiConnected
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
+                      >
+                        {apiConnected ? 'Online' : 'Stand-by'}
+                      </span>
+                    </a>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-gray-850">
+                      <span className="font-semibold">Portal Base GIO</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          apiConnected
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
+                      >
+                        {apiConnected ? 'Online' : 'Stand-by'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

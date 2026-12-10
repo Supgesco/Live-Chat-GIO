@@ -1170,10 +1170,14 @@ class ChatOnlineFlowTest extends TestCase
         $this->assertNotContains('gio', $empAppSlugs);
         $this->assertSame('', (string) $empBoot->json('gio.portal_url'));
 
-        // Admin continua recebendo o portal GIO no alternador
-        $adminBoot = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/bootstrap');
-        $adminBoot->assertStatus(200);
-        $this->assertContains('gio', collect($adminBoot->json('ecosystem_apps'))->pluck('slug')->all());
+        // Admin e SUBFISCO continuam recebendo o portal GIO no alternador e nas conversas/obras
+        $headersSubfisco = ['X-GIO-Sim-Profile' => 'subfisco'];
+        foreach ([$headersAdmin, $headersSubfisco] as $staffHeaders) {
+            $staffBoot = $this->withHeaders($staffHeaders)->getJson('/api/v1/chat/bootstrap');
+            $staffBoot->assertStatus(200);
+            $this->assertContains('gio', collect($staffBoot->json('ecosystem_apps'))->pluck('slug')->all());
+            $this->assertNotSame('', (string) $staffBoot->json('gio.portal_url'));
+        }
 
         // 2. Projetos da própria empresa vêm com portal_obra_url = null para perfil Empresa
         $empProjectsRes = $this->withHeaders($headersEmpresa)->getJson('/api/v1/gio/companies/75/projects');
@@ -1200,10 +1204,12 @@ class ChatOnlineFlowTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('conversation.portal_obra_url', null);
 
-        $adminConvRes = $this->withHeaders($headersAdmin)
-            ->getJson("/api/v1/chat/conversations/{$conv->id}")
-            ->assertStatus(200);
-        $this->assertStringContainsString('/projetos/1234', (string) $adminConvRes->json('conversation.portal_obra_url'));
+        foreach ([$headersAdmin, $headersSubfisco] as $staffHeaders) {
+            $staffConvRes = $this->withHeaders($staffHeaders)
+                ->getJson("/api/v1/chat/conversations/{$conv->id}")
+                ->assertStatus(200);
+            $this->assertStringContainsString('/projetos/1234', (string) $staffConvRes->json('conversation.portal_obra_url'));
+        }
 
         // 4. Formatação HTML segura é preservada e XSS (<script>, onerror, javascript:) é removido
         $htmlPayload = '<b>Medição 04</b><ul><li>Planilha <i>aprovada</i></li></ul>'
