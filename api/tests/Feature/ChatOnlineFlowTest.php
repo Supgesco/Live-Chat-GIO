@@ -1344,4 +1344,102 @@ class ChatOnlineFlowTest extends TestCase
             ->assertJsonCount(1, 'conversations')
             ->assertJsonPath('conversations.0.id', $convNao->id);
     }
+
+    public function test_login_e_primeiro_acesso_de_empresas_com_token_proprio_isolado_e_logout(): void
+    {
+        // Cria conversas de duas empresas diferentes para validar isolamento total da sessão de login
+        $convMareng = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição 04',
+            'obra_id' => 375,
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-94001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Vistoria',
+            'obra_id' => 492,
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-94002',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+
+        // 1. CNPJ não cadastrado no GIO é rejeitado no primeiro acesso (422)
+        $this->postJson('/api/v1/auth/company/register', [
+            'cnpj' => '00.000.000/0001-99',
+            'email' => 'inexistente@empresa.test',
+            'password' => 'segredo123',
+            'password_confirmation' => 'segredo123',
+        ])->assertStatus(422);
+
+        // 2. Primeiro acesso com CNPJ real da MARENGE (id_empresa = 75) cria conta local e emite token gioemp_
+        $regRes = $this->postJson('/api/v1/auth/company/register', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'contato@marenge.test',
+            'contact_name' => 'Eng. Residente',
+            'password' => 'segredo123',
+            'password_confirmation' => 'segredo123',
+        ]);
+        $regRes->assertStatus(201);
+        $regRes->assertJsonPath('empresa.id_empresa', 75);
+        $token1 = (string) $regRes->json('token');
+        $this->assertStringStartsWith('gioemp_', $token1);
+
+        // Cadastro duplicado do mesmo CNPJ é bloqueado (422)
+        $this->postJson('/api/v1/auth/company/register', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'outro@marenge.test',
+            'password' => 'segredo123',
+            'password_confirmation' => 'segredo123',
+        ])->assertStatus(422);
+
+        // 3. Bootstrap autenticado com Bearer gioemp_ resolve perfil empresa isolado e sem acesso ao Portal GIO
+        $bootRes = $this->withHeader('Authorization', "Bearer {$token1}")
+            ->getJson('/api/v1/chat/bootstrap');
+        $bootRes->assertStatus(200)
+            ->assertJsonPath('access.profile', 'empresa')
+            ->assertJsonPath('access.source', 'company_login')
+            ->assertJsonPath('access.simulation_enabled', false)
+            ->assertJsonPath('access.empresa.id_empresa', 75)
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('conversations.0.id', $convMareng->id)
+            ->assertJsonPath('conversations.0.portal_obra_url', null);
+        $this->assertSame(['empresas'], collect($bootRes->json('ecosystem_apps'))->pluck('slug')->all());
+
+        // 4. Senha incorreta falha com 401; login por CNPJ e por e-mail funcionam com 200
+        $this->postJson('/api/v1/auth/company/login', [
+            'identifier' => '19.304.206/0001-33',
+            'password' => 'senha-errada',
+        ])->assertStatus(401);
+
+        $loginByCnpj = $this->postJson('/api/v1/auth/company/login', [
+            'identifier' => '19.304.206/0001-33',
+            'password' => 'segredo123',
+        ]);
+        $loginByCnpj->assertStatus(200)
+            ->assertJsonPath('empresa.id_empresa', 75);
+
+        $loginByEmail = $this->postJson('/api/v1/auth/company/login', [
+            'identifier' => 'contato@marenge.test',
+            'password' => 'segredo123',
+            'remember' => true,
+        ]);
+        $loginByEmail->assertStatus(200);
+        $token2 = (string) $loginByEmail->json('token');
+
+        // 5. Logout revoga o token -> chamadas seguintes com o token revogado retornam 401 (não caem em simulação Admin)
+        $this->withHeader('Authorization', "Bearer {$token2}")
+            ->postJson('/api/v1/auth/company/logout')
+            ->assertStatus(200)
+            ->assertJsonPath('logged_out', true);
+
+        $this->withHeader('Authorization', "Bearer {$token2}")
+            ->getJson('/api/v1/chat/bootstrap')
+            ->assertStatus(401);
+    }
 }

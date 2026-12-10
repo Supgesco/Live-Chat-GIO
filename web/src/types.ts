@@ -52,7 +52,7 @@ export interface GioAccessContext {
   is_active: boolean;
   is_admin: boolean;
   read_only: boolean;
-  source: 'sanctum_token' | 'gio_api' | 'simulation' | 'guest' | string;
+  source: 'company_login' | 'sanctum_token' | 'gio_api' | 'simulation' | 'guest' | string;
   profile: AccessProfileType;
   papel_global: string | null;
   papel_grupo: string | null;
@@ -264,4 +264,16 @@ export interface PreselectedCompanyPayload {
   processo_sei?: string;
   municipio?: string;
   subject?: string;
+}
+
+export interface CompanyLoginResponse {
+  token: string;
+  expires_at: string;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+    email: string;
+    contact_name: string | null;
+  };
 }

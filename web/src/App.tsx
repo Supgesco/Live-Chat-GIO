@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   captureRedirectToken,
   chatApi,
+  clearGioToken,
+  getGioToken,
   loadSimulationState,
   saveSimulationState,
 } from '@/api/chatApi';
@@ -10,6 +12,7 @@ import { ChatCanvas } from '@/components/ChatCanvas';
 import { ContractDrawer } from '@/components/ContractDrawer';
 import { ConversationList } from '@/components/ConversationList';
 import { EmpresasGioView } from '@/components/EmpresasGioView';
+import { LoginEmpresaPage } from '@/components/LoginEmpresaPage';
 import { ModalAgendarVistoria } from '@/components/ModalAgendarVistoria';
 import { ModalConcluir } from '@/components/ModalConcluir';
 import { ModalEncaminhar } from '@/components/ModalEncaminhar';
@@ -54,6 +57,21 @@ export default function App() {
     captureRedirectToken();
     return true;
   });
+
+  const isPathLogin = () => {
+    if (typeof window === 'undefined') return false;
+    const p = window.location.pathname.replace(/\/+$/, '');
+    return p === '/login' || p === '/empresas/login';
+  };
+
+  const [loginRoute, setLoginRoute] = useState<boolean>(() => isPathLogin());
+  const [sessionVersion, setSessionVersion] = useState(0);
+
+  useEffect(() => {
+    const onPopState = () => setLoginRoute(isPathLogin());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const [darkMode, setDarkMode] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
@@ -176,7 +194,7 @@ export default function App() {
 
   // Bootstrap + recarga sempre que perfil, aba (ativos/concluídos), setor ou busca mudam
   useEffect(() => {
-    if (!tokenReady) return;
+    if (!tokenReady || loginRoute) return;
     let active = true;
     const fetchAll = async () => {
       setLoadingList(true);
@@ -226,11 +244,14 @@ export default function App() {
       } catch (err) {
         if (!active) return;
         if (axios.isAxiosError(err) && err.response?.status === 401) {
+          if (getGioToken()?.startsWith('gioemp_')) {
+            clearGioToken();
+          }
           setAuthBlocked({
             message:
               err.response.data?.message ||
-              'Sessão do GIO necessária. Acesse o GIO Empresas através do site base do GIO.',
-            loginUrl: err.response.data?.login_url || 'https://subtsi.obras.rj.gov.br/login',
+              'Faça login com o CNPJ ou e-mail corporativo da sua empresa para acessar o atendimento.',
+            loginUrl: '/login',
           });
         }
       } finally {
@@ -244,6 +265,8 @@ export default function App() {
     };
   }, [
     tokenReady,
+    loginRoute,
+    sessionVersion,
     simulation,
     querySector,
     statusFilter,
@@ -254,7 +277,7 @@ export default function App() {
 
   // Polling leve (4.5s) para novas mensagens e status
   useEffect(() => {
-    if ((activeView !== 'chat' && activeView !== 'concluidos') || authBlocked) return;
+    if (loginRoute || (activeView !== 'chat' && activeView !== 'concluidos') || authBlocked) return;
     const interval = window.setInterval(async () => {
       try {
         const listData = await chatApi.listConversations(
@@ -277,6 +300,7 @@ export default function App() {
 
     return () => window.clearInterval(interval);
   }, [
+    loginRoute,
     activeView,
     querySector,
     statusFilter,
@@ -285,6 +309,51 @@ export default function App() {
     activeConversation?.id,
     authBlocked,
   ]);
+
+  const handleOpenCompanyLogin = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.history.pushState({}, '', '/login');
+    }
+    setLoginRoute(true);
+  };
+
+  const handleReturnFromLogin = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.replaceState({}, '', '/');
+    }
+    setLoginRoute(false);
+    setAuthBlocked(null);
+    setSessionVersion((v) => v + 1);
+  };
+
+  const handleCompanyAuthenticated = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.replaceState({}, '', '/');
+    }
+    setActiveView('chat');
+    setActiveSector('todos');
+    setListFilter('ativos');
+    setConclusionFilter('todos');
+    setActiveConversation(null);
+    setMessages([]);
+    setAuthBlocked(null);
+    setLoginRoute(false);
+    setSessionVersion((v) => v + 1);
+  };
+
+  const handleCompanyLogout = async () => {
+    await chatApi.companyLogout();
+    clearGioToken();
+    setAccess(null);
+    setConversations([]);
+    setActiveConversation(null);
+    setMessages([]);
+    setMobileChatOpen(false);
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.history.replaceState({}, '', '/login');
+    }
+    setLoginRoute(true);
+  };
 
   const handleOpenNewCompanyModal = (preset: PreselectedCompanyPayload | null = null) => {
     if (!access?.permissions.can_open_chat) return;
@@ -482,39 +551,15 @@ export default function App() {
     }
   };
 
-  // Tela de bloqueio de acesso (produção sem token Sanctum do site base do GIO)
-  if (authBlocked) {
+  // Tela de Login para Empresas (rota /login ou acesso não autenticado — padrão oficial GIO)
+  if (loginRoute || authBlocked) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0a0f1d] px-6 text-white">
-        <div className="w-full max-w-md rounded-2xl border border-slate-700/70 bg-slate-900/95 p-8 text-center shadow-2xl">
-          <div className="mb-4 flex items-end justify-center gap-1">
-            <img
-              src="/assets/LogoGioEmpresasBranca.svg?v=3"
-              alt="GIO Empresas"
-              className="h-10 w-auto object-contain"
-            />
-            <span
-              aria-hidden="true"
-              className="relative select-none text-[1.55rem] font-extrabold leading-none tracking-[0.02em] text-white"
-            >
-              EMP
-              <span className="absolute left-0 top-[47%] h-[3.2px] w-[0.74rem] bg-white" />
-            </span>
-          </div>
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400">
-            <i className="bi bi-shield-lock-fill text-2xl" />
-          </div>
-          <h1 className="text-lg font-extrabold text-white">Acesso Restrito — GIO Empresas</h1>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">{authBlocked.message}</p>
-          <a
-            href={authBlocked.loginUrl}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-orange-400"
-          >
-            <i className="bi bi-box-arrow-in-right" />
-            <span>Entrar pelo Portal Base do GIO</span>
-          </a>
-        </div>
-      </div>
+      <LoginEmpresaPage
+        noticeMessage={authBlocked?.message ?? null}
+        canReturnToPanel={Boolean(loginRoute && !authBlocked && !getGioToken())}
+        onReturnToPanel={handleReturnFromLogin}
+        onAuthenticated={() => handleCompanyAuthenticated()}
+      />
     );
   }
 
@@ -556,6 +601,7 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         darkMode={darkMode}
         onSetDarkMode={setDarkMode}
+        onLogout={handleCompanyLogout}
       />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
@@ -569,6 +615,8 @@ export default function App() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
           onRefreshGioStatus={handleRefreshGioStatus}
+          onOpenCompanyLogin={handleOpenCompanyLogin}
+          onLogout={handleCompanyLogout}
         />
 
         <main

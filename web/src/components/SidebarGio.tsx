@@ -22,6 +22,7 @@ interface SidebarGioProps {
   onCloseMobile: () => void;
   darkMode: boolean;
   onSetDarkMode: (dark: boolean) => void;
+  onLogout?: () => void;
 }
 
 const SECTOR_ITEMS: Array<{
@@ -57,6 +58,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
   onCloseMobile,
   darkMode,
   onSetDarkMode,
+  onLogout,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const isAdmin = access?.is_admin ?? false;
@@ -388,9 +390,25 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
           )}
         </nav>
 
-        {/* Rodapé da Sidebar: Tema + Perfil Autenticado */}
+        {/* Rodapé da Sidebar: Tema + Sair (quando login de empresa) + Perfil Autenticado */}
         <div className="space-y-1.5 border-t border-gray-200 p-3 dark:border-gray-700">
           <BotaoTema expandida={!collapsed} modoEscuro={darkMode} onTrocar={onSetDarkMode} />
+
+          {access?.source === 'company_login' && onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title={collapsed ? 'Sair da conta' : undefined}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer ${
+                collapsed ? 'lg:justify-center lg:px-0' : ''
+              }`}
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                <i className="bi bi-box-arrow-right text-sm" />
+              </span>
+              <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>Sair da conta</span>
+            </button>
+          )}
 
           {!collapsed && (
             <div className="flex items-center gap-2.5 rounded-lg border border-gray-200/80 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800/70">

@@ -617,6 +617,45 @@ class GioIntegrationService
     }
 
     /**
+     * Localiza uma empresa cadastrada no GIO a partir dos 14 dígitos do CNPJ (somente leitura).
+     *
+     * @return array{id_empresa: int, nome_empresa: string, cnpj: string, cnpj_digits: string}|null
+     */
+    public function findCompanyByCnpj(string $cnpjDigits): ?array
+    {
+        $digits = preg_replace('/\D+/', '', $cnpjDigits) ?? '';
+        if (strlen($digits) !== 14) {
+            return null;
+        }
+
+        if (!$this->checkDatabaseStatus()['connected']) {
+            return null;
+        }
+
+        try {
+            $row = DB::connection('gio')
+                ->table('empresa')
+                ->whereRaw("regexp_replace(coalesce(cnpj, ''), '\\D', '', 'g') = ?", [$digits])
+                ->select('id_empresa', 'nome_empresa', 'cnpj')
+                ->first();
+
+            if (!$row) {
+                return null;
+            }
+
+            return [
+                'id_empresa' => (int) $row->id_empresa,
+                'nome_empresa' => trim((string) $row->nome_empresa),
+                'cnpj' => self::formatCnpj($row->cnpj),
+                'cnpj_digits' => $digits,
+            ];
+        } catch (Exception $e) {
+            Log::warning("Falha ao buscar empresa por CNPJ {$digits} no GIO: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Verifica se uma obra pertence à empresa especificada no banco do GIO.
      */
     public function projectBelongsToCompany(int $obraId, int $empresaId): bool

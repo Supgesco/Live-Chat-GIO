@@ -2,6 +2,7 @@ import axios from 'axios';
 import type {
   BootstrapResponse,
   ChatMessage,
+  CompanyLoginResponse,
   ConclusionStatusFilter,
   ConclusionStatusKey,
   Conversation,
@@ -76,9 +77,20 @@ export function getGioToken(): string | null {
   return sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY);
 }
 
+export function saveAuthToken(token: string, persist = false): void {
+  if (typeof window === 'undefined') return;
+  sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+  if (persist) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
 export function clearGioToken(): void {
   if (typeof window === 'undefined') return;
   sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  localStorage.removeItem(TOKEN_STORAGE_KEY);
 }
 
 export function loadSimulationState(): SimulationState {
@@ -156,6 +168,38 @@ http.interceptors.request.use((config) => {
 });
 
 export const chatApi = {
+  async companyLogin(
+    identifier: string,
+    password: string,
+    remember = true
+  ): Promise<CompanyLoginResponse> {
+    const { data } = await http.post<CompanyLoginResponse>('/auth/company/login', {
+      identifier,
+      password,
+      remember,
+    });
+    return data;
+  },
+
+  async companyRegister(payload: {
+    cnpj: string;
+    email: string;
+    contact_name?: string;
+    password: string;
+    password_confirmation: string;
+  }): Promise<CompanyLoginResponse> {
+    const { data } = await http.post<CompanyLoginResponse>('/auth/company/register', payload);
+    return data;
+  },
+
+  async companyLogout(): Promise<void> {
+    try {
+      await http.post('/auth/company/logout');
+    } catch {
+      // Limpa sessão local mesmo se a API não responder
+    }
+  },
+
   async bootstrap(
     setor: FilterSectorKey,
     busca: string,

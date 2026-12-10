@@ -1,9 +1,21 @@
 <?php
 
 use App\Http\Controllers\ChatApiController;
+use App\Http\Controllers\CompanyAuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::prefix('auth/company')->group(function () {
+        Route::post('/login', [CompanyAuthController::class, 'login'])
+            ->middleware('throttle:12,1')
+            ->name('api.auth.company.login');
+        Route::post('/register', [CompanyAuthController::class, 'register'])
+            ->middleware('throttle:6,1')
+            ->name('api.auth.company.register');
+        Route::post('/logout', [CompanyAuthController::class, 'logout'])
+            ->name('api.auth.company.logout');
+    });
+
     Route::prefix('chat')->group(function () {
         Route::get('/bootstrap', [ChatApiController::class, 'bootstrap'])->name('api.chat.bootstrap');
         Route::get('/conversations', [ChatApiController::class, 'index'])->name('api.chat.index');

@@ -16,6 +16,22 @@ Sem autenticação válida, os endpoints `/api/v1/*` retornam **`401 Unauthorize
 
 ---
 
+## 0. Autenticação de Empresas (`/api/v1/auth/company`)
+
+- **`POST /api/v1/auth/company/login`** *(throttle 12/min)*:
+  - Body: `{ "identifier": "CNPJ ou e-mail", "password": "string", "remember": true|false }`
+  - Sucesso: `200 OK` → `{ "token": "gioemp_...", "expires_at": "...", "empresa": { "id_empresa", "nome_empresa", "cnpj", "email", "contact_name" } }`
+  - Falha: `401 Unauthorized` (credenciais inválidas) || `403 Forbidden` (conta inativa) || `422 Unprocessable Entity`
+- **`POST /api/v1/auth/company/register`** *(Primeiro acesso — throttle 6/min)*:
+  - Body: `{ "cnpj": "14 dígitos", "email": "string", "contact_name": "opcional", "password": "mín. 6", "password_confirmation": "igual" }`
+  - Valida o CNPJ em modo somente leitura na tabela `empresa` do GIO (`db_sgo_homo`), grava credencial em `company_accounts` (local) e emite token `gioemp_`.
+  - Sucesso: `201 Created` → `{ "token", "expires_at", "empresa" }`
+  - Falha: `422 Unprocessable Entity` (CNPJ não cadastrado / já ativado / validação) || `503 Service Unavailable`
+- **`POST /api/v1/auth/company/logout`**:
+  - Revoga o token `gioemp_` ativo em `company_sessions` e retorna `200 OK` → `{ "logged_out": true }`.
+
+---
+
 ## 1. Atendimento e Conversas (`/api/v1/chat`)
 
 ### 1.1 `GET /api/v1/chat/bootstrap`

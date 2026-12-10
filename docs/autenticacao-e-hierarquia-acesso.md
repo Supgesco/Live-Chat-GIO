@@ -9,16 +9,19 @@ Documentação técnica e funcional da resolução de identidade, controle de ac
 O GIO Empresas é uma aplicação avulsa do Ecossistema GIO, mas aplica **o mesmo filtro de restrição e hierarquia do portal base (`sgo`)**. O objetivo é garantir que empresas contratadas nunca vejam dados de outras empresas e que servidores internos vejam apenas as filas e obras permitidas ao seu papel.
 
 ### Ordem de Resolução da Sessão (`GioAccessService::resolve`)
-1. **Token Sanctum do Portal Base GIO (`Authorization: Bearer {token}` ou `?token=...`):**
+1. **Login Próprio das Empresas (`Authorization: Bearer gioemp_...`):**
+   - Empresas contratadas acessam pela tela de login própria (`/login`, padrão visual oficial do GIO) informando **CNPJ ou e-mail corporativo + senha** (`POST /api/v1/auth/company/login`), ou ativam a senha no **Primeiro acesso** (`POST /api/v1/auth/company/register`, validando o CNPJ em modo somente leitura na tabela `empresa` do banco `db_sgo_homo`).
+   - As credenciais e sessões ficam exclusivamente nas tabelas locais `company_accounts` e `company_sessions` (zero escrita no banco do GIO). Tokens `gioemp_` inválidos ou expirados retornam `401 Unauthorized` imediatamente, sem fallback para simulação.
+2. **Token Sanctum do Portal Base GIO (`Authorization: Bearer {token}` ou `?token=...`):**
    - No front-end (`web/src/api/chatApi.ts`), `captureRedirectToken()` captura `?token=` na URL de redirecionamento, salva em `sessionStorage` (`token`) e limpa o parâmetro da URL.
    - O back-end valida o token diretamente na tabela `personal_access_tokens` do PostgreSQL do GIO (`db_sgo_homo`, somente leitura) e exige `users.is_active = true`.
    - **Impersonation (`X-Simular-Usuario-Id`):** aceito exclusivamente quando o token real pertence a um `administrador_sistema` ativo (fora de produção).
    - **Fallback API:** se o banco `db_sgo_homo` estiver inacessível, consulta `GET {GIO_API_URL}/eu/acesso` com timeout curto (`GIO_API_TIMEOUT`, máx. 3s).
-2. **Simulação Local (`GIO_ACCESS_SIMULATION=true`):**
-   - Habilitada apenas em desenvolvimento/homologação quando não há token Sanctum.
+3. **Simulação Local (`GIO_ACCESS_SIMULATION=true`):**
+   - Habilitada apenas em desenvolvimento/homologação quando não há token.
    - Lê os headers `X-GIO-Sim-Profile` e `X-GIO-Sim-Empresa-Id` (ou query params `sim_profile` / `sim_empresa_id` no download de anexos).
-3. **Sem Sessão Válida (`GIO_ACCESS_SIMULATION=false` e sem token):**
-   - Retorna contexto não autenticado (`authenticated = false`) e a API responde `401 Unauthorized` com `login_url` para o portal base do GIO.
+4. **Sem Sessão Válida (`GIO_ACCESS_SIMULATION=false` e sem token):**
+   - Retorna contexto não autenticado (`authenticated = false`), a API responde `401 Unauthorized` e o front-end exibe automaticamente a tela de login das empresas (`/login`).
 
 ---
 

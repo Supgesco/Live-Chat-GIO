@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Http\Controllers\CompanyAuthController;
+use App\Models\CompanySession;
 use App\Support\GioAccessContext;
 use Exception;
 use Illuminate\Http\Request;
@@ -37,8 +39,19 @@ class GioAccessService
     {
         $simulationEnabled = (bool) config('services.gio.access_simulation', false);
 
-        // 1. Autenticação real via token Sanctum vindo do site base do GIO
+        // 1. Autenticação via sessão própria da empresa (tela de login GIO Empresas — token `gioemp_...`)
         $token = $request->bearerToken() ?: (string) $request->query('token', '');
+        if ($token !== '' && str_starts_with($token, CompanyAuthController::TOKEN_PREFIX)) {
+            $companyCtx = $this->resolveFromCompanySessionToken($token);
+            if ($companyCtx !== null) {
+                return $companyCtx;
+            }
+
+            // Token `gioemp_` inválido ou expirado: não cai em simulação de admin
+            return $this->makeGuestContext();
+        }
+
+        // 2. Autenticação real via token Sanctum vindo do site base do GIO
         if ($token !== '') {
             $ctx = $this->resolveFromSanctumToken($token, $request, $simulationEnabled);
             if ($ctx !== null) {
@@ -46,12 +59,17 @@ class GioAccessService
             }
         }
 
-        // 2. Simulação controlada (somente habilitada quando GIO_ACCESS_SIMULATION=true)
+        // 3. Simulação controlada (somente habilitada quando GIO_ACCESS_SIMULATION=true)
         if ($simulationEnabled) {
             return $this->resolveSimulation($request);
         }
 
-        // 3. Sem sessão válida do site base do GIO -> 401 Unauthorized
+        // 4. Sem sessão válida -> 401 Unauthorized
+        return $this->makeGuestContext();
+    }
+
+    protected function makeGuestContext(): GioAccessContext
+    {
         return new GioAccessContext(
             authenticated: false,
             source: 'guest',
@@ -68,6 +86,43 @@ class GioAccessService
             isActive: false,
             canWrite: false,
         );
+    }
+
+    protected function resolveFromCompanySessionToken(string $plainTextToken): ?GioAccessContext
+    {
+        try {
+            $hash = hash('sha256', $plainTextToken);
+            $session = CompanySession::with('account')
+                ->where('token_hash', $hash)
+                ->first();
+
+            if (!$session || !$session->account || !$session->account->is_active) {
+                return null;
+            }
+
+            if ($session->expires_at !== null && $session->expires_at->isPast()) {
+                $session->delete();
+                return null;
+            }
+
+            if ($session->last_used_at === null || $session->last_used_at->lt(now()->subMinutes(5))) {
+                $session->forceFill(['last_used_at' => now()])->save();
+            }
+
+            $account = $session->account;
+
+            return $this->makeEmpresaContext(
+                userId: 900000 + (int) $account->id,
+                empresaId: (int) $account->gio_empresa_id,
+                empresaNome: $account->company_name,
+                empresaCnpj: GioIntegrationService::formatCnpj($account->cnpj_digits),
+                source: 'company_login',
+                simulationEnabled: false,
+            );
+        } catch (Exception $e) {
+            Log::warning('Falha ao validar token de sessão da empresa: ' . $e->getMessage());
+            return null;
+        }
     }
 
     protected function resolveFromSanctumToken(

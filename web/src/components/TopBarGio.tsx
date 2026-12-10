@@ -18,6 +18,8 @@ interface TopBarGioProps {
   onOpenMobileMenu: () => void;
   onOpenNewCompany: () => void;
   onRefreshGioStatus: () => void;
+  onOpenCompanyLogin?: () => void;
+  onLogout?: () => void;
 }
 
 const SIM_PRESETS: Array<{ label: string; badge: string; state: SimulationState }> = [
@@ -54,6 +56,8 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
   onOpenMobileMenu,
   onOpenNewCompany,
   onRefreshGioStatus,
+  onOpenCompanyLogin,
+  onLogout,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -269,6 +273,35 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                       );
                     })}
                   </div>
+                  {onOpenCompanyLogin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpenCompanyLogin();
+                      }}
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70 cursor-pointer"
+                    >
+                      <i className="bi bi-box-arrow-in-right" />
+                      <span>Abrir Tela de Login (Empresas)</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {access?.source === 'company_login' && onLogout && (
+                <div className="border-t border-gray-100 p-3 dark:border-gray-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 cursor-pointer"
+                  >
+                    <i className="bi bi-box-arrow-right" />
+                    <span>Sair da conta</span>
+                  </button>
                 </div>
               )}
 
