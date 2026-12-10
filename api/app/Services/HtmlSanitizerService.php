@@ -23,6 +23,7 @@ class HtmlSanitizerService
         'em',
         'u',
         's',
+        'strike',
         'del',
         'br',
         'p',

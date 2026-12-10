@@ -1,6 +1,7 @@
 /**
- * Sanitizador HTML estrito (allowlist) no cliente, espelhando HtmlSanitizerService do backend.
- * Garante renderização segura contra XSS e helpers de inserção de formatação HTML no chat.
+ * Sanitizador interno estrito (allowlist) no cliente, espelhando HtmlSanitizerService do backend.
+ * Garante renderização segura contra XSS e preserva formatação visual (negrito, itálico,
+ * sublinhado, tachado, subtítulos, listas, citações, destaques, código e links).
  */
 
 const ALLOWED_TAGS = new Set([
@@ -81,7 +82,16 @@ function unwrapElement(el: Element): void {
   parent.removeChild(el);
 }
 
-function sanitizeNodeChildren(parent: Node): void {
+function replaceTagName(doc: Document, el: Element, newTag: string): Element {
+  const replacement = doc.createElement(newTag);
+  while (el.firstChild) {
+    replacement.appendChild(el.firstChild);
+  }
+  el.parentNode?.replaceChild(replacement, el);
+  return replacement;
+}
+
+function sanitizeNodeChildren(doc: Document, parent: Node): void {
   const children = Array.from(parent.childNodes);
 
   for (const node of children) {
@@ -94,15 +104,21 @@ function sanitizeNodeChildren(parent: Node): void {
       continue;
     }
 
-    const el = node as Element;
-    const tag = el.tagName.toLowerCase();
+    let el = node as Element;
+    let tag = el.tagName.toLowerCase();
 
     if (DROP_WITH_CONTENT_TAGS.has(tag)) {
       parent.removeChild(el);
       continue;
     }
 
-    sanitizeNodeChildren(el);
+    // Normaliza <strike> gerado por execCommand('strikeThrough') para <s>
+    if (tag === 'strike') {
+      el = replaceTagName(doc, el, 's');
+      tag = 's';
+    }
+
+    sanitizeNodeChildren(doc, el);
 
     if (!ALLOWED_TAGS.has(tag)) {
       unwrapElement(el);
@@ -118,8 +134,50 @@ function sanitizeNodeChildren(parent: Node): void {
       }
     }
 
+    // Converte estilos inline de formatação gerados pelo navegador em tags semânticas antes de remover style
+    const inlineStyle = (el.getAttribute('style') ?? '').toLowerCase();
+    const hasBoldStyle =
+      tag === 'span' && /font-weight\s*:\s*(bold|[6-9]00)/.test(inlineStyle);
+    const hasItalicStyle = tag === 'span' && /font-style\s*:\s*italic/.test(inlineStyle);
+    const hasUnderlineStyle =
+      tag === 'span' && /text-decoration[^;]*underline/.test(inlineStyle);
+    const hasStrikeStyle =
+      tag === 'span' && /text-decoration[^;]*line-through/.test(inlineStyle);
+
     for (const attr of Array.from(el.attributes)) {
       el.removeAttribute(attr.name);
+    }
+
+    if (tag === 'span' && (hasBoldStyle || hasItalicStyle || hasUnderlineStyle || hasStrikeStyle)) {
+      const wrappers: string[] = [];
+      if (hasBoldStyle) wrappers.push('b');
+      if (hasItalicStyle) wrappers.push('i');
+      if (hasUnderlineStyle) wrappers.push('u');
+      if (hasStrikeStyle) wrappers.push('s');
+
+      let outer: Element | null = null;
+      let inner: Element | null = null;
+      for (const wTag of wrappers) {
+        const created = doc.createElement(wTag);
+        if (!outer) {
+          outer = created;
+        } else if (inner) {
+          inner.appendChild(created);
+        }
+        inner = created;
+      }
+      if (outer && inner && el.parentNode) {
+        while (el.firstChild) {
+          inner.appendChild(el.firstChild);
+        }
+        el.parentNode.replaceChild(outer, el);
+        continue;
+      }
+    }
+
+    if (tag === 'span') {
+      unwrapElement(el);
+      continue;
     }
 
     if (tag === 'a') {
@@ -149,101 +207,31 @@ export function sanitizeChatHtml(input: string): string {
     return escapeHtmlFallback(trimmed);
   }
 
-  sanitizeNodeChildren(root);
+  sanitizeNodeChildren(doc, root);
   return root.innerHTML.trim();
 }
 
-export type HtmlFormatAction =
-  | 'bold'
-  | 'italic'
-  | 'underline'
-  | 'strike'
-  | 'heading'
-  | 'list'
-  | 'olist'
-  | 'quote'
-  | 'mark'
-  | 'code'
-  | 'link'
-  | 'br';
-
-export interface HtmlFormatResult {
-  value: string;
-  cursorStart: number;
-  cursorEnd: number;
+/**
+ * Converte texto puro (com quebras de linha) ou conteúdo já formatado em HTML limpo para o editor visual.
+ */
+export function toEditorHtml(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (containsHtmlMarkup(trimmed)) {
+    return sanitizeChatHtml(trimmed);
+  }
+  return escapeHtmlFallback(trimmed).replace(/\r?\n/g, '<br>');
 }
 
-export function applyHtmlFormat(
-  text: string,
-  start: number,
-  end: number,
-  action: HtmlFormatAction,
-  linkUrl?: string
-): HtmlFormatResult {
-  const before = text.slice(0, start);
-  const selected = text.slice(start, end);
-  const after = text.slice(end);
-
-  const wrap = (openTag: string, closeTag: string, placeholder: string): HtmlFormatResult => {
-    const inner = selected || placeholder;
-    const inserted = `${openTag}${inner}${closeTag}`;
-    const value = `${before}${inserted}${after}`;
-    const cursorStart = before.length + openTag.length;
-    const cursorEnd = cursorStart + inner.length;
-    return { value, cursorStart, cursorEnd };
-  };
-
-  switch (action) {
-    case 'bold':
-      return wrap('<b>', '</b>', 'negrito');
-    case 'italic':
-      return wrap('<i>', '</i>', 'itálico');
-    case 'underline':
-      return wrap('<u>', '</u>', 'sublinhado');
-    case 'strike':
-      return wrap('<s>', '</s>', 'tachado');
-    case 'heading':
-      return wrap('<h4>', '</h4>', 'Título da seção');
-    case 'quote':
-      return wrap('<blockquote>', '</blockquote>', 'Citação ou despacho');
-    case 'mark':
-      return wrap('<mark>', '</mark>', 'destaque');
-    case 'code':
-      return wrap('<code>', '</code>', 'código');
-    case 'br': {
-      const inserted = '<br>\n';
-      const value = `${before}${selected}${inserted}${after}`;
-      const pos = before.length + selected.length + inserted.length;
-      return { value, cursorStart: pos, cursorEnd: pos };
-    }
-    case 'list':
-    case 'olist': {
-      const tag = action === 'olist' ? 'ol' : 'ul';
-      const lines = selected
-        ? selected
-            .split(/\r?\n/)
-            .map((l) => l.trim())
-            .filter(Boolean)
-        : ['Item 1', 'Item 2'];
-      const items = lines.map((l) => `  <li>${l}</li>`).join('\n');
-      const open = `<${tag}>\n`;
-      const close = `\n</${tag}>`;
-      const value = `${before}${open}${items}${close}${after}`;
-      const cursorStart = before.length + open.length + 6;
-      const cursorEnd = cursorStart + lines[0].length;
-      return { value, cursorStart, cursorEnd };
-    }
-    case 'link': {
-      const rawUrl = (linkUrl ?? '').trim() || 'https://';
-      const normalizedUrl = SAFE_HREF_REGEX.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-      const safeAttr = normalizedUrl.replace(/"/g, '&quot;');
-      const label = selected || 'Texto do link';
-      const openTag = `<a href="${safeAttr}">`;
-      const closeTag = '</a>';
-      const value = `${before}${openTag}${label}${closeTag}${after}`;
-      const cursorStart = before.length + openTag.length;
-      const cursorEnd = cursorStart + label.length;
-      return { value, cursorStart, cursorEnd };
-    }
+/**
+ * Extrai texto limpo sem marcações para verificar se o editor visual está realmente vazio.
+ */
+export function extractPlainText(html: string): string {
+  if (!html.trim()) return '';
+  if (typeof DOMParser === 'undefined') {
+    return html.replace(/<[^>]+>/g, '').trim();
   }
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+  return (doc.body.textContent ?? '').replace(/\u00a0/g, ' ').trim();
 }

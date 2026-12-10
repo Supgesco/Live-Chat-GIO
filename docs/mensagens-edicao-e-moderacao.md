@@ -39,14 +39,14 @@ Constante `ChatApiController::MESSAGE_EDIT_WINDOW_SECONDS = 30`.
 - Ao abrir uma conversa (`GET /api/v1/chat/conversations/{id}?mark_read=1`), o sistema atualiza `last_read_message_id` com o maior `id` de mensagem da conversa.
 - O contador `unread_count` considera apenas mensagens posteriores ao `last_read_message_id` (ou `last_read_at`), ignorando mensagens de sistema (`user_id = 0`) e mensagens do próprio lado remetente.
 
-### 2.4 Formatação HTML Segura (`HtmlSanitizerService` + `safeHtml.ts`)
-- Tanto no composer do chat quanto na edição em 30 segundos e na abertura de atendimento, o usuário pode ativar o botão **`Formatar`** (`HtmlFormatToolbar`), com atalhos para negrito, itálico, sublinhado, tachado, subtítulo, listas, citação, destaque, código, link, quebra de linha e **Prévia** em tempo real.
-- **Allowlist estrita anti-XSS (back-end + front-end):**
-  - Tags permitidas: `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<br>`, `<p>`, `<div>`, `<ul>`, `<ol>`, `<li>`, `<blockquote>`, `<code>`, `<pre>`, `<mark>`, `<span>`, `<a>`, `<h3>`, `<h4>`.
+### 2.4 Editor Visual de Formatação (`RichTextEditor` + `HtmlSanitizerService`)
+- Tanto no composer do chat quanto na edição em 30 segundos e na abertura de atendimento, o usuário pode ativar o botão **`Formatar`** (`RichTextEditor`), que exibe uma barra de formatação visual (WYSIWYG) — sem exibir código ou tags HTML — com negrito, itálico, sublinhado, tachado, subtítulo, listas, citação, destaque, texto monoespaçado, link e limpar formatação.
+- **Sanitização estrita anti-XSS (back-end + front-end):**
+  - Somente marcações seguras de formatação visual são aceitas (`b`, `strong`, `i`, `em`, `u`, `s`, `strike`, `del`, `br`, `p`, `div`, `ul`, `ol`, `li`, `blockquote`, `code`, `pre`, `mark`, `span`, `a`, `h3`, `h4`).
   - Tags perigosas (`<script>`, `<style>`, `<iframe>`, `<img>`, `<svg>`, `<form>`, etc.) são removidas juntamente com seu conteúdo.
   - Todos os atributos inline (`onclick`, `onerror`, `style`, etc.) são removidos; apenas `href` com protocolo `http://`, `https://` ou `mailto:` é aceito em `<a>` (forçando `target="_blank" rel="noopener noreferrer"`).
 - **Prévia limpa na lista lateral:** `last_message.content` é convertido para texto simples via `HtmlSanitizerService::toPlainText()`.
-- **Integração com moderação:** a análise anti-palavrões valida tanto o texto bruto quanto o texto extraído de tags HTML (`toPlainText`), impedindo burla por fragmentação de palavras entre tags.
+- **Integração com moderação:** a análise anti-palavrões valida tanto o conteúdo bruto quanto o texto limpo (`toPlainText`), impedindo burla por fragmentação de palavras entre marcações.
 
 ---
 

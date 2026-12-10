@@ -609,6 +609,10 @@
   color: #e0f2fe;
 }
 
+.gio-richtext:focus {
+  outline: none;
+}
+
 /* Impressão Oficial SEIOP (Memorando de Atendimento) */
 @media print {
   .nao-imprimir {
