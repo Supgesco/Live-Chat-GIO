@@ -262,11 +262,24 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
             </span>
           </div>
           <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {hasObrasFilter ? (
+            {filters.com_obras === 'com' ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                 <i className="bi bi-funnel-fill text-[9px]" />
-                {filters.com_obras === 'com' ? 'Com obras ✓' : 'Sem obras ✓'}
+                Com obras ✓
               </span>
+            ) : filters.com_obras === 'sem' ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPatchFilters({ com_obras: 'todos' });
+                }}
+                title="Limpar filtro de obras"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 transition hover:text-amber-600 dark:hover:text-amber-300 cursor-pointer"
+              >
+                <i className="bi bi-x-circle text-[10px]" />
+                Limpar
+              </button>
             ) : (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
                 <i className="bi bi-funnel text-[9px]" />
@@ -279,14 +292,19 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                 e.stopPropagation();
                 toggleFilter('com_obras', 'sem');
               }}
-              title="Filtrar apenas empresas sem obras vinculadas"
-              className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+              title={
                 filters.com_obras === 'sem'
-                  ? 'bg-amber-600 text-white'
+                  ? 'Remover filtro de empresas sem obras'
+                  : 'Filtrar apenas empresas sem obras vinculadas'
+              }
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+                filters.com_obras === 'sem'
+                  ? 'bg-amber-600 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-500 hover:bg-amber-100 hover:text-amber-800 dark:bg-gray-800 dark:text-slate-400 dark:hover:bg-amber-950/60 dark:hover:text-amber-300'
               }`}
             >
-              Sem obras
+              {filters.com_obras === 'sem' && <i className="bi bi-funnel-fill text-[8.5px]" />}
+              <span>{filters.com_obras === 'sem' ? 'Sem obras ✓' : 'Sem obras'}</span>
             </button>
           </div>
         </div>
@@ -328,11 +346,24 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
             </span>
           </div>
           <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {hasContratosFilter ? (
+            {filters.com_contratos === 'com' ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                 <i className="bi bi-funnel-fill text-[9px]" />
-                {filters.com_contratos === 'com' ? 'Com contratos ✓' : 'Sem contratos ✓'}
+                Com contratos ✓
               </span>
+            ) : filters.com_contratos === 'sem' ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPatchFilters({ com_contratos: 'todos' });
+                }}
+                title="Limpar filtro de contratos"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 transition hover:text-emerald-600 dark:hover:text-emerald-300 cursor-pointer"
+              >
+                <i className="bi bi-x-circle text-[10px]" />
+                Limpar
+              </button>
             ) : (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
                 <i className="bi bi-funnel text-[9px]" />
@@ -345,14 +376,19 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                 e.stopPropagation();
                 toggleFilter('com_contratos', 'sem');
               }}
-              title="Filtrar apenas empresas sem contratos registrados"
-              className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+              title={
                 filters.com_contratos === 'sem'
-                  ? 'bg-emerald-600 text-white'
+                  ? 'Remover filtro de empresas sem contratos'
+                  : 'Filtrar apenas empresas sem contratos registrados'
+              }
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+                filters.com_contratos === 'sem'
+                  ? 'bg-emerald-600 text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-800 dark:bg-gray-800 dark:text-slate-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300'
               }`}
             >
-              Sem contr.
+              {filters.com_contratos === 'sem' && <i className="bi bi-funnel-fill text-[8.5px]" />}
+              <span>{filters.com_contratos === 'sem' ? 'Sem contr. ✓' : 'Sem contr.'}</span>
             </button>
           </div>
         </div>

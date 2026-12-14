@@ -279,11 +279,24 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
             </span>
           </div>
           <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {statusFilter === 'ativos' || statusFilter === 'nao_lidas' ? (
+            {statusFilter === 'ativos' ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
                 <i className="bi bi-funnel-fill text-[9px]" />
-                {statusFilter === 'nao_lidas' ? 'Não lidas ✓' : 'Ativos ✓'}
+                Ativos ✓
               </span>
+            ) : statusFilter === 'nao_lidas' ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setStatusFilter('todos');
+                }}
+                title="Limpar filtro de não lidas"
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 transition hover:text-sky-600 dark:hover:text-sky-300 cursor-pointer"
+              >
+                <i className="bi bi-x-circle text-[10px]" />
+                Limpar
+              </button>
             ) : (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
                 <i className="bi bi-funnel text-[9px]" />
@@ -296,14 +309,22 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 e.stopPropagation();
                 toggleStatus('nao_lidas');
               }}
-              title="Filtrar apenas chats com mensagens não lidas"
-              className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+              title={
                 statusFilter === 'nao_lidas'
-                  ? 'bg-[#005a92] text-white'
+                  ? 'Remover filtro de não lidas'
+                  : 'Filtrar apenas chats com mensagens não lidas'
+              }
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+                statusFilter === 'nao_lidas'
+                  ? 'bg-[#005a92] text-white shadow-2xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-sky-100 hover:text-[#005a92] dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-sky-950/60 dark:hover:text-sky-300'
               }`}
             >
-              {naoLidas} não lida{naoLidas === 1 ? '' : 's'}
+              {statusFilter === 'nao_lidas' && <i className="bi bi-funnel-fill text-[8.5px]" />}
+              <span>
+                {naoLidas} não lida{naoLidas === 1 ? '' : 's'}
+                {statusFilter === 'nao_lidas' ? ' ✓' : ''}
+              </span>
             </button>
           </div>
         </div>
