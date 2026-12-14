@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getFaseStyle } from '@/constants/fases';
 import type {
   GioCompaniesDashboard,
@@ -8,6 +8,7 @@ import type {
 } from '@/types';
 
 type DashboardTab = 'visao_geral' | 'projetos_contratos' | 'municipios';
+type KpiMenuKey = 'empresas' | 'obras' | 'contratos' | 'municipios' | null;
 
 interface EmpresasDashboardProps {
   dashboard: GioCompaniesDashboard | null;
@@ -66,6 +67,27 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
   const [collapsed, setCollapsed] = useState(false);
   const [hoveredFase, setHoveredFase] = useState<string | null>(null);
   const [munQuery, setMunQuery] = useState('');
+  const [openMenu, setOpenMenu] = useState<KpiMenuKey>(null);
+  const [kpiMunQuery, setKpiMunQuery] = useState('');
+  const kpiGridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onOutside = (e: MouseEvent) => {
+      if (kpiGridRef.current && !kpiGridRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openMenu]);
 
   const kpis = dashboard?.kpis;
   const totalEmpresas = kpis?.total_empresas ?? fallbackStats?.total_empresas ?? 0;
@@ -139,6 +161,23 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
     );
   }, [dashboard?.municipios, munQuery]);
 
+  const filteredKpiMunicipios = useMemo(() => {
+    const list = dashboard?.municipios ?? [];
+    const q = kpiMunQuery
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (!q) return list;
+    return list.filter((m) =>
+      m.municipio
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [dashboard?.municipios, kpiMunQuery]);
+
   const topMunicipios = (dashboard?.municipios ?? []).slice(0, 8);
   const maxMunObras = Math.max(1, ...topMunicipios.map((m) => m.total_obras));
   const topEmpresas = dashboard?.top_empresas ?? [];
@@ -171,293 +210,606 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
   ];
 
   const isValorHighlightActive = filters.ordenar === 'valor_desc' && filters.com_obras === 'com';
+  const empresasComObras = kpis?.empresas_com_obras ?? 0;
+  const empresasSemObras = Math.max(0, totalEmpresas - empresasComObras);
+  const empresasComContratos = kpis?.empresas_com_contratos ?? 0;
+  const empresasSemContratos = Math.max(0, totalEmpresas - empresasComContratos);
+
+  const toggleMenu = (key: Exclude<KpiMenuKey, null>) => {
+    setOpenMenu((prev) => {
+      const next = prev === key ? null : key;
+      if (next === 'municipios') setKpiMunQuery('');
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-4">
-      {/* 4 Cards KPI — clique direto em qualquer card para filtrar o diretório abaixo */}
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
+      {/* 4 Cards KPI — clique abre um card flutuante de opções de filtro */}
+      <div
+        ref={kpiGridRef}
+        className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4"
+      >
         {/* KPI 1: Empresas Contratadas */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={!hasAnyFilter}
-          onClick={onClearAllFilters}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onClearAllFilters();
-            }
-          }}
-          title="Clique para exibir todas as empresas cadastradas (limpar filtros)"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            !hasAnyFilter
-              ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
-              : 'hover:ring-1 hover:ring-[#005a92]/30'
-          }`}
-          style={{ ['--cor' as string]: '#005a92' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Empresas Contratadas
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'empresas'}
+            aria-haspopup="menu"
+            onClick={() => toggleMenu('empresas')}
+            title="Abrir opções de filtro e ordenação de empresas"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'empresas' || !hasAnyFilter
+                ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
+                : 'hover:ring-1 hover:ring-[#005a92]/30'
+            }`}
+            style={{ ['--cor' as string]: '#005a92' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Empresas Contratadas
+                </span>
+                <i className="bi bi-buildings-fill text-[#005a92] dark:text-sky-400" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {totalEmpresas.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {kpis
+                  ? `${empresasComObras} com obras · ${pct(empresasComObras, totalEmpresas)}%`
+                  : 'habilitadas no GIO'}
               </span>
-              <i className="bi bi-buildings-fill text-[#005a92] dark:text-sky-400" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {totalEmpresas.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {kpis
-                ? `${kpis.empresas_com_obras} com obras · ${pct(kpis.empresas_com_obras, totalEmpresas)}%`
-                : 'habilitadas no GIO'}
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-gray-800">
-            {!hasAnyFilter ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                <i className="bi bi-check-circle-fill text-[9px]" />
-                Todas visíveis
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
-                <i className="bi bi-arrow-counterclockwise text-[9px]" />
-                Clique p/ exibir todas
-              </span>
-            )}
-          </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {!hasAnyFilter ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-check-circle-fill text-[9px]" />
+                  Todas visíveis
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 group-hover:text-[#005a92] dark:text-slate-400 dark:group-hover:text-sky-300">
+                  <i className="bi bi-sliders2 text-[9.5px]" />
+                  Opções de filtro
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'empresas' ? 'rotate-180 text-[#005a92] dark:text-sky-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'empresas' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[248px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                <span>Empresas Contratadas</span>
+                <span className="font-mono">{totalEmpresas}</span>
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onClearAllFilters();
+                  setOpenMenu(null);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                  !hasAnyFilter
+                    ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-grid-fill text-[11px]" />
+                  <span>Exibir todas (limpar filtros)</span>
+                </span>
+                {!hasAnyFilter && <i className="bi bi-check-lg text-xs" />}
+              </button>
+
+              <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+              <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Ordenar diretório
+              </p>
+
+              {(
+                [
+                  { value: 'obras_desc', label: 'Mais obras vinculadas', icon: 'bi-cone-striped' },
+                  {
+                    value: 'contratos_desc',
+                    label: 'Mais contratos',
+                    icon: 'bi-file-earmark-check',
+                  },
+                  { value: 'valor_desc', label: 'Maior valor estimado', icon: 'bi-cash-stack' },
+                  { value: 'nome_asc', label: 'Razão Social (A–Z)', icon: 'bi-sort-alpha-down' },
+                ] as const
+              ).map((opt) => {
+                const active = (filters.ordenar ?? 'obras_desc') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onPatchFilters({ ordenar: opt.value });
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i className={`bi ${opt.icon} text-[11px] opacity-80`} />
+                      <span>{opt.label}</span>
+                    </span>
+                    {active && <i className="bi bi-check-lg text-xs" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* KPI 2: Projetos / Obras */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={hasObrasFilter}
-          onClick={() => toggleFilter('com_obras', 'com', { ordenar: 'obras_desc' })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleFilter('com_obras', 'com', { ordenar: 'obras_desc' });
-            }
-          }}
-          title="Clique para filtrar empresas com obras/projetos vinculados"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            hasObrasFilter
-              ? 'ring-2 ring-amber-500/70 bg-amber-50/40 dark:bg-amber-950/20 dark:ring-amber-400/60'
-              : 'hover:ring-1 hover:ring-amber-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#d97706' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Projetos / Obras
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'obras'}
+            aria-haspopup="menu"
+            onClick={() => toggleMenu('obras')}
+            title="Abrir card de opções de filtro de Projetos / Obras"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'obras' || hasObrasFilter || hasFaseFilter
+                ? 'ring-2 ring-amber-500/70 bg-amber-50/40 dark:bg-amber-950/20 dark:ring-amber-400/60'
+                : 'hover:ring-1 hover:ring-amber-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#d97706' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Projetos / Obras
+                </span>
+                <i className="bi bi-cone-striped text-amber-500" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {totalProjetos.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {kpis ? `${kpis.total_projetos_vinculados} vinculados a empresas` : 'base db_sgo_homo'}
               </span>
-              <i className="bi bi-cone-striped text-amber-500" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {totalProjetos.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {kpis ? `${kpis.total_projetos_vinculados} vinculados a empresas` : 'base db_sgo_homo'}
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {filters.com_obras === 'com' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                <i className="bi bi-funnel-fill text-[9px]" />
-                Com obras ✓
-              </span>
-            ) : filters.com_obras === 'sem' ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPatchFilters({ com_obras: 'todos' });
-                }}
-                title="Limpar filtro de obras"
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 transition hover:text-amber-600 dark:hover:text-amber-300 cursor-pointer"
-              >
-                <i className="bi bi-x-circle text-[10px]" />
-                Limpar
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ filtrar
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleFilter('com_obras', 'sem');
-              }}
-              title={
-                filters.com_obras === 'sem'
-                  ? 'Remover filtro de empresas sem obras'
-                  : 'Filtrar apenas empresas sem obras vinculadas'
-              }
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
-                filters.com_obras === 'sem'
-                  ? 'bg-amber-600 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-500 hover:bg-amber-100 hover:text-amber-800 dark:bg-gray-800 dark:text-slate-400 dark:hover:bg-amber-950/60 dark:hover:text-amber-300'
-              }`}
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {hasObrasFilter || hasFaseFilter ? (
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">
+                    {hasFaseFilter
+                      ? filters.fase
+                      : filters.com_obras === 'com'
+                        ? 'Com obras'
+                        : 'Sem obras'}
+                  </span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar opções
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down shrink-0 text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'obras' ? 'rotate-180 text-amber-600 dark:text-amber-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'obras' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[260px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
             >
-              {filters.com_obras === 'sem' && <i className="bi bi-funnel-fill text-[8.5px]" />}
-              <span>{filters.com_obras === 'sem' ? 'Sem obras ✓' : 'Sem obras'}</span>
-            </button>
-          </div>
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Filtrar por Projetos / Obras
+              </div>
+
+              {(
+                [
+                  {
+                    value: 'todos',
+                    label: 'Todos (com e sem obras)',
+                    icon: 'bi-layers',
+                    count: totalEmpresas,
+                  },
+                  {
+                    value: 'com',
+                    label: 'Com obras vinculadas',
+                    icon: 'bi-check2-circle',
+                    count: empresasComObras,
+                  },
+                  {
+                    value: 'sem',
+                    label: 'Sem obras cadastradas',
+                    icon: 'bi-dash-circle',
+                    count: empresasSemObras,
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = (filters.com_obras ?? 'todos') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onPatchFilters({
+                        com_obras: opt.value,
+                        ...(opt.value === 'com' ? { ordenar: 'obras_desc' } : {}),
+                        ...(opt.value === 'sem' ? { fase: 'todos' } : {}),
+                      });
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-amber-50 font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i className={`bi ${opt.icon} text-[11px]`} />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.count}
+                      </span>
+                      {active && <i className="bi bi-check-lg text-xs" />}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {donutSegments.items.length > 0 && (
+                <>
+                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                  <div className="flex items-center justify-between px-2.5 pb-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Por Fase da Obra
+                    </span>
+                    {hasFaseFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPatchFilters({ fase: 'todos' });
+                          setOpenMenu(null);
+                        }}
+                        className="text-[10px] font-bold text-amber-700 hover:underline dark:text-amber-300 cursor-pointer"
+                      >
+                        Limpar fase
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-44 space-y-0.5 overflow-y-auto pr-0.5">
+                    {donutSegments.items.map((seg) => {
+                      const active = filters.fase?.toLowerCase() === seg.fase.toLowerCase();
+                      return (
+                        <button
+                          key={seg.fase}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            toggleFilter('fase', seg.fase);
+                            setOpenMenu(null);
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition cursor-pointer ${
+                            active
+                              ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                              : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: seg.hexColor }}
+                            />
+                            <span className="truncate">{seg.fase}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                            <span>{seg.total_projetos}</span>
+                            {active && <i className="bi bi-check-lg text-[#005a92] dark:text-sky-300" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* KPI 3: Contratos Vinculados */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={hasContratosFilter}
-          onClick={() => toggleFilter('com_contratos', 'com', { ordenar: 'contratos_desc' })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleFilter('com_contratos', 'com', { ordenar: 'contratos_desc' });
-            }
-          }}
-          title="Clique para filtrar empresas com contratos vinculados"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            hasContratosFilter
-              ? 'ring-2 ring-emerald-500/70 bg-emerald-50/40 dark:bg-emerald-950/20 dark:ring-emerald-400/60'
-              : 'hover:ring-1 hover:ring-emerald-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#198754' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Contratos Vinculados
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'contratos'}
+            aria-haspopup="menu"
+            onClick={() => toggleMenu('contratos')}
+            title="Abrir card de opções de filtro de Contratos Vinculados"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'contratos' || hasContratosFilter
+                ? 'ring-2 ring-emerald-500/70 bg-emerald-50/40 dark:bg-emerald-950/20 dark:ring-emerald-400/60'
+                : 'hover:ring-1 hover:ring-emerald-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#198754' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Contratos Vinculados
+                </span>
+                <i className="bi bi-file-earmark-check-fill text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {totalContratos.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {kpis && kpis.valor_estimado_total > 0
+                  ? `Est.: ${formatCompactBrl(kpis.valor_estimado_total)}`
+                  : 'SEIOP / SIAFE'}
               </span>
-              <i className="bi bi-file-earmark-check-fill text-emerald-600 dark:text-emerald-400" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {totalContratos.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {kpis && kpis.valor_estimado_total > 0
-                ? `Est.: ${formatCompactBrl(kpis.valor_estimado_total)}`
-                : 'SEIOP / SIAFE'}
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {filters.com_contratos === 'com' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                <i className="bi bi-funnel-fill text-[9px]" />
-                Com contratos ✓
-              </span>
-            ) : filters.com_contratos === 'sem' ? (
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {hasContratosFilter ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  {filters.com_contratos === 'com' ? 'Com contratos' : 'Sem contratos'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar opções
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'contratos'
+                    ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
+                    : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'contratos' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[252px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Filtrar por Contratos
+              </div>
+
+              {(
+                [
+                  {
+                    value: 'todos',
+                    label: 'Todos os contratos',
+                    icon: 'bi-layers',
+                    count: totalEmpresas,
+                  },
+                  {
+                    value: 'com',
+                    label: 'Com contratos vinculados',
+                    icon: 'bi-check2-circle',
+                    count: empresasComContratos,
+                  },
+                  {
+                    value: 'sem',
+                    label: 'Sem contratos registrados',
+                    icon: 'bi-dash-circle',
+                    count: empresasSemContratos,
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = (filters.com_contratos ?? 'todos') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onPatchFilters({
+                        com_contratos: opt.value,
+                        ...(opt.value === 'com' ? { ordenar: 'contratos_desc' } : {}),
+                      });
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i className={`bi ${opt.icon} text-[11px]`} />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.count}
+                      </span>
+                      {active && <i className="bi bi-check-lg text-xs" />}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPatchFilters({ com_contratos: 'todos' });
+                role="menuitem"
+                onClick={() => {
+                  onPatchFilters({
+                    com_contratos: 'com',
+                    ordenar: filters.ordenar === 'valor_desc' ? 'contratos_desc' : 'valor_desc',
+                  });
+                  setOpenMenu(null);
                 }}
-                title="Limpar filtro de contratos"
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 transition hover:text-emerald-600 dark:hover:text-emerald-300 cursor-pointer"
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                  filters.ordenar === 'valor_desc'
+                    ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
               >
-                <i className="bi bi-x-circle text-[10px]" />
-                Limpar
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-cash-stack text-[11px]" />
+                  <span>Ordenar por maior valor estimado</span>
+                </span>
+                {filters.ordenar === 'valor_desc' && <i className="bi bi-check-lg text-xs" />}
               </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ filtrar
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleFilter('com_contratos', 'sem');
-              }}
-              title={
-                filters.com_contratos === 'sem'
-                  ? 'Remover filtro de empresas sem contratos'
-                  : 'Filtrar apenas empresas sem contratos registrados'
-              }
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
-                filters.com_contratos === 'sem'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-800 dark:bg-gray-800 dark:text-slate-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300'
-              }`}
-            >
-              {filters.com_contratos === 'sem' && <i className="bi bi-funnel-fill text-[8.5px]" />}
-              <span>{filters.com_contratos === 'sem' ? 'Sem contr. ✓' : 'Sem contr.'}</span>
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
         {/* KPI 4: Municípios RJ */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={hasMunicipioFilter}
-          onClick={() => {
-            setCollapsed(false);
-            setActiveTab('municipios');
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setCollapsed(false);
-              setActiveTab('municipios');
-            }
-          }}
-          title="Clique para abrir e filtrar por Municípios do Rio de Janeiro"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            hasMunicipioFilter
-              ? 'ring-2 ring-sky-500/70 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/60'
-              : 'hover:ring-1 hover:ring-sky-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#0ea5e9' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Municípios RJ
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'municipios'}
+            aria-haspopup="menu"
+            onClick={() => toggleMenu('municipios')}
+            title="Abrir card de opções de Municípios do Rio de Janeiro"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'municipios' || hasMunicipioFilter
+                ? 'ring-2 ring-sky-500/70 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/60'
+                : 'hover:ring-1 hover:ring-sky-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#0ea5e9' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Municípios RJ
+                </span>
+                <i className="bi bi-geo-alt-fill text-sky-500" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {totalMunicipiosAtivos > 0 ? totalMunicipiosAtivos : totalMunicipiosRj}
+                <span className="ml-1 text-xs font-semibold text-slate-400">
+                  /{totalMunicipiosRj}
+                </span>
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {totalMunicipiosAtivos > 0
+                  ? `${pct(totalMunicipiosAtivos, totalMunicipiosRj)}% com obras contratadas`
+                  : 'Estado do Rio de Janeiro'}
               </span>
-              <i className="bi bi-geo-alt-fill text-sky-500" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {totalMunicipiosAtivos > 0 ? totalMunicipiosAtivos : totalMunicipiosRj}
-              <span className="ml-1 text-xs font-semibold text-slate-400">
-                /{totalMunicipiosRj}
-              </span>
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {totalMunicipiosAtivos > 0
-                ? `${pct(totalMunicipiosAtivos, totalMunicipiosRj)}% com obras contratadas`
-                : 'Estado do Rio de Janeiro'}
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {hasMunicipioFilter ? (
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {hasMunicipioFilter ? (
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">{filters.municipio}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Escolher município
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down shrink-0 text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'municipios' ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'municipios' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[268px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-[#111827] lg:left-auto lg:right-0 animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                <span>Filtrar por Município RJ</span>
+                <span className="font-mono">{totalMunicipiosAtivos}</span>
+              </div>
+
+              <div className="relative mb-1.5">
+                <i className="bi bi-search pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400" />
+                <input
+                  type="text"
+                  value={kpiMunQuery}
+                  onChange={(e) => setKpiMunQuery(e.target.value)}
+                  placeholder="Buscar município…"
+                  autoFocus
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
+                role="menuitem"
+                onClick={() => {
                   onPatchFilters({ municipio: 'todos' });
+                  setOpenMenu(null);
                 }}
-                title="Remover filtro de município"
-                className="inline-flex max-w-full items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 hover:bg-sky-500/25 dark:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
+                className={`mb-1 flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                  !hasMunicipioFilter
+                    ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
               >
-                <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
-                <span className="truncate">{filters.municipio}</span>
-                <i className="bi bi-x shrink-0 text-xs" />
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-geo-alt text-[11px]" />
+                  <span>Todos os municípios</span>
+                </span>
+                {!hasMunicipioFilter && <i className="bi bi-check-lg text-xs" />}
               </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ escolher
-              </span>
-            )}
-          </div>
+
+              <div className="max-h-56 space-y-0.5 overflow-y-auto pr-0.5">
+                {filteredKpiMunicipios.length === 0 ? (
+                  <p className="py-4 text-center text-[11px] text-slate-400">
+                    Nenhum município encontrado.
+                  </p>
+                ) : (
+                  filteredKpiMunicipios.map((m) => {
+                    const active = filters.municipio?.toLowerCase() === m.municipio.toLowerCase();
+                    return (
+                      <button
+                        key={m.municipio}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          toggleFilter('municipio', m.municipio);
+                          setOpenMenu(null);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                          active
+                            ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                        }`}
+                      >
+                        <span className="truncate">{m.municipio}</span>
+                        <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                          <span>{m.total_obras} obr.</span>
+                          {active && <i className="bi bi-check-lg text-[#005a92] dark:text-sky-300" />}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

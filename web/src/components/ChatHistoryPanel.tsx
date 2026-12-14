@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { chatApi } from '@/api/chatApi';
 import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getSectorStyle } from '@/constants/sectors';
@@ -11,6 +11,7 @@ import type {
 } from '@/types';
 
 type HistoryStatusFilter = 'todos' | 'ativos' | 'aguardando' | 'nao_lidas' | 'concluidos';
+type HistoryKpiMenu = 'total' | 'andamento' | 'aguardando' | 'concluidos' | null;
 
 interface ChatHistoryPanelProps {
   access: GioAccessContext | null;
@@ -36,6 +37,26 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const [sectorFilter, setSectorFilter] = useState<'todos' | SectorKey>('todos');
   const [conclusionFilter, setConclusionFilter] = useState<'todos' | ConclusionStatusKey>('todos');
   const [query, setQuery] = useState('');
+  const [openMenu, setOpenMenu] = useState<HistoryKpiMenu>(null);
+  const kpiGridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onOutside = (e: MouseEvent) => {
+      if (kpiGridRef.current && !kpiGridRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openMenu]);
 
   useEffect(() => {
     let active = true;
@@ -191,240 +212,508 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-4 pt-1 sm:px-0 sm:pb-0 sm:pt-0 animate-[surgir_0.28s_ease-out_both]">
-      {/* 4 Cards KPI Clicáveis — clique direto para filtrar o histórico abaixo */}
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
+      {/* 4 Cards KPI — clique abre card flutuante de opções de filtro */}
+      <div
+        ref={kpiGridRef}
+        className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4"
+      >
         {/* Card 1: Total de Chats */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={!hasAnyFilter}
-          onClick={clearAll}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              clearAll();
-            }
-          }}
-          title="Clique para exibir todo o histórico de chats"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            !hasAnyFilter
-              ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
-              : 'hover:ring-1 hover:ring-[#005a92]/30'
-          }`}
-          style={{ ['--cor' as string]: '#005a92' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {isEmpresa ? 'Total de Meus Chats' : 'Histórico de Chats'}
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'total'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'total' ? null : 'total'))}
+            title="Abrir opções de filtro geral e por setor"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'total' || !hasAnyFilter
+                ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
+                : 'hover:ring-1 hover:ring-[#005a92]/30'
+            }`}
+            style={{ ['--cor' as string]: '#005a92' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {isEmpresa ? 'Total de Meus Chats' : 'Histórico de Chats'}
+                </span>
+                <i className="bi bi-chat-left-text-fill text-[#005a92] dark:text-sky-400" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {totalChats.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isEmpresa
+                  ? 'Atendimentos da sua empresa'
+                  : `${kpis?.empresas_distintas ?? 0} empresa(s) atendida(s)`}
               </span>
-              <i className="bi bi-chat-left-text-fill text-[#005a92] dark:text-sky-400" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {totalChats.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {isEmpresa
-                ? 'Atendimentos da sua empresa'
-                : `${kpis?.empresas_distintas ?? 0} empresa(s) atendida(s)`}
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-gray-800">
-            {!hasAnyFilter ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                <i className="bi bi-check-circle-fill text-[9px]" />
-                Todos visíveis
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
-                <i className="bi bi-arrow-counterclockwise text-[9px]" />
-                Clique p/ exibir todos
-              </span>
-            )}
-          </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {!hasAnyFilter ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-check-circle-fill text-[9px]" />
+                  Todos visíveis
+                </span>
+              ) : sectorFilter !== 'todos' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  {getSectorStyle(sectorFilter).sigla}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
+                  <i className="bi bi-sliders2 text-[9.5px]" />
+                  Opções de filtro
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'total' ? 'rotate-180 text-[#005a92] dark:text-sky-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'total' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[248px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Histórico de Chats
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  clearAll();
+                  setOpenMenu(null);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                  !hasAnyFilter
+                    ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-grid-fill text-[11px]" />
+                  <span>Exibir todos (limpar filtros)</span>
+                </span>
+                {!hasAnyFilter && <i className="bi bi-check-lg text-xs" />}
+              </button>
+
+              {(data?.por_setor ?? []).length > 0 && (
+                <>
+                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                  <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Filtrar por Setor SEIOP
+                  </p>
+                  {(data?.por_setor ?? []).map((item) => {
+                    const style = getSectorStyle(item.setor);
+                    const active = sectorFilter === item.setor;
+                    return (
+                      <button
+                        key={item.setor}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          toggleSector(item.setor);
+                          setOpenMenu(null);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                          active
+                            ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
+                          <span>{item.label}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                          <span>{item.total}</span>
+                          {active && <i className="bi bi-check-lg text-[#005a92] dark:text-sky-300" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Card 2: Em Andamento */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={statusFilter === 'ativos' || statusFilter === 'nao_lidas'}
-          onClick={() => toggleStatus('ativos')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleStatus('ativos');
-            }
-          }}
-          title="Clique para filtrar atendimentos em andamento"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            statusFilter === 'ativos' || statusFilter === 'nao_lidas'
-              ? 'ring-2 ring-sky-500/70 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/60'
-              : 'hover:ring-1 hover:ring-sky-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#0ea5e9' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Em Andamento
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'andamento'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'andamento' ? null : 'andamento'))}
+            title="Abrir opções de filtro de chats em andamento e não lidas"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'andamento' ||
+              statusFilter === 'ativos' ||
+              statusFilter === 'nao_lidas'
+                ? 'ring-2 ring-sky-500/70 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/60'
+                : 'hover:ring-1 hover:ring-sky-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#0ea5e9' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Em Andamento
+                </span>
+                <i className="bi bi-activity text-sky-500" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {ativos.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {naoLidas > 0
+                  ? `${naoLidas} não lida${naoLidas === 1 ? '' : 's'} · ${pct(ativos, totalChats)}% ativos`
+                  : `${pct(ativos, totalChats)}% do total de conversas`}
               </span>
-              <i className="bi bi-activity text-sky-500" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {ativos.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {pct(ativos, totalChats)}% do total de conversas
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {statusFilter === 'ativos' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
-                <i className="bi bi-funnel-fill text-[9px]" />
-                Ativos ✓
-              </span>
-            ) : statusFilter === 'nao_lidas' ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setStatusFilter('todos');
-                }}
-                title="Limpar filtro de não lidas"
-                className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 transition hover:text-sky-600 dark:hover:text-sky-300 cursor-pointer"
-              >
-                <i className="bi bi-x-circle text-[10px]" />
-                Limpar
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ filtrar
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleStatus('nao_lidas');
-              }}
-              title={
-                statusFilter === 'nao_lidas'
-                  ? 'Remover filtro de não lidas'
-                  : 'Filtrar apenas chats com mensagens não lidas'
-              }
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
-                statusFilter === 'nao_lidas'
-                  ? 'bg-[#005a92] text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-sky-100 hover:text-[#005a92] dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-sky-950/60 dark:hover:text-sky-300'
-              }`}
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {statusFilter === 'ativos' || statusFilter === 'nao_lidas' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  {statusFilter === 'nao_lidas' ? 'Não lidas' : 'Em andamento'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar opções
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'andamento' ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'andamento' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[248px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
             >
-              {statusFilter === 'nao_lidas' && <i className="bi bi-funnel-fill text-[8.5px]" />}
-              <span>
-                {naoLidas} não lida{naoLidas === 1 ? '' : 's'}
-                {statusFilter === 'nao_lidas' ? ' ✓' : ''}
-              </span>
-            </button>
-          </div>
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Filtrar por Ativos / Leitura
+              </div>
+              {(
+                [
+                  { value: 'todos', label: 'Todos os status', icon: 'bi-layers', count: totalChats },
+                  {
+                    value: 'ativos',
+                    label: 'Apenas em andamento',
+                    icon: 'bi-activity',
+                    count: ativos,
+                  },
+                  {
+                    value: 'nao_lidas',
+                    label: 'Com mensagens não lidas',
+                    icon: 'bi-envelope-exclamation',
+                    count: naoLidas,
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = statusFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setStatusFilter(opt.value);
+                      if (opt.value !== 'todos') setConclusionFilter('todos');
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i className={`bi ${opt.icon} text-[11px]`} />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.count}
+                      </span>
+                      {active && <i className="bi bi-check-lg text-xs" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Card 3: Aguardando Resposta */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={statusFilter === 'aguardando'}
-          onClick={() => toggleStatus('aguardando')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleStatus('aguardando');
-            }
-          }}
-          title="Clique para filtrar chats aguardando resposta"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            statusFilter === 'aguardando'
-              ? 'ring-2 ring-amber-500/70 bg-amber-50/40 dark:bg-amber-950/20 dark:ring-amber-400/60'
-              : 'hover:ring-1 hover:ring-amber-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#d97706' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Aguardando Resposta
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'aguardando'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'aguardando' ? null : 'aguardando'))}
+            title="Abrir opções de filtro de chats aguardando resposta"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'aguardando' || statusFilter === 'aguardando'
+                ? 'ring-2 ring-amber-500/70 bg-amber-50/40 dark:bg-amber-950/20 dark:ring-amber-400/60'
+                : 'hover:ring-1 hover:ring-amber-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#d97706' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Aguardando Resposta
+                </span>
+                <i className="bi bi-clock-history text-amber-500" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {aguardando.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Pendentes de retorno técnico
               </span>
-              <i className="bi bi-clock-history text-amber-500" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {aguardando.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              Pendentes de retorno técnico
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-gray-800">
-            {statusFilter === 'aguardando' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                <i className="bi bi-funnel-fill text-[9px]" />
-                Filtro ativo ✓
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ filtrar
-              </span>
-            )}
-          </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {statusFilter === 'aguardando' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  Aguardando
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar opções
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'aguardando' ? 'rotate-180 text-amber-600 dark:text-amber-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'aguardando' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[238px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Pendências de Retorno
+              </div>
+              {(
+                [
+                  { value: 'todos', label: 'Todos os status', icon: 'bi-layers', count: totalChats },
+                  {
+                    value: 'aguardando',
+                    label: 'Apenas aguardando resposta',
+                    icon: 'bi-clock-history',
+                    count: aguardando,
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = statusFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setStatusFilter(opt.value);
+                      if (opt.value !== 'todos') setConclusionFilter('todos');
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-amber-50 font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i className={`bi ${opt.icon} text-[11px]`} />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.count}
+                      </span>
+                      {active && <i className="bi bi-check-lg text-xs" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Card 4: Chats Concluídos */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={statusFilter === 'concluidos'}
-          onClick={() => toggleStatus('concluidos')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleStatus('concluidos');
-            }
-          }}
-          title="Clique para filtrar chats concluídos"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            statusFilter === 'concluidos'
-              ? 'ring-2 ring-emerald-500/70 bg-emerald-50/40 dark:bg-emerald-950/20 dark:ring-emerald-400/60'
-              : 'hover:ring-1 hover:ring-emerald-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#198754' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Chats Concluídos
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'concluidos'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'concluidos' ? null : 'concluidos'))}
+            title="Abrir opções de filtro de chats concluídos e fases de encerramento"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'concluidos' ||
+              statusFilter === 'concluidos' ||
+              conclusionFilter !== 'todos'
+                ? 'ring-2 ring-emerald-500/70 bg-emerald-50/40 dark:bg-emerald-950/20 dark:ring-emerald-400/60'
+                : 'hover:ring-1 hover:ring-emerald-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#198754' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Chats Concluídos
+                </span>
+                <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {concluidos.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {pct(concluidos, totalChats)}% encerrados no histórico
               </span>
-              <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
             </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {concluidos.toLocaleString('pt-BR')}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {pct(concluidos, totalChats)}% encerrados no histórico
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-gray-800">
-            {statusFilter === 'concluidos' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                <i className="bi bi-funnel-fill text-[9px]" />
-                Filtro ativo ✓
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ filtrar
-              </span>
-            )}
-          </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {conclusionFilter !== 'todos' ? (
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">
+                    {getConclusionStatusStyle(conclusionFilter).shortLabel}
+                  </span>
+                </span>
+              ) : statusFilter === 'concluidos' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  Todos concluídos
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar opções
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down shrink-0 text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'concluidos'
+                    ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
+                    : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'concluidos' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[260px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] lg:left-auto lg:right-0 animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Filtrar por Conclusão
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setStatusFilter('todos');
+                  setConclusionFilter('todos');
+                  setOpenMenu(null);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                  statusFilter === 'todos' && conclusionFilter === 'todos'
+                    ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-layers text-[11px]" />
+                  <span>Todos os status</span>
+                </span>
+                <span className="font-mono text-[10px] text-slate-500">{totalChats}</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setStatusFilter('concluidos');
+                  setConclusionFilter('todos');
+                  setOpenMenu(null);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                  statusFilter === 'concluidos' && conclusionFilter === 'todos'
+                    ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-check-circle-fill text-[11px] text-emerald-600 dark:text-emerald-400" />
+                  <span>Todos os chats concluídos</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    {concluidos}
+                  </span>
+                  {statusFilter === 'concluidos' && conclusionFilter === 'todos' && (
+                    <i className="bi bi-check-lg text-xs" />
+                  )}
+                </span>
+              </button>
+
+              {(data?.por_conclusao ?? []).length > 0 && (
+                <>
+                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                  <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Por Fase de Conclusão
+                  </p>
+                  {(data?.por_conclusao ?? []).map((c) => {
+                    const cs = getConclusionStatusStyle(c.key);
+                    const active = conclusionFilter === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          toggleConclusion(c.key);
+                          setOpenMenu(null);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition cursor-pointer ${
+                          active
+                            ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${cs.dotClass}`} />
+                          <span className="truncate">{cs.shortLabel}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                          <span>{c.total}</span>
+                          {active && (
+                            <i className="bi bi-check-lg text-emerald-700 dark:text-emerald-300" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
