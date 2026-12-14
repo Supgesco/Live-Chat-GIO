@@ -92,6 +92,7 @@ class ChatOnlineFlowTest extends TestCase
         $response->assertJsonPath('conversation.cnpj', '19.304.206/0001-33');
         $response->assertJsonPath('conversation.current_sector', 'subfisco');
         $response->assertJsonPath('conversation.status', 'triagem_subfisco');
+        $response->assertJsonPath('conversation.subtitle', 'Dúvida sobre Medição / Pagamento');
 
         $conversation = Conversation::first();
         $this->assertNotNull($conversation);
@@ -616,6 +617,10 @@ class ChatOnlineFlowTest extends TestCase
             'message' => 'Solicito confirmação da medição do contrato 012/2025 referente à execução de calçamento, escavação com picareta, tubulação ladrão do reservatório, disputa licitatória, análise de custos, cumprimento do documento público e recurso no computador.',
         ]);
         $cleanIntake->assertStatus(201);
+        $cleanIntake->assertJsonPath(
+            'conversation.subtitle',
+            'Engenheiro Responsável • Dúvida sobre Medição / Pagamento'
+        );
         $convId = (int) $cleanIntake->json('conversation.id');
 
         // 2. Bloqueia xingamentos, palavrões, acentos, letras repetidas, leetspeak, asterisco e separadores

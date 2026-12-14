@@ -412,8 +412,11 @@ class ChatApiController extends Controller
                 : 'Não informado';
         }
 
+        $openedByEmpresa = $ctx->isEmpresa();
         $protocol = 'EMP-' . date('Y') . '-' . str_pad((string) random_int(10000, 99999), 5, '0', STR_PAD_LEFT);
-        $contactPerson = trim((string) ($validated['contact_person'] ?? '')) ?: 'Representante';
+        $contactPerson = $openedByEmpresa
+            ? (trim((string) ($validated['contact_person'] ?? '')) ?: 'Representante')
+            : '';
         $subject = trim((string) ($validated['subject'] ?? '')) ?: 'Atendimento Online';
         $municipio = trim((string) ($validated['municipio'] ?? ''));
 
@@ -430,7 +433,7 @@ class ChatApiController extends Controller
         $conversation = Conversation::create([
             'type' => !empty($validated['obra_id']) ? 'obra' : 'direta',
             'title' => $companyName,
-            'subtitle' => "{$contactPerson} • {$subject}",
+            'subtitle' => $contactPerson !== '' ? "{$contactPerson} • {$subject}" : $subject,
             'description' => implode(' | ', $descParts),
             'obra_id' => $validated['obra_id'] ?? null,
             'gio_empresa_id' => $gioEmpresaId,
@@ -442,8 +445,6 @@ class ChatApiController extends Controller
             'processo_sei' => $processoSei,
             'forwarding_history' => [],
         ]);
-
-        $openedByEmpresa = $ctx->isEmpresa();
 
         Message::create([
             'conversation_id' => $conversation->id,

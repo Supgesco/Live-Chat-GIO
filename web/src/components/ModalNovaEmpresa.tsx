@@ -283,7 +283,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       if (cnpj.trim()) fd.append('cnpj', cnpj.trim());
       if (processoSei.trim()) fd.append('processo_sei', processoSei.trim());
       if (municipio.trim()) fd.append('municipio', municipio.trim());
-      if (contactPerson.trim()) fd.append('contact_person', contactPerson.trim());
+      if (isEmpresaProfile && contactPerson.trim()) {
+        fd.append('contact_person', contactPerson.trim());
+      }
       fd.append('subject', subject);
       fd.append('message', message.trim());
       if (file) fd.append('attachment', file);
@@ -505,20 +507,22 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Engenheiro / Representante
-              </label>
-              <input
-                type="text"
-                value={contactPerson}
-                onChange={(e) => setContactPerson(e.target.value)}
-                placeholder="Ex: Eng. Residente"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
-              />
-            </div>
+            {isEmpresaProfile && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Engenheiro / Representante
+                </label>
+                <input
+                  type="text"
+                  value={contactPerson}
+                  onChange={(e) => setContactPerson(e.target.value)}
+                  placeholder="Ex: Eng. Residente"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+                />
+              </div>
+            )}
 
-            <div>
+            <div className={!isEmpresaProfile ? 'sm:col-span-2' : ''}>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Assunto Inicial
               </label>
