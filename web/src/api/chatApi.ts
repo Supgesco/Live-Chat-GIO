@@ -10,7 +10,9 @@ import type {
   EcosystemApp,
   FilterSectorKey,
   GioAccessContext,
+  GioCompaniesDashboard,
   GioCompany,
+  GioCompanyFilters,
   GioProject,
   GioSummary,
   PaginatedResponse,
@@ -367,13 +369,29 @@ export const chatApi = {
     return data;
   },
 
+  async getCompaniesDashboard(): Promise<GioCompaniesDashboard> {
+    const { data } = await http.get<GioCompaniesDashboard>('/gio/companies/dashboard');
+    return data;
+  },
+
   async listGioCompanies(
     q: string,
     page = 1,
-    perPage = 24
+    perPage = 24,
+    filters: GioCompanyFilters = {}
   ): Promise<PaginatedResponse<GioCompany>> {
+    const params: Record<string, string | number> = { q, page, per_page: perPage };
+    if (filters.municipio && filters.municipio !== 'todos') params.municipio = filters.municipio;
+    if (filters.fase && filters.fase !== 'todos') params.fase = filters.fase;
+    if (filters.com_obras && filters.com_obras !== 'todos') params.com_obras = filters.com_obras;
+    if (filters.com_contratos && filters.com_contratos !== 'todos') {
+      params.com_contratos = filters.com_contratos;
+    }
+    if (filters.com_chat && filters.com_chat !== 'todos') params.com_chat = filters.com_chat;
+    if (filters.ordenar) params.ordenar = filters.ordenar;
+
     const { data } = await http.get<PaginatedResponse<GioCompany>>('/gio/companies', {
-      params: { q, page, per_page: perPage },
+      params,
     });
     return data;
   },

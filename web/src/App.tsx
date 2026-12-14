@@ -703,6 +703,7 @@ export default function App() {
             <EmpresasGioView
               stats={gioSummary?.stats ?? null}
               onStartChat={(payload) => handleOpenNewCompanyModal(payload)}
+              onOpenConversation={(id) => void handleOpenConversationById(id)}
             />
           )}
 

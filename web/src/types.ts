@@ -215,9 +215,95 @@ export interface GioCompany {
   total_obras: number;
   total_contratos: number;
   municipios: string[];
+  municipios_total?: number;
+  fases?: string[];
+  valor_estimado_total?: number;
   ultimo_sei: string | null;
   ultimo_contrato: string | null;
   atendimentos_count: number;
+  atendimentos_ativos?: number;
+  atendimentos_concluidos?: number;
+  ultimo_atendimento_at?: string | null;
+}
+
+export interface GioCompanyFilters {
+  municipio?: string;
+  fase?: string;
+  com_obras?: 'todos' | 'com' | 'sem';
+  com_contratos?: 'todos' | 'com' | 'sem';
+  com_chat?: 'todos' | 'com' | 'ativos' | 'concluidos' | 'sem';
+  ordenar?: 'obras_desc' | 'contratos_desc' | 'chats_desc' | 'valor_desc' | 'nome_asc';
+}
+
+export interface GioCompaniesDashboard {
+  connected: boolean;
+  kpis: {
+    total_empresas: number;
+    empresas_com_obras: number;
+    empresas_com_contratos: number;
+    empresas_com_chat: number;
+    total_projetos: number;
+    total_projetos_vinculados: number;
+    total_contratos: number;
+    total_municipios_ativos: number;
+    total_municipios_rj: number;
+    valor_estimado_total: number;
+    chats_total: number;
+    chats_ativos: number;
+    chats_concluidos: number;
+    chats_aguardando: number;
+  };
+  fases: Array<{
+    fase: string;
+    total_projetos: number;
+    projetos_com_empresa: number;
+    total_empresas: number;
+  }>;
+  municipios: Array<{
+    municipio: string;
+    total_empresas: number;
+    total_obras: number;
+    total_contratos: number;
+  }>;
+  top_empresas: Array<{
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+    total_obras: number;
+    total_contratos: number;
+    valor_estimado: number;
+    atendimentos_count: number;
+  }>;
+  historico: {
+    por_setor: Array<{
+      setor: SectorKey;
+      label: string;
+      total: number;
+      ativos: number;
+      concluidos: number;
+    }>;
+    por_conclusao: Array<{
+      key: ConclusionStatusKey;
+      label: string;
+      total: number;
+    }>;
+    recentes: Array<{
+      id: number;
+      protocol: string | null;
+      title: string;
+      subtitle: string | null;
+      gio_empresa_id: number | null;
+      current_sector: SectorKey;
+      status: string;
+      conclusion_status: ConclusionStatusKey | null;
+      messages_count: number;
+      updated_at_formatted: string | null;
+    }>;
+  };
+  filter_options: {
+    municipios: string[];
+    fases: string[];
+  };
 }
 
 export interface GioProject {

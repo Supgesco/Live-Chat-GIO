@@ -37,6 +37,7 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('gio')->group(function () {
         Route::get('/status', [ChatApiController::class, 'gioStatus'])->name('api.gio.status');
+        Route::get('/companies/dashboard', [ChatApiController::class, 'gioCompaniesDashboard'])->name('api.gio.companies.dashboard');
         Route::get('/companies', [ChatApiController::class, 'gioCompanies'])->name('api.gio.companies');
         Route::get('/companies/{empresaId}/projects', [ChatApiController::class, 'gioCompanyProjects'])->name('api.gio.company.projects');
         Route::get('/projects', [ChatApiController::class, 'gioProjects'])->name('api.gio.projects');

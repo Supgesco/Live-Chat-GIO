@@ -322,13 +322,33 @@ class GioIntegrationService
     }
 
     /**
-     * Lista paginada e filtrável de TODAS as empresas cadastradas no banco PostgreSQL do GIO (somente leitura).
+     * Lista paginada e filtrável por tópico de TODAS as empresas cadastradas no banco PostgreSQL do GIO (somente leitura).
+     *
+     * @param array{
+     *   municipio?: string,
+     *   fase?: string,
+     *   com_obras?: string,
+     *   com_contratos?: string,
+     *   com_chat?: string,
+     *   ordenar?: string
+     * } $filters
      */
-    public function listCompanies(string $search = '', int $page = 1, int $perPage = 24): array
-    {
+    public function listCompanies(
+        string $search = '',
+        int $page = 1,
+        int $perPage = 24,
+        array $filters = []
+    ): array {
         $search = trim($search);
         $page = max(1, $page);
         $perPage = min(500, max(6, $perPage));
+
+        $municipioFilter = trim((string) ($filters['municipio'] ?? ''));
+        $faseFilter = trim((string) ($filters['fase'] ?? ''));
+        $comObras = trim((string) ($filters['com_obras'] ?? 'todos'));
+        $comContratos = trim((string) ($filters['com_contratos'] ?? 'todos'));
+        $comChat = trim((string) ($filters['com_chat'] ?? 'todos'));
+        $ordenar = trim((string) ($filters['ordenar'] ?? 'obras_desc'));
 
         $db = $this->checkDatabaseStatus();
         if (!$db['connected']) {
@@ -343,55 +363,73 @@ class GioIntegrationService
         }
 
         try {
-            $baseQuery = DB::connection('gio')->table('empresa as e');
+            // Contadores locais de atendimentos por empresa (ativos, concluídos e última interação)
+            $chatRows = Conversation::query()
+                ->whereNotNull('gio_empresa_id')
+                ->select([
+                    'gio_empresa_id',
+                    DB::raw('COUNT(*) as total'),
+                    DB::raw("SUM(CASE WHEN status = 'concluido' THEN 1 ELSE 0 END) as concluidos"),
+                    DB::raw("SUM(CASE WHEN status IS NULL OR status != 'concluido' THEN 1 ELSE 0 END) as ativos"),
+                    DB::raw('MAX(updated_at) as last_chat_at'),
+                ])
+                ->groupBy('gio_empresa_id')
+                ->get();
 
-            if ($search !== '') {
-                $digits = preg_replace('/\D+/', '', $search) ?? '';
-                $baseQuery->where(function ($q) use ($search, $digits) {
-                    $q->where('e.nome_empresa', 'ilike', "%{$search}%");
-                    if ($digits !== '') {
-                        $q->orWhere('e.cnpj', 'ilike', "%{$digits}%");
-                    } else {
-                        $q->orWhere('e.cnpj', 'ilike', "%{$search}%");
-                    }
-                });
+            $chatMetaById = [];
+            foreach ($chatRows as $cr) {
+                $cid = (int) $cr->gio_empresa_id;
+                $chatMetaById[$cid] = [
+                    'total' => (int) $cr->total,
+                    'ativos' => (int) $cr->ativos,
+                    'concluidos' => (int) $cr->concluidos,
+                    'last_chat_at' => $cr->last_chat_at ? (string) $cr->last_chat_at : null,
+                ];
             }
 
-            $total = (int) (clone $baseQuery)->count();
-
-            $rows = $baseQuery
+            $rows = DB::connection('gio')
+                ->table('empresa as e')
                 ->leftJoin('projetos_seiop as p', 'p.id_empresa', '=', 'e.id_empresa')
                 ->leftJoin('municipio as m', 'm.id_municipio', '=', 'p.id_municipio')
+                ->leftJoin('fases as f', 'f.id_fase', '=', 'p.id_fases')
                 ->select([
                     'e.id_empresa',
                     'e.nome_empresa',
                     'e.cnpj',
                     DB::raw('COUNT(DISTINCT p.id_obra) as total_obras'),
                     DB::raw("COUNT(DISTINCT NULLIF(TRIM(COALESCE(p.numero_contrato, '')), '')) as total_contratos"),
-                    DB::raw("STRING_AGG(DISTINCT m.cidade, ', ') as municipios"),
+                    DB::raw("STRING_AGG(DISTINCT m.cidade, '||') as municipios"),
+                    DB::raw("STRING_AGG(DISTINCT f.fase_processo, '||') as fases"),
+                    DB::raw('COALESCE(SUM(COALESCE(p.valor_contrato_estimado, 0)), 0) as valor_estimado_total'),
                     DB::raw('MAX(p.sei_referencia) as ultimo_sei'),
                     DB::raw('MAX(p.numero_contrato) as ultimo_contrato'),
                 ])
                 ->groupBy('e.id_empresa', 'e.nome_empresa', 'e.cnpj')
-                ->orderByDesc('total_obras')
-                ->orderBy('e.nome_empresa')
-                ->offset(($page - 1) * $perPage)
-                ->limit($perPage)
                 ->get();
 
-            // Conta atendimentos locais no chat por empresa do GIO
-            $empresaIds = $rows->pluck('id_empresa')->all();
-            $chatCountsById = Conversation::whereIn('gio_empresa_id', $empresaIds)
-                ->select('gio_empresa_id', DB::raw('COUNT(*) as total'))
-                ->groupBy('gio_empresa_id')
-                ->pluck('total', 'gio_empresa_id')
-                ->all();
+            $searchLower = mb_strtolower($search);
+            $searchDigits = preg_replace('/\D+/', '', $search) ?? '';
+            $municipioLower = mb_strtolower($municipioFilter);
+            $faseLower = mb_strtolower($faseFilter);
 
-            $data = $rows->map(function ($row) use ($chatCountsById) {
+            $mapped = $rows->map(function ($row) use ($chatMetaById) {
                 $id = (int) $row->id_empresa;
-                $municipiosList = $row->municipios
-                    ? array_slice(array_filter(array_map('trim', explode(',', (string) $row->municipios))), 0, 4)
+                $allMunicipios = $row->municipios
+                    ? array_values(array_filter(array_map('trim', explode('||', (string) $row->municipios))))
                     : [];
+                sort($allMunicipios, SORT_NATURAL | SORT_FLAG_CASE);
+
+                $allFases = $row->fases
+                    ? array_values(array_filter(array_map('trim', explode('||', (string) $row->fases))))
+                    : [];
+                sort($allFases, SORT_NATURAL | SORT_FLAG_CASE);
+
+                $chatMeta = $chatMetaById[$id] ?? [
+                    'total' => 0,
+                    'ativos' => 0,
+                    'concluidos' => 0,
+                    'last_chat_at' => null,
+                ];
 
                 return [
                     'id_empresa' => $id,
@@ -400,15 +438,135 @@ class GioIntegrationService
                     'cnpj' => self::formatCnpj($row->cnpj),
                     'total_obras' => (int) $row->total_obras,
                     'total_contratos' => (int) $row->total_contratos,
-                    'municipios' => $municipiosList,
+                    'municipios' => $allMunicipios,
+                    'fases' => $allFases,
+                    'valor_estimado_total' => (float) ($row->valor_estimado_total ?? 0),
                     'ultimo_sei' => $row->ultimo_sei ? trim((string) $row->ultimo_sei) : null,
                     'ultimo_contrato' => $row->ultimo_contrato ? trim((string) $row->ultimo_contrato) : null,
-                    'atendimentos_count' => (int) ($chatCountsById[$id] ?? 0),
+                    'atendimentos_count' => $chatMeta['total'],
+                    'atendimentos_ativos' => $chatMeta['ativos'],
+                    'atendimentos_concluidos' => $chatMeta['concluidos'],
+                    'ultimo_atendimento_at' => $chatMeta['last_chat_at'],
                 ];
-            })->values()->all();
+            });
+
+            // Aplica filtros por tópico
+            $filtered = $mapped->filter(function (array $emp) use (
+                $searchLower,
+                $searchDigits,
+                $municipioLower,
+                $faseLower,
+                $comObras,
+                $comContratos,
+                $comChat
+            ): bool {
+                if ($searchLower !== '') {
+                    $nameMatch = str_contains(mb_strtolower($emp['nome_empresa']), $searchLower);
+                    $cnpjClean = preg_replace('/\D+/', '', (string) ($emp['cnpj_raw'] ?? $emp['cnpj'])) ?? '';
+                    $cnpjMatch = ($searchDigits !== '' && str_contains($cnpjClean, $searchDigits))
+                        || str_contains(mb_strtolower($emp['cnpj']), $searchLower);
+                    $munMatch = false;
+                    foreach ($emp['municipios'] as $m) {
+                        if (str_contains(mb_strtolower($m), $searchLower)) {
+                            $munMatch = true;
+                            break;
+                        }
+                    }
+                    if (!$nameMatch && !$cnpjMatch && !$munMatch) {
+                        return false;
+                    }
+                }
+
+                if ($municipioLower !== '' && $municipioLower !== 'todos') {
+                    $hasMun = false;
+                    foreach ($emp['municipios'] as $m) {
+                        if (mb_strtolower($m) === $municipioLower) {
+                            $hasMun = true;
+                            break;
+                        }
+                    }
+                    if (!$hasMun) {
+                        return false;
+                    }
+                }
+
+                if ($faseLower !== '' && $faseLower !== 'todos') {
+                    $hasFase = false;
+                    foreach ($emp['fases'] as $f) {
+                        if (mb_strtolower($f) === $faseLower) {
+                            $hasFase = true;
+                            break;
+                        }
+                    }
+                    if (!$hasFase) {
+                        return false;
+                    }
+                }
+
+                if ($comObras === 'com' && $emp['total_obras'] <= 0) {
+                    return false;
+                }
+                if ($comObras === 'sem' && $emp['total_obras'] > 0) {
+                    return false;
+                }
+
+                if ($comContratos === 'com' && $emp['total_contratos'] <= 0) {
+                    return false;
+                }
+                if ($comContratos === 'sem' && $emp['total_contratos'] > 0) {
+                    return false;
+                }
+
+                if ($comChat === 'com' && $emp['atendimentos_count'] <= 0) {
+                    return false;
+                }
+                if ($comChat === 'ativos' && $emp['atendimentos_ativos'] <= 0) {
+                    return false;
+                }
+                if ($comChat === 'concluidos' && $emp['atendimentos_concluidos'] <= 0) {
+                    return false;
+                }
+                if ($comChat === 'sem' && $emp['atendimentos_count'] > 0) {
+                    return false;
+                }
+
+                return true;
+            })->values();
+
+            // Ordenação selecionada
+            $sorted = $filtered->sort(function (array $a, array $b) use ($ordenar): int {
+                return match ($ordenar) {
+                    'contratos_desc' => ($b['total_contratos'] <=> $a['total_contratos'])
+                        ?: ($b['total_obras'] <=> $a['total_obras'])
+                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                    'chats_desc' => ($b['atendimentos_count'] <=> $a['atendimentos_count'])
+                        ?: ($b['atendimentos_ativos'] <=> $a['atendimentos_ativos'])
+                        ?: ($b['total_obras'] <=> $a['total_obras'])
+                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                    'valor_desc' => ($b['valor_estimado_total'] <=> $a['valor_estimado_total'])
+                        ?: ($b['total_obras'] <=> $a['total_obras'])
+                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                    'nome_asc' => strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                    default => ($b['total_obras'] <=> $a['total_obras'])
+                        ?: ($b['total_contratos'] <=> $a['total_contratos'])
+                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                };
+            })->values();
+
+            $total = $sorted->count();
+            $sliced = $sorted
+                ->slice(($page - 1) * $perPage, $perPage)
+                ->map(function (array $emp) {
+                    // Limita exibição direta nos cards sem perder busca
+                    $emp['municipios_total'] = count($emp['municipios']);
+                    $emp['municipios'] = array_slice($emp['municipios'], 0, 5);
+                    return $emp;
+                })
+                ->values()
+                ->all();
 
             return [
-                'data' => $data,
+                'data' => $sliced,
                 'total' => $total,
                 'page' => $page,
                 'per_page' => $perPage,
@@ -427,6 +585,257 @@ class GioIntegrationService
                 'error' => $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Retorna indicadores agregados para o Dashboard Interativo da aba "Empresas do GIO"
+     * combinando dados somente leitura do PostgreSQL GIO + histórico local de chats.
+     */
+    public function getCompaniesDashboardAnalytics(): array
+    {
+        $db = $this->checkDatabaseStatus();
+        $gioData = $db['connected']
+            ? Cache::remember('gio_companies_dashboard_v1', 120, function () {
+                try {
+                    $conn = DB::connection('gio');
+
+                    $totalEmpresas = (int) $conn->table('empresa')->count();
+                    $totalProjetos = (int) $conn->table('projetos_seiop')->count();
+                    $totalProjetosVinculados = (int) $conn->table('projetos_seiop')->whereNotNull('id_empresa')->count();
+                    $totalContratos = (int) $conn->table('projeto_contrato')->count();
+                    $totalMunicipiosRj = (int) $conn->table('municipio')->count();
+
+                    $empStats = $conn->table('empresa as e')
+                        ->leftJoin('projetos_seiop as p', 'p.id_empresa', '=', 'e.id_empresa')
+                        ->select([
+                            'e.id_empresa',
+                            'e.nome_empresa',
+                            'e.cnpj',
+                            DB::raw('COUNT(DISTINCT p.id_obra) as total_obras'),
+                            DB::raw("COUNT(DISTINCT NULLIF(TRIM(COALESCE(p.numero_contrato, '')), '')) as total_contratos"),
+                            DB::raw('COALESCE(SUM(COALESCE(p.valor_contrato_estimado, 0)), 0) as valor_estimado'),
+                        ])
+                        ->groupBy('e.id_empresa', 'e.nome_empresa', 'e.cnpj')
+                        ->get();
+
+                    $empresasComObras = $empStats->filter(fn ($r) => (int) $r->total_obras > 0)->count();
+                    $empresasComContratos = $empStats->filter(fn ($r) => (int) $r->total_contratos > 0)->count();
+                    $valorEstimadoTotal = (float) $empStats->sum(fn ($r) => (float) ($r->valor_estimado ?? 0));
+
+                    $topEmpresas = $empStats
+                        ->sortByDesc(fn ($r) => [(int) $r->total_obras, (int) $r->total_contratos])
+                        ->take(10)
+                        ->map(fn ($r) => [
+                            'id_empresa' => (int) $r->id_empresa,
+                            'nome_empresa' => trim((string) $r->nome_empresa),
+                            'cnpj' => self::formatCnpj($r->cnpj),
+                            'total_obras' => (int) $r->total_obras,
+                            'total_contratos' => (int) $r->total_contratos,
+                            'valor_estimado' => (float) ($r->valor_estimado ?? 0),
+                        ])
+                        ->values()
+                        ->all();
+
+                    $fases = $conn->table('projetos_seiop as p')
+                        ->leftJoin('fases as f', 'f.id_fase', '=', 'p.id_fases')
+                        ->select([
+                            DB::raw("COALESCE(NULLIF(TRIM(f.fase_processo), ''), 'EM ACOMPANHAMENTO') as fase"),
+                            DB::raw('COUNT(DISTINCT p.id_obra) as total_projetos'),
+                            DB::raw('COUNT(DISTINCT CASE WHEN p.id_empresa IS NOT NULL THEN p.id_obra END) as projetos_com_empresa'),
+                            DB::raw('COUNT(DISTINCT p.id_empresa) as total_empresas'),
+                        ])
+                        ->groupBy(DB::raw("COALESCE(NULLIF(TRIM(f.fase_processo), ''), 'EM ACOMPANHAMENTO')"))
+                        ->orderByDesc('total_projetos')
+                        ->get()
+                        ->map(fn ($r) => [
+                            'fase' => trim((string) $r->fase),
+                            'total_projetos' => (int) $r->total_projetos,
+                            'projetos_com_empresa' => (int) $r->projetos_com_empresa,
+                            'total_empresas' => (int) $r->total_empresas,
+                        ])
+                        ->values()
+                        ->all();
+
+                    $municipios = $conn->table('projetos_seiop as p')
+                        ->join('municipio as m', 'm.id_municipio', '=', 'p.id_municipio')
+                        ->whereNotNull('p.id_empresa')
+                        ->select([
+                            'm.cidade as municipio',
+                            DB::raw('COUNT(DISTINCT p.id_empresa) as total_empresas'),
+                            DB::raw('COUNT(DISTINCT p.id_obra) as total_obras'),
+                            DB::raw("COUNT(DISTINCT NULLIF(TRIM(COALESCE(p.numero_contrato, '')), '')) as total_contratos"),
+                        ])
+                        ->groupBy('m.cidade')
+                        ->orderByDesc('total_obras')
+                        ->orderBy('m.cidade')
+                        ->get()
+                        ->map(fn ($r) => [
+                            'municipio' => trim((string) $r->municipio),
+                            'total_empresas' => (int) $r->total_empresas,
+                            'total_obras' => (int) $r->total_obras,
+                            'total_contratos' => (int) $r->total_contratos,
+                        ])
+                        ->values()
+                        ->all();
+
+                    $filterMunicipios = array_values(array_map(fn ($m) => $m['municipio'], $municipios));
+                    sort($filterMunicipios, SORT_NATURAL | SORT_FLAG_CASE);
+
+                    $filterFases = $conn->table('fases')
+                        ->orderBy('fase_processo')
+                        ->pluck('fase_processo')
+                        ->map(fn ($f) => trim((string) $f))
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    return [
+                        'connected' => true,
+                        'total_empresas' => $totalEmpresas,
+                        'empresas_com_obras' => $empresasComObras,
+                        'empresas_com_contratos' => $empresasComContratos,
+                        'total_projetos' => $totalProjetos,
+                        'total_projetos_vinculados' => $totalProjetosVinculados,
+                        'total_contratos' => $totalContratos,
+                        'total_municipios_ativos' => count($municipios),
+                        'total_municipios_rj' => $totalMunicipiosRj ?: 92,
+                        'valor_estimado_total' => $valorEstimadoTotal,
+                        'fases' => $fases,
+                        'municipios' => $municipios,
+                        'top_empresas' => $topEmpresas,
+                        'filter_options' => [
+                            'municipios' => $filterMunicipios,
+                            'fases' => $filterFases,
+                        ],
+                    ];
+                } catch (Exception $e) {
+                    Log::warning('Erro ao montar dashboard de empresas GIO: ' . $e->getMessage());
+                    return null;
+                }
+            })
+            : null;
+
+        // Métricas locais ao vivo de histórico de atendimentos (sempre frescas do SQLite)
+        $allConvs = Conversation::withCount('messages')
+            ->with(['messages' => fn ($q) => $q->orderByDesc('id')->limit(5)])
+            ->latest('updated_at')
+            ->get();
+
+        $chatCountByEmpresa = $allConvs
+            ->whereNotNull('gio_empresa_id')
+            ->groupBy('gio_empresa_id')
+            ->map(fn ($g) => $g->count())
+            ->all();
+
+        $empresasComChat = count($chatCountByEmpresa);
+        $chatsTotal = $allConvs->count();
+        $chatsConcluidos = $allConvs->where('status', 'concluido')->count();
+        $chatsAtivos = $chatsTotal - $chatsConcluidos;
+        $chatsAguardando = $allConvs
+            ->filter(function (Conversation $c): bool {
+                if ($c->status === 'concluido') {
+                    return false;
+                }
+                foreach ($c->messages as $m) {
+                    if ((int) $m->user_id !== 0) {
+                        return (int) $m->user_id === 999;
+                    }
+                }
+                return false;
+            })
+            ->count();
+
+        $sectorLabels = [
+            'subfisco' => 'SUBFISCO',
+            'financas' => 'Finanças',
+            'projetos' => 'Projetos',
+            'juridico' => 'Jurídico',
+            'protocolo' => 'Protocolo',
+        ];
+        $porSetor = [];
+        foreach ($sectorLabels as $sKey => $sLabel) {
+            $subset = $allConvs->filter(fn (Conversation $c) => ($c->current_sector ?: 'subfisco') === $sKey);
+            $cCount = $subset->where('status', 'concluido')->count();
+            $porSetor[] = [
+                'setor' => $sKey,
+                'label' => $sLabel,
+                'total' => $subset->count(),
+                'ativos' => $subset->count() - $cCount,
+                'concluidos' => $cCount,
+            ];
+        }
+
+        $conclusionLabels = [
+            'concluido_sucesso' => 'Concluído com Sucesso',
+            'semi_concluido' => 'Semi-concluído',
+            'nao_concluido' => 'Não Concluído',
+            'encerrado_inatividade' => 'Encerrado por Inatividade',
+            'cancelado' => 'Cancelado / Desistência',
+        ];
+        $concluidasList = $allConvs->where('status', 'concluido');
+        $porConclusao = [];
+        foreach ($conclusionLabels as $cKey => $cLabel) {
+            $cnt = $concluidasList->filter(function (Conversation $c) use ($cKey): bool {
+                $val = $c->conclusion_status ?: 'concluido_sucesso';
+                return $val === $cKey;
+            })->count();
+            $porConclusao[] = [
+                'key' => $cKey,
+                'label' => $cLabel,
+                'total' => $cnt,
+            ];
+        }
+
+        $recentes = $allConvs->take(8)->map(fn (Conversation $c) => [
+            'id' => (int) $c->id,
+            'protocol' => $c->protocol,
+            'title' => $c->title,
+            'subtitle' => $c->subtitle,
+            'gio_empresa_id' => $c->gio_empresa_id,
+            'current_sector' => $c->current_sector ?: 'subfisco',
+            'status' => $c->status ?: 'triagem_subfisco',
+            'conclusion_status' => $c->status === 'concluido' ? ($c->conclusion_status ?: 'concluido_sucesso') : null,
+            'messages_count' => (int) ($c->messages_count ?? 0),
+            'updated_at_formatted' => $c->updated_at?->format('d/m/Y H:i'),
+        ])->values()->all();
+
+        $topEmpresas = array_map(function (array $e) use ($chatCountByEmpresa) {
+            $e['atendimentos_count'] = (int) ($chatCountByEmpresa[$e['id_empresa']] ?? 0);
+            return $e;
+        }, $gioData['top_empresas'] ?? []);
+
+        return [
+            'connected' => (bool) ($gioData['connected'] ?? false),
+            'kpis' => [
+                'total_empresas' => (int) ($gioData['total_empresas'] ?? 0),
+                'empresas_com_obras' => (int) ($gioData['empresas_com_obras'] ?? 0),
+                'empresas_com_contratos' => (int) ($gioData['empresas_com_contratos'] ?? 0),
+                'empresas_com_chat' => $empresasComChat,
+                'total_projetos' => (int) ($gioData['total_projetos'] ?? 0),
+                'total_projetos_vinculados' => (int) ($gioData['total_projetos_vinculados'] ?? 0),
+                'total_contratos' => (int) ($gioData['total_contratos'] ?? 0),
+                'total_municipios_ativos' => (int) ($gioData['total_municipios_ativos'] ?? 0),
+                'total_municipios_rj' => (int) ($gioData['total_municipios_rj'] ?? 92),
+                'valor_estimado_total' => (float) ($gioData['valor_estimado_total'] ?? 0),
+                'chats_total' => $chatsTotal,
+                'chats_ativos' => $chatsAtivos,
+                'chats_concluidos' => $chatsConcluidos,
+                'chats_aguardando' => $chatsAguardando,
+            ],
+            'fases' => $gioData['fases'] ?? [],
+            'municipios' => $gioData['municipios'] ?? [],
+            'top_empresas' => $topEmpresas,
+            'historico' => [
+                'por_setor' => $porSetor,
+                'por_conclusao' => $porConclusao,
+                'recentes' => $recentes,
+            ],
+            'filter_options' => $gioData['filter_options'] ?? [
+                'municipios' => [],
+                'fases' => [],
+            ],
+        ];
     }
 
     /**

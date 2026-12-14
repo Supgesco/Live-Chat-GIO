@@ -979,7 +979,7 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Lista paginada de empresas do GIO (restrito a SUBFISCO e Admin — bloqueado para Empresas).
+     * Lista paginada e filtrável por tópico de empresas do GIO (restrito a SUBFISCO, Auditor e Admin).
      */
     public function gioCompanies(Request $request): JsonResponse
     {
@@ -996,8 +996,34 @@ class ChatApiController extends Controller
         $search = (string) $request->query('q', '');
         $page = max(1, (int) $request->query('page', 1));
         $perPage = min(500, max(6, (int) $request->query('per_page', 24)));
+        $filters = [
+            'municipio' => (string) $request->query('municipio', ''),
+            'fase' => (string) $request->query('fase', ''),
+            'com_obras' => (string) $request->query('com_obras', 'todos'),
+            'com_contratos' => (string) $request->query('com_contratos', 'todos'),
+            'com_chat' => (string) $request->query('com_chat', 'todos'),
+            'ordenar' => (string) $request->query('ordenar', 'obras_desc'),
+        ];
 
-        return response()->json($this->gioService->listCompanies($search, $page, $perPage));
+        return response()->json($this->gioService->listCompanies($search, $page, $perPage, $filters));
+    }
+
+    /**
+     * Dashboard interativo consolidado da aba "Empresas do GIO" (restrito a SUBFISCO, Auditor e Admin).
+     */
+    public function gioCompaniesDashboard(Request $request): JsonResponse
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+        if (!$ctx->canViewCompaniesDirectory()) {
+            return $this->forbiddenResponse(
+                'Acesso restrito: apenas servidores autorizados podem acessar o painel analítico de empresas.'
+            );
+        }
+
+        return response()->json($this->gioService->getCompaniesDashboardAnalytics());
     }
 
     /**

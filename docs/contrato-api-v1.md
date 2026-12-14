@@ -137,7 +137,9 @@ Conclui o atendimento (`status = 'concluido'`) com fase de conclusão (`conclusi
 ## 2. Integração GIO (`/api/v1/gio`)
 
 - **`GET /api/v1/gio/status`**: Força atualização do status de conexão com PostgreSQL/API do GIO e retorna `{ "access", "gio", "ecosystem_apps" }` (`200 OK`).
-- **`GET /api/v1/gio/companies`**: Lista paginada de empresas do GIO (`q`, `page`, `per_page` de 6 a 500). Restrito a `admin`, `auditor` e `subfisco` (`403` para `empresa` e `setor`).
+- **`GET /api/v1/gio/companies/dashboard`**: Retorna o painel analítico consolidado da aba **Empresas do GIO** combinando dados somente leitura do PostgreSQL GIO (empresas contratadas, projetos/obras por fase, contratos vinculados, cobertura de municípios RJ e top 10 empresas) com o histórico de atendimentos em tempo real (ativos, concluídos, por setor, por fase de conclusão e recentes). Restrito a `admin`, `auditor` e `subfisco` (`403` para `empresa` e `setor`).
+- **`GET /api/v1/gio/companies`**: Lista paginada de empresas do GIO com filtros por tópico e ordenação. Restrito a `admin`, `auditor` e `subfisco` (`403` para `empresa` e `setor`).
+  - **Query params (opcionais):** `q` (busca por razão social, CNPJ ou município), `page`, `per_page` (6 a 500), `municipio` (nome exato do município RJ), `fase` (fase da obra no GIO), `com_obras` (`todos` | `com` | `sem`), `com_contratos` (`todos` | `com` | `sem`), `com_chat` (`todos` | `com` | `ativos` | `concluidos` | `sem`), `ordenar` (`obras_desc` | `contratos_desc` | `chats_desc` | `valor_desc` | `nome_asc`).
 - **`GET /api/v1/gio/companies/{empresaId}/projects`**: Lista obras/contratos da empresa. Se `empresa`, só aceita o próprio `empresaId` (`403` caso contrário).
 - **`GET /api/v1/gio/projects`**: Lista paginada de obras & contratos (`q`, `page`, `per_page` de 5 a 50), com conversa ativa anexada quando existir. Bloqueado para `empresa` (`403`).
 - **`GET /api/v1/gio/contracts`**: Busca contratos do GIO (`q`). Bloqueado para `empresa` (`403`).

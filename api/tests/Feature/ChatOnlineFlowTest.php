@@ -1442,4 +1442,159 @@ class ChatOnlineFlowTest extends TestCase
             ->getJson('/api/v1/chat/bootstrap')
             ->assertStatus(401);
     }
+
+    public function test_dashboard_interativo_e_filtros_por_topico_em_empresas_do_gio(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersSubfisco = ['X-GIO-Sim-Profile' => 'subfisco'];
+        $headersAuditor = ['X-GIO-Sim-Profile' => 'auditor'];
+        $headersFinancas = ['X-GIO-Sim-Profile' => 'financas'];
+        $headersEmpresa = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        // 1. Perfis sem permissão (Empresa e Setor Finanças) recebem 403 no dashboard e no diretório
+        foreach ([$headersEmpresa, $headersFinancas] as $blockedHeaders) {
+            $this->withHeaders($blockedHeaders)
+                ->getJson('/api/v1/gio/companies/dashboard')
+                ->assertStatus(403);
+            $this->withHeaders($blockedHeaders)
+                ->getJson('/api/v1/gio/companies')
+                ->assertStatus(403);
+        }
+
+        // Cria histórico real de atendimentos (1 ativo para empresa 75 e 1 concluído para empresa 52)
+        Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição 05',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-95001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Pagamento concluído',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-95002',
+            'current_sector' => 'financas',
+            'status' => 'concluido',
+            'conclusion_status' => 'concluido_sucesso',
+        ]);
+
+        // 2. Admin, SUBFISCO e Auditor acessam o dashboard consolidado
+        foreach ([$headersSubfisco, $headersAuditor] as $allowedHeaders) {
+            $this->withHeaders($allowedHeaders)
+                ->getJson('/api/v1/gio/companies/dashboard')
+                ->assertStatus(200)
+                ->assertJsonPath('kpis.chats_total', 2);
+        }
+
+        $dash = $this->withHeaders($headersAdmin)->getJson('/api/v1/gio/companies/dashboard');
+        $dash->assertStatus(200)
+            ->assertJsonStructure([
+                'connected',
+                'kpis' => [
+                    'total_empresas',
+                    'empresas_com_obras',
+                    'empresas_com_contratos',
+                    'empresas_com_chat',
+                    'total_projetos',
+                    'total_projetos_vinculados',
+                    'total_contratos',
+                    'total_municipios_ativos',
+                    'total_municipios_rj',
+                    'valor_estimado_total',
+                    'chats_total',
+                    'chats_ativos',
+                    'chats_concluidos',
+                    'chats_aguardando',
+                ],
+                'fases',
+                'municipios',
+                'top_empresas',
+                'historico' => [
+                    'por_setor',
+                    'por_conclusao',
+                    'recentes',
+                ],
+                'filter_options' => [
+                    'municipios',
+                    'fases',
+                ],
+            ])
+            ->assertJsonPath('kpis.chats_total', 2)
+            ->assertJsonPath('kpis.chats_ativos', 1)
+            ->assertJsonPath('kpis.chats_concluidos', 1)
+            ->assertJsonPath('kpis.empresas_com_chat', 2)
+            ->assertJsonCount(2, 'historico.recentes');
+
+        if (! $dash->json('connected') || (int) $dash->json('kpis.total_empresas') === 0) {
+            return;
+        }
+
+        // 3. Filtros por tópico de Histórico no Chat (com, ativos, concluidos, sem)
+        $comChat = $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?com_chat=com&per_page=50');
+        $comChat->assertStatus(200);
+        $idsComChat = collect($comChat->json('data'))->pluck('id_empresa')->sort()->values()->all();
+        $this->assertSame([52, 75], $idsComChat);
+
+        $chatAtivos = $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?com_chat=ativos&per_page=50');
+        $chatAtivos->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_empresa', 75)
+            ->assertJsonPath('data.0.atendimentos_ativos', 1);
+
+        $chatConcluidos = $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?com_chat=concluidos&per_page=50');
+        $chatConcluidos->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_empresa', 52)
+            ->assertJsonPath('data.0.atendimentos_concluidos', 1);
+
+        $semChat = $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?com_chat=sem&per_page=50');
+        $semChat->assertStatus(200);
+        $idsSemChat = collect($semChat->json('data'))->pluck('id_empresa')->all();
+        $this->assertNotContains(75, $idsSemChat);
+        $this->assertNotContains(52, $idsSemChat);
+
+        // 4. Filtros combinados por Projetos/Obras, Contratos e Ordenação alfabética
+        $obrasContratos = $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?com_obras=com&com_contratos=com&ordenar=nome_asc&per_page=15');
+        $obrasContratos->assertStatus(200);
+        $items = $obrasContratos->json('data', []);
+        $this->assertNotEmpty($items);
+        foreach ($items as $item) {
+            $this->assertGreaterThan(0, (int) $item['total_obras']);
+            $this->assertGreaterThan(0, (int) $item['total_contratos']);
+        }
+
+        // 5. Filtro por Fase da Obra e Município RJ usando opções reais do dashboard
+        $firstFase = (string) ($dash->json('filter_options.fases.0') ?? '');
+        if ($firstFase !== '') {
+            $byFase = $this->withHeaders($headersAdmin)
+                ->getJson('/api/v1/gio/companies?fase=' . urlencode($firstFase) . '&per_page=10');
+            $byFase->assertStatus(200);
+            foreach ($byFase->json('data', []) as $item) {
+                $this->assertContains($firstFase, $item['fases'] ?? []);
+            }
+        }
+
+        $firstMunicipio = (string) ($dash->json('filter_options.municipios.0') ?? '');
+        if ($firstMunicipio !== '') {
+            $byMun = $this->withHeaders($headersAdmin)
+                ->getJson('/api/v1/gio/companies?municipio=' . urlencode($firstMunicipio) . '&per_page=10');
+            $byMun->assertStatus(200);
+            $this->assertNotEmpty($byMun->json('data', []));
+            foreach ($byMun->json('data', []) as $item) {
+                $this->assertContains($firstMunicipio, $item['municipios'] ?? []);
+            }
+        }
+    }
 }
