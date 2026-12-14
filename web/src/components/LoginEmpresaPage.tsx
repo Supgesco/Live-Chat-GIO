@@ -77,7 +77,6 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   // Campos de primeiro acesso
   const [regCnpj, setRegCnpj] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regContact, setRegContact] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
@@ -162,7 +161,6 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       const result = await chatApi.companyRegister({
         cnpj: digits,
         email: regEmail.trim(),
-        contact_name: regContact.trim() || undefined,
         password: regPassword,
         password_confirmation: regPasswordConfirm,
       });
@@ -532,25 +530,6 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           if (errorMsg) setErrorMsg(null);
                         }}
                         placeholder="contato@empresa.com.br"
-                        disabled={loading}
-                        className="gio-input"
-                      />
-                    </div>
-
-                    {/* Responsável */}
-                    <div className="group flex flex-col gap-1">
-                      <label
-                        htmlFor="empresa-reg-contact"
-                        className="px-0.5 text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
-                      >
-                        Responsável / Engenheiro (Opcional)
-                      </label>
-                      <input
-                        id="empresa-reg-contact"
-                        type="text"
-                        value={regContact}
-                        onChange={(e) => setRegContact(e.target.value)}
-                        placeholder="Ex: Eng. Residente"
                         disabled={loading}
                         className="gio-input"
                       />
