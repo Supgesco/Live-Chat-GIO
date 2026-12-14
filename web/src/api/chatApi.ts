@@ -246,6 +246,13 @@ export const chatApi = {
     return data;
   },
 
+  async getChatHistoryAnalytics(): Promise<import('@/types').ChatHistoryAnalytics> {
+    const { data } = await http.get<import('@/types').ChatHistoryAnalytics>(
+      '/chat/history-analytics'
+    );
+    return data;
+  },
+
   async companyIntake(formData: FormData): Promise<{
     conversation: Conversation;
     messages: ChatMessage[];

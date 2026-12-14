@@ -9,6 +9,7 @@ import {
   saveSimulationState,
 } from '@/api/chatApi';
 import { ChatCanvas } from '@/components/ChatCanvas';
+import { ChatHistoryPanel } from '@/components/ChatHistoryPanel';
 import { ContractDrawer } from '@/components/ContractDrawer';
 import { ConversationList } from '@/components/ConversationList';
 import { EmpresasGioView } from '@/components/EmpresasGioView';
@@ -88,6 +89,7 @@ export default function App() {
   const [authBlocked, setAuthBlocked] = useState<{ message: string; loginUrl: string } | null>(null);
 
   const [activeView, setActiveView] = useState<ActiveView>('chat');
+  const [chatSubTab, setChatSubTab] = useState<'conversas' | 'historico'>('conversas');
   const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
   const [listFilter, setListFilter] = useState<ConversationStatusFilter>('ativos');
   const [conclusionFilter, setConclusionFilter] = useState<ConclusionStatusFilter>('todos');
@@ -160,6 +162,7 @@ export default function App() {
     setActiveConversation(null);
     setMessages([]);
     setMobileChatOpen(false);
+    setChatSubTab('conversas');
     setListFilter('ativos');
     setConclusionFilter('todos');
     setSearch('');
@@ -370,17 +373,37 @@ export default function App() {
     void loadConversationDetail(conv.id, false, !conv.is_trashed);
   };
 
-  const handleOpenConversationById = async (conversationId: number) => {
+  const handleOpenConversationById = async (conversationId: number, isClosedHint?: boolean) => {
     pendingConversationIdRef.current = conversationId;
+    setChatSubTab('conversas');
     setSearch('');
     setDebouncedSearch('');
-    setListFilter('ativos');
+    setConclusionFilter('todos');
+    if (isClosedHint) {
+      setListFilter('concluidos');
+    } else {
+      setListFilter('ativos');
+    }
     if (access?.permissions.can_view_all_conversations) {
       setActiveSector('todos');
     }
     setActiveView('chat');
     setMobileChatOpen(true);
-    await loadConversationDetail(conversationId, false, true);
+    try {
+      const data = await chatApi.getConversation(conversationId, true);
+      setActiveConversation(data.conversation);
+      setMessages(data.messages);
+      if (data.counts) {
+        setCounts(data.counts);
+      }
+      if (data.conversation.status === 'concluido') {
+        setListFilter('concluidos');
+      } else {
+        setListFilter('ativos');
+      }
+    } catch {
+      await loadConversationDetail(conversationId, false, true);
+    }
   };
 
   const handleStatusFilterChange = (nextFilter: ConversationStatusFilter) => {
@@ -596,6 +619,7 @@ export default function App() {
         onSelectView={(view) => {
           setActiveView(view);
           setMobileChatOpen(false);
+          setChatSubTab('conversas');
           if (view === 'chat' && listFilter === 'lixeira') {
             setListFilter('ativos');
           }
@@ -604,6 +628,7 @@ export default function App() {
         onSelectSector={(sector) => {
           setActiveSector(sector);
           setMobileChatOpen(false);
+          setChatSubTab('conversas');
           setListFilter((prev) => (prev === 'concluidos' || prev === 'lixeira' ? 'ativos' : prev));
         }}
         counts={counts}
@@ -640,61 +665,128 @@ export default function App() {
           }`}
         >
           {(activeView === 'chat' || activeView === 'concluidos') && (
-            <div className="cartao-gio mx-auto flex h-[calc(100dvh-58px)] w-full max-w-[1600px] overflow-hidden rounded-none border-x-0 border-t-0 sm:h-[calc(100dvh-132px)] sm:min-h-[520px] sm:rounded-2xl sm:border lg:h-[calc(100dvh-140px)]">
-              <ConversationList
-                access={access}
-                activeSector={activeSector}
-                statusFilter={statusFilter}
-                onStatusFilterChange={handleStatusFilterChange}
-                conclusionFilter={conclusionFilter}
-                onConclusionFilterChange={setConclusionFilter}
-                counts={counts}
-                isConcludedView={isConcludedView}
-                conversations={conversations}
-                activeId={activeConversation?.id ?? null}
-                search={search}
-                onSearchChange={setSearch}
-                onSelect={handleSelectConversation}
-                onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
-                loading={loadingList}
-                hiddenOnMobile={mobileChatOpen}
-              />
+            <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 sm:gap-3">
+              {/* Alternador interno da aba de Chats: Conversas ao vivo vs Histórico de Chats */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 sm:px-0 sm:pt-0">
+                <div className="inline-flex rounded-xl border border-slate-200/90 bg-white/90 p-1 shadow-2xs dark:border-gray-800 dark:bg-gray-900/90">
+                  <button
+                    type="button"
+                    onClick={() => setChatSubTab('conversas')}
+                    className={[
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
+                      chatSubTab === 'conversas'
+                        ? 'bg-[#005a92] text-white shadow-xs dark:bg-[#075f9a]'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-gray-800 dark:hover:text-white',
+                    ].join(' ')}
+                  >
+                    <i className="bi bi-chat-dots-fill text-xs" />
+                    <span>{isConcludedView ? 'Chats Concluídos' : 'Conversas'}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
+                        chatSubTab === 'conversas'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {isConcludedView ? counts.concluidos : counts.todos}
+                    </span>
+                  </button>
 
-              <ChatCanvas
-                access={access}
-                isConcludedView={isConcludedView || statusFilter === 'concluidos'}
-                isTrashView={isTrashView}
-                hiddenOnMobile={!mobileChatOpen}
-                onBackMobile={() => setMobileChatOpen(false)}
-                conversation={activeConversation}
-                messages={messages}
-                loadingMessages={loadingMessages}
-                sending={sending}
-                drawerOpen={drawerOpen}
-                onToggleDrawer={() => setDrawerOpen((d) => !d)}
-                onOpenForward={(sector = 'financas', reason = '') =>
-                  setModalForwardState({ open: true, sector, reason })
-                }
-                onOpenClose={() => setModalCloseOpen(true)}
-                onOpenScheduleVistoria={() => setModalVistoriaOpen(true)}
-                onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
-                onSendMessage={handleSendMessage}
-                onStartEditMessage={handleStartEditMessage}
-                onCancelEditMessage={handleCancelEditMessage}
-                onUpdateMessage={handleUpdateMessage}
-                onDeleteMessage={handleDeleteMessage}
-                onTrashConversation={handleTrashConversation}
-                onRestoreConversation={handleRestoreConversation}
-              />
+                  <button
+                    type="button"
+                    onClick={() => setChatSubTab('historico')}
+                    className={[
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
+                      chatSubTab === 'historico'
+                        ? 'bg-[#005a92] text-white shadow-xs dark:bg-[#075f9a]'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-gray-800 dark:hover:text-white',
+                    ].join(' ')}
+                  >
+                    <i className="bi bi-clock-history text-xs" />
+                    <span>Histórico de Chats</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
+                        chatSubTab === 'historico'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {counts.todos + counts.concluidos}
+                    </span>
+                  </button>
+                </div>
 
-              {activeConversation && (
-                <ContractDrawer
+                {chatSubTab === 'historico' && (
+                  <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 md:inline">
+                    Clique direto nos cards de indicadores, setores ou fases de conclusão para filtrar o histórico.
+                  </span>
+                )}
+              </div>
+
+              {chatSubTab === 'historico' ? (
+                <ChatHistoryPanel
                   access={access}
-                  gioPortalUrl={gioSummary?.portal_url}
-                  conversation={activeConversation}
-                  open={drawerOpen}
-                  onClose={() => setDrawerOpen(false)}
+                  counts={counts}
+                  onOpenConversation={(id) => void handleOpenConversationById(id)}
                 />
+              ) : (
+                <div className="cartao-gio flex h-[calc(100dvh-110px)] w-full overflow-hidden rounded-none border-x-0 border-t-0 sm:h-[calc(100dvh-184px)] sm:min-h-[490px] sm:rounded-2xl sm:border lg:h-[calc(100dvh-194px)]">
+                  <ConversationList
+                    access={access}
+                    activeSector={activeSector}
+                    statusFilter={statusFilter}
+                    onStatusFilterChange={handleStatusFilterChange}
+                    conclusionFilter={conclusionFilter}
+                    onConclusionFilterChange={setConclusionFilter}
+                    counts={counts}
+                    isConcludedView={isConcludedView}
+                    conversations={conversations}
+                    activeId={activeConversation?.id ?? null}
+                    search={search}
+                    onSearchChange={setSearch}
+                    onSelect={handleSelectConversation}
+                    onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
+                    loading={loadingList}
+                    hiddenOnMobile={mobileChatOpen}
+                  />
+
+                  <ChatCanvas
+                    access={access}
+                    isConcludedView={isConcludedView || statusFilter === 'concluidos'}
+                    isTrashView={isTrashView}
+                    hiddenOnMobile={!mobileChatOpen}
+                    onBackMobile={() => setMobileChatOpen(false)}
+                    conversation={activeConversation}
+                    messages={messages}
+                    loadingMessages={loadingMessages}
+                    sending={sending}
+                    drawerOpen={drawerOpen}
+                    onToggleDrawer={() => setDrawerOpen((d) => !d)}
+                    onOpenForward={(sector = 'financas', reason = '') =>
+                      setModalForwardState({ open: true, sector, reason })
+                    }
+                    onOpenClose={() => setModalCloseOpen(true)}
+                    onOpenScheduleVistoria={() => setModalVistoriaOpen(true)}
+                    onOpenNewCompany={() => handleOpenNewCompanyModal(null)}
+                    onSendMessage={handleSendMessage}
+                    onStartEditMessage={handleStartEditMessage}
+                    onCancelEditMessage={handleCancelEditMessage}
+                    onUpdateMessage={handleUpdateMessage}
+                    onDeleteMessage={handleDeleteMessage}
+                    onTrashConversation={handleTrashConversation}
+                    onRestoreConversation={handleRestoreConversation}
+                  />
+
+                  {activeConversation && (
+                    <ContractDrawer
+                      access={access}
+                      gioPortalUrl={gioSummary?.portal_url}
+                      conversation={activeConversation}
+                      open={drawerOpen}
+                      onClose={() => setDrawerOpen(false)}
+                    />
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -703,7 +795,6 @@ export default function App() {
             <EmpresasGioView
               stats={gioSummary?.stats ?? null}
               onStartChat={(payload) => handleOpenNewCompanyModal(payload)}
-              onOpenConversation={(id) => void handleOpenConversationById(id)}
             />
           )}
 

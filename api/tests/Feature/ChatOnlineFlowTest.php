@@ -1615,4 +1615,86 @@ class ChatOnlineFlowTest extends TestCase
             }
         }
     }
+
+    public function test_historico_de_chats_na_aba_de_chats_respeita_isolamento_de_empresa_e_setor(): void
+    {
+        $headersAdmin = ['X-GIO-Sim-Profile' => 'admin'];
+        $headersFinancas = ['X-GIO-Sim-Profile' => 'financas'];
+        $headersEmpresa75 = [
+            'X-GIO-Sim-Profile' => 'empresa',
+            'X-GIO-Sim-Empresa-Id' => '75',
+        ];
+
+        $convSubEmp75 = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Triagem inicial',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-96001',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+        ]);
+        Message::create([
+            'conversation_id' => $convSubEmp75->id,
+            'user_id' => 999,
+            'author_name' => 'MARENGE',
+            'author_role' => 'Empresa Contratada',
+            'content' => 'Aguardando resposta da SUBFISCO.',
+        ]);
+
+        Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'subtitle' => 'Medição Finanças',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-96002',
+            'current_sector' => 'financas',
+            'status' => 'encaminhado',
+        ]);
+
+        Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Pagamento parcial',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-96003',
+            'current_sector' => 'financas',
+            'status' => 'concluido',
+            'conclusion_status' => 'semi_concluido',
+        ]);
+
+        // 1. Admin vê todos os 3 chats (2 ativos, 1 concluído, 1 aguardando, 2 empresas distintas)
+        $adminHist = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/history-analytics');
+        $adminHist->assertStatus(200)
+            ->assertJsonPath('kpis.total', 3)
+            ->assertJsonPath('kpis.ativos', 2)
+            ->assertJsonPath('kpis.concluidos', 1)
+            ->assertJsonPath('kpis.aguardando', 1)
+            ->assertJsonPath('kpis.empresas_distintas', 2)
+            ->assertJsonCount(3, 'recentes')
+            ->assertJsonCount(5, 'por_setor');
+
+        // 2. Setor Finanças vê SOMENTE os 2 chats da fila Finanças e apenas o setor financas em por_setor
+        $finHist = $this->withHeaders($headersFinancas)->getJson('/api/v1/chat/history-analytics');
+        $finHist->assertStatus(200)
+            ->assertJsonPath('kpis.total', 2)
+            ->assertJsonPath('kpis.ativos', 1)
+            ->assertJsonPath('kpis.concluidos', 1)
+            ->assertJsonCount(2, 'recentes')
+            ->assertJsonCount(1, 'por_setor')
+            ->assertJsonPath('por_setor.0.setor', 'financas');
+        $finSemi = collect($finHist->json('por_conclusao'))->firstWhere('key', 'semi_concluido');
+        $this->assertSame(1, $finSemi['total'] ?? null);
+
+        // 3. Empresa 75 vê SOMENTE seus 2 próprios atendimentos (zero dados da empresa 52)
+        $empHist = $this->withHeaders($headersEmpresa75)->getJson('/api/v1/chat/history-analytics');
+        $empHist->assertStatus(200)
+            ->assertJsonPath('kpis.total', 2)
+            ->assertJsonPath('kpis.ativos', 2)
+            ->assertJsonPath('kpis.concluidos', 0)
+            ->assertJsonCount(2, 'recentes');
+        foreach ($empHist->json('recentes', []) as $item) {
+            $this->assertSame(75, $item['gio_empresa_id']);
+        }
+    }
 }

@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getFaseStyle } from '@/constants/fases';
-import { getSectorStyle } from '@/constants/sectors';
 import type {
   GioCompaniesDashboard,
   GioCompanyFilters,
@@ -9,7 +7,7 @@ import type {
   PreselectedCompanyPayload,
 } from '@/types';
 
-type DashboardTab = 'visao_geral' | 'projetos_contratos' | 'municipios' | 'historico';
+type DashboardTab = 'visao_geral' | 'projetos_contratos' | 'municipios';
 
 interface EmpresasDashboardProps {
   dashboard: GioCompaniesDashboard | null;
@@ -23,7 +21,6 @@ interface EmpresasDashboardProps {
   onSearchCompany: (term: string) => void;
   onJumpToResults?: () => void;
   onStartChat: (payload: PreselectedCompanyPayload) => void;
-  onOpenConversation?: (conversationId: number) => void;
 }
 
 function formatCompactBrl(value: number): string {
@@ -64,7 +61,6 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
   onSearchCompany,
   onJumpToResults,
   onStartChat,
-  onOpenConversation,
 }) => {
   const [activeTab, setActiveTab] = useState<DashboardTab>('visao_geral');
   const [collapsed, setCollapsed] = useState(false);
@@ -77,24 +73,17 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
   const totalContratos = kpis?.total_contratos ?? fallbackStats?.total_contratos ?? 0;
   const totalMunicipiosAtivos = kpis?.total_municipios_ativos ?? 0;
   const totalMunicipiosRj = kpis?.total_municipios_rj ?? fallbackStats?.total_municipios ?? 92;
-  const chatsTotal = kpis?.chats_total ?? 0;
 
   const hasObrasFilter = Boolean(filters.com_obras && filters.com_obras !== 'todos');
   const hasContratosFilter = Boolean(filters.com_contratos && filters.com_contratos !== 'todos');
   const hasMunicipioFilter = Boolean(filters.municipio && filters.municipio !== 'todos');
   const hasFaseFilter = Boolean(filters.fase && filters.fase !== 'todos');
-  const hasChatFilter = Boolean(
-    (filters.com_chat && filters.com_chat !== 'todos') ||
-      (filters.setor_chat && filters.setor_chat !== 'todos') ||
-      (filters.conclusao_chat && filters.conclusao_chat !== 'todos')
-  );
   const hasAnyFilter =
     Boolean(search.trim()) ||
     hasObrasFilter ||
     hasContratosFilter ||
     hasMunicipioFilter ||
-    hasFaseFilter ||
-    hasChatFilter;
+    hasFaseFilter;
 
   // Cálculo dos segmentos do gráfico de rosca SVG por fase
   const donutSegments = useMemo(() => {
@@ -179,15 +168,14 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
     { key: 'visao_geral', label: 'Visão Geral', icon: 'bi-pie-chart-fill' },
     { key: 'projetos_contratos', label: 'Projetos & Contratos', icon: 'bi-bar-chart-steps' },
     { key: 'municipios', label: 'Municípios RJ', icon: 'bi-geo-alt-fill' },
-    { key: 'historico', label: 'Histórico de Chats', icon: 'bi-clock-history' },
   ];
 
   const isValorHighlightActive = filters.ordenar === 'valor_desc' && filters.com_obras === 'com';
 
   return (
     <div className="space-y-4">
-      {/* 5 Cards KPI — clique direto em qualquer card para filtrar o diretório abaixo */}
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-5">
+      {/* 4 Cards KPI — clique direto em qualquer card para filtrar o diretório abaixo */}
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
         {/* KPI 1: Empresas Contratadas */}
         <div
           role="button"
@@ -435,84 +423,6 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
             )}
           </div>
         </div>
-
-        {/* KPI 5: Histórico de Chats */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={hasChatFilter}
-          onClick={() => toggleFilter('com_chat', 'com', { ordenar: 'chats_desc' })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleFilter('com_chat', 'com', { ordenar: 'chats_desc' });
-            }
-          }}
-          title="Clique para filtrar empresas com histórico de atendimento no chat"
-          className={`cartao-kpi group flex flex-col justify-between text-left transition cursor-pointer ${
-            hasChatFilter
-              ? 'ring-2 ring-purple-500/70 bg-purple-50/40 dark:bg-purple-950/20 dark:ring-purple-400/60'
-              : 'hover:ring-1 hover:ring-purple-400/40'
-          }`}
-          style={{ ['--cor' as string]: '#905bc9' }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Histórico de Chats
-              </span>
-              <i className="bi bi-chat-left-text-fill text-purple-600 dark:text-purple-400" />
-            </div>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {chatsTotal.toLocaleString('pt-BR')}
-            </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFilter('com_chat', 'ativos', { ordenar: 'chats_desc' });
-                }}
-                title="Filtrar apenas empresas com chat em andamento"
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                  filters.com_chat === 'ativos'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 dark:hover:bg-purple-900/60'
-                }`}
-              >
-                {kpis?.chats_ativos ?? 0} ativos
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFilter('com_chat', 'concluidos', { ordenar: 'chats_desc' });
-                }}
-                title="Filtrar apenas empresas com chat concluído"
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                  filters.com_chat === 'concluidos'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-800 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300'
-                }`}
-              >
-                {kpis?.chats_concluidos ?? 0} concl.
-              </button>
-            </div>
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-100 pt-2 dark:border-gray-800">
-            {hasChatFilter ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-800 dark:bg-purple-500/20 dark:text-purple-300">
-                <i className="bi bi-funnel-fill text-[9px]" />
-                Filtro ativo ✓
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-purple-600 dark:group-hover:text-purple-300">
-                <i className="bi bi-funnel text-[9px]" />
-                Clique p/ filtrar
-              </span>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Painel Analítico Interativo */}
@@ -525,7 +435,7 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Dashboard Interativo — Empresas, Obras, Contratos & Histórico
+                  Dashboard Interativo — Empresas, Obras, Contratos & Municípios
                 </h2>
                 {hasAnyFilter && typeof filteredTotal === 'number' && (
                   <button
@@ -543,7 +453,7 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                 )}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Clique direto em qualquer card, fase, município, setor ou empresa para filtrar o diretório em tempo real.
+                Clique direto em qualquer card, fase, município ou empresa para filtrar o diretório em tempo real.
               </p>
             </div>
           </div>
@@ -893,7 +803,9 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                     }}
                     title="Clique para filtrar empresas com obras e ordenar pelo maior valor estimado"
                     className={`block w-full rounded-xl bg-gradient-to-br from-[#005a92] to-[#083b66] p-4 text-left text-white shadow-sm transition hover:brightness-110 cursor-pointer ${
-                      isValorHighlightActive ? 'ring-2 ring-sky-300 ring-offset-2 dark:ring-offset-gray-900' : ''
+                      isValorHighlightActive
+                        ? 'ring-2 ring-sky-300 ring-offset-2 dark:ring-offset-gray-900'
+                        : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -919,7 +831,8 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                       total: totalEmpresas,
                       color: 'bg-amber-500',
                       active: filters.com_obras === 'com',
-                      activeBorder: 'border-amber-500 bg-amber-50/50 dark:border-amber-400 dark:bg-amber-950/30',
+                      activeBorder:
+                        'border-amber-500 bg-amber-50/50 dark:border-amber-400 dark:bg-amber-950/30',
                       onClick: () => toggleFilter('com_obras', 'com', { ordenar: 'obras_desc' }),
                     },
                     {
@@ -928,7 +841,8 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                       total: totalEmpresas,
                       color: 'bg-emerald-500',
                       active: filters.com_contratos === 'com',
-                      activeBorder: 'border-emerald-500 bg-emerald-50/50 dark:border-emerald-400 dark:bg-emerald-950/30',
+                      activeBorder:
+                        'border-emerald-500 bg-emerald-50/50 dark:border-emerald-400 dark:bg-emerald-950/30',
                       onClick: () =>
                         toggleFilter('com_contratos', 'com', { ordenar: 'contratos_desc' }),
                     },
@@ -938,17 +852,9 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                       total: totalMunicipiosRj,
                       color: 'bg-sky-500',
                       active: hasMunicipioFilter,
-                      activeBorder: 'border-sky-500 bg-sky-50/50 dark:border-sky-400 dark:bg-sky-950/30',
+                      activeBorder:
+                        'border-sky-500 bg-sky-50/50 dark:border-sky-400 dark:bg-sky-950/30',
                       onClick: () => setActiveTab('municipios'),
-                    },
-                    {
-                      label: 'Empresas com histórico no chat',
-                      value: kpis?.empresas_com_chat ?? 0,
-                      total: totalEmpresas,
-                      color: 'bg-purple-500',
-                      active: filters.com_chat === 'com',
-                      activeBorder: 'border-purple-500 bg-purple-50/50 dark:border-purple-400 dark:bg-purple-950/30',
-                      onClick: () => toggleFilter('com_chat', 'com', { ordenar: 'chats_desc' }),
                     },
                   ].map((meter) => {
                     const p = pct(meter.value, meter.total);
@@ -986,7 +892,7 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                   })}
                 </div>
               </div>
-            ) : activeTab === 'municipios' ? (
+            ) : (
               <div className="space-y-3 animate-troca-setor">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -1039,237 +945,6 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                       </button>
                     );
                   })}
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 animate-troca-setor">
-                {/* Distribuição por Setor + Fases de Conclusão (todos cards clicáveis) */}
-                <div className="space-y-4 lg:col-span-5">
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <div>
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                          Atendimentos por Setor SEIOP
-                        </h3>
-                        <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                          Clique em um setor para filtrar empresas atendidas por ele
-                        </p>
-                      </div>
-                      {filters.setor_chat && filters.setor_chat !== 'todos' && (
-                        <button
-                          type="button"
-                          onClick={() => onPatchFilters({ setor_chat: 'todos' })}
-                          className="rounded-lg bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92] hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-300 cursor-pointer"
-                        >
-                          Limpar ×
-                        </button>
-                      )}
-                    </div>
-                    <div className="space-y-2">
-                      {(dashboard?.historico.por_setor ?? []).map((item) => {
-                        const style = getSectorStyle(item.setor);
-                        const w = pct(item.total, Math.max(1, chatsTotal));
-                        const isSelected = filters.setor_chat === item.setor;
-                        return (
-                          <button
-                            key={item.setor}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() =>
-                              toggleFilter('setor_chat', item.setor, { ordenar: 'chats_desc' })
-                            }
-                            className={`block w-full rounded-lg border px-2.5 py-2 text-left transition cursor-pointer ${
-                              isSelected
-                                ? 'border-[#005a92] bg-sky-50 ring-1 ring-[#005a92]/30 dark:border-sky-400 dark:bg-sky-950/60'
-                                : 'border-transparent bg-white/70 hover:border-slate-200 hover:bg-white dark:bg-gray-900/50 dark:hover:border-gray-700'
-                            }`}
-                          >
-                            <div className="mb-1 flex items-center justify-between text-[11px]">
-                              <span className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200">
-                                {isSelected ? (
-                                  <i className="bi bi-check-circle-fill text-[10px] text-[#005a92] dark:text-sky-400" />
-                                ) : (
-                                  <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
-                                )}
-                                {item.label}
-                              </span>
-                              <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                                <strong>{item.total}</strong> ({item.ativos} ativos ·{' '}
-                                {item.concluidos} concl.)
-                              </span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-gray-700">
-                              <div
-                                className={`h-full rounded-full ${style.dotColor}`}
-                                style={{ width: `${Math.max(item.total > 0 ? 6 : 0, w)}%` }}
-                              />
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                    <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <div>
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                          Fases de Conclusão dos Chats
-                        </h3>
-                        <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                          Clique para filtrar empresas por status de encerramento
-                        </p>
-                      </div>
-                      {filters.conclusao_chat && filters.conclusao_chat !== 'todos' && (
-                        <button
-                          type="button"
-                          onClick={() => onPatchFilters({ conclusao_chat: 'todos' })}
-                          className="rounded-lg bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92] hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-300 cursor-pointer"
-                        >
-                          Limpar ×
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {(dashboard?.historico.por_conclusao ?? []).map((c) => {
-                        const cs = getConclusionStatusStyle(c.key);
-                        const isSelected = filters.conclusao_chat === c.key;
-                        return (
-                          <button
-                            key={c.key}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() =>
-                              toggleFilter('conclusao_chat', c.key, { ordenar: 'chats_desc' })
-                            }
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition hover:opacity-90 cursor-pointer ${
-                              cs.badgeClass
-                            } ${isSelected ? 'ring-2 ring-[#005a92] ring-offset-1 dark:ring-sky-400 dark:ring-offset-gray-900' : ''}`}
-                          >
-                            <i className={`bi ${isSelected ? 'bi-check-circle-fill' : cs.icon}`} />
-                            <span>{cs.shortLabel}:</span>
-                            <span className="font-mono">{c.total}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Linha do Tempo — Interações Recentes */}
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40 lg:col-span-7">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                      Histórico Recente de Atendimentos
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => toggleFilter('com_chat', 'com', { ordenar: 'chats_desc' })}
-                      className="text-[11px] font-bold text-[#005a92] hover:underline dark:text-sky-400 cursor-pointer"
-                    >
-                      {filters.com_chat === 'com'
-                        ? 'Mostrando empresas com chat ✓'
-                        : 'Filtrar empresas com chat'}
-                    </button>
-                  </div>
-
-                  {(dashboard?.historico.recentes ?? []).length === 0 ? (
-                    <div className="py-10 text-center text-xs text-slate-400">
-                      Nenhum atendimento registrado no chat até o momento.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {(dashboard?.historico.recentes ?? []).map((rec) => {
-                        const sec = getSectorStyle(rec.current_sector);
-                        const closedStyle =
-                          rec.status === 'concluido'
-                            ? getConclusionStatusStyle(rec.conclusion_status)
-                            : null;
-                        const isFilteredHere =
-                          search.trim().toLowerCase() === rec.title.trim().toLowerCase();
-                        return (
-                          <div
-                            key={rec.id}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => onOpenConversation?.(rec.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                onOpenConversation?.(rec.id);
-                              }
-                            }}
-                            className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-left transition hover:border-[#005a92]/40 hover:shadow-2xs dark:border-gray-700 dark:bg-gray-900/60 cursor-pointer"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                  {rec.title}
-                                </span>
-                                {rec.protocol && (
-                                  <span className="font-mono text-[10px] text-slate-400">
-                                    {rec.protocol}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold ${sec.badgeClass}`}
-                                >
-                                  <span className={`h-1.5 w-1.5 rounded-full ${sec.dotColor}`} />
-                                  {sec.sigla}
-                                </span>
-                                {closedStyle ? (
-                                  <span
-                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold ${closedStyle.badgeClass}`}
-                                  >
-                                    <i className={`bi ${closedStyle.icon}`} />
-                                    {closedStyle.shortLabel}
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                                    Em andamento
-                                  </span>
-                                )}
-                                <span className="text-[10px] text-slate-400">
-                                  {rec.messages_count} msg(s)
-                                </span>
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSearchCompany(isFilteredHere ? '' : rec.title);
-                                }}
-                                title={
-                                  isFilteredHere
-                                    ? 'Remover filtro desta empresa'
-                                    : `Filtrar diretório por ${rec.title}`
-                                }
-                                className={`flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] transition cursor-pointer ${
-                                  isFilteredHere
-                                    ? 'border-[#005a92] bg-[#005a92] text-white'
-                                    : 'border-slate-200 text-slate-500 hover:border-[#005a92]/40 hover:text-[#005a92] dark:border-gray-700 dark:text-slate-400 dark:hover:text-sky-300'
-                                }`}
-                              >
-                                <i className="bi bi-funnel-fill" />
-                              </button>
-                              <div className="text-right">
-                                <span className="block font-mono text-[10px] text-slate-400">
-                                  {rec.updated_at_formatted}
-                                </span>
-                                <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-bold text-[#005a92] dark:text-sky-400">
-                                  Abrir <i className="bi bi-arrow-right" />
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               </div>
             )}

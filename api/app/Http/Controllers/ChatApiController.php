@@ -176,6 +176,130 @@ class ChatApiController extends Controller
     }
 
     /**
+     * Painel analítico do Histórico de Chats na aba de Atendimento,
+     * respeitando rigorosamente o isolamento de empresa e setor do usuário autenticado.
+     */
+    public function chatHistoryAnalytics(Request $request): JsonResponse
+    {
+        $ctx = $this->accessService->resolve($request);
+        if (!$ctx->authenticated) {
+            return $this->unauthorizedResponse();
+        }
+
+        $scoped = $ctx->applyConversationScope(
+            Conversation::withCount('messages')
+                ->with([
+                    'messages' => fn ($q) => $q->select('id', 'conversation_id', 'user_id')->orderByDesc('id'),
+                    'participants:id,conversation_id,user_id,last_read_message_id',
+                ])
+                ->latest('updated_at')
+        )->get();
+
+        $total = $scoped->count();
+        $concluidos = 0;
+        $ativos = 0;
+        $aguardando = 0;
+        $naoLidas = 0;
+        $empresasSet = [];
+
+        $items = [];
+        foreach ($scoped as $c) {
+            $isClosed = $c->status === 'concluido';
+            $awaiting = $this->isAwaitingReply($c);
+            $unread = $this->computeUnreadCount($c, $ctx);
+
+            if ($isClosed) {
+                $concluidos++;
+            } else {
+                $ativos++;
+            }
+            if ($awaiting) {
+                $aguardando++;
+            }
+            if ($unread > 0) {
+                $naoLidas++;
+            }
+            if ($c->gio_empresa_id !== null) {
+                $empresasSet[(int) $c->gio_empresa_id] = true;
+            } elseif ($c->title) {
+                $empresasSet[mb_strtolower(trim((string) $c->title))] = true;
+            }
+
+            if (count($items) < 60) {
+                $items[] = [
+                    'id' => (int) $c->id,
+                    'protocol' => $c->protocol,
+                    'title' => (string) $c->title,
+                    'subtitle' => $c->subtitle,
+                    'municipio' => $c->municipio,
+                    'processo_sei' => $c->processo_sei,
+                    'gio_empresa_id' => $c->gio_empresa_id ? (int) $c->gio_empresa_id : null,
+                    'current_sector' => (string) ($c->current_sector ?: 'subfisco'),
+                    'status' => (string) ($c->status ?: 'triagem_subfisco'),
+                    'conclusion_status' => $isClosed ? ($c->conclusion_status ?: 'concluido_sucesso') : null,
+                    'awaiting_reply' => $awaiting,
+                    'unread_count' => $unread,
+                    'messages_count' => (int) ($c->messages_count ?? 0),
+                    'updated_at_formatted' => $c->updated_at?->format('d/m/Y H:i'),
+                    'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
+                ];
+            }
+        }
+
+        $sectorLabels = [
+            'subfisco' => 'SUBFISCO',
+            'financas' => 'Finanças',
+            'projetos' => 'Projetos',
+            'juridico' => 'Jurídico',
+            'protocolo' => 'Protocolo',
+        ];
+        $visibleSectors = (!$ctx->canViewAllConversations() && !$ctx->isEmpresa())
+            ? array_intersect_key($sectorLabels, array_flip($ctx->allowedSectors))
+            : $sectorLabels;
+
+        $porSetor = [];
+        foreach ($visibleSectors as $sKey => $sLabel) {
+            $subset = $scoped->filter(fn (Conversation $c) => ($c->current_sector ?: 'subfisco') === $sKey);
+            $cCount = $subset->where('status', 'concluido')->count();
+            $porSetor[] = [
+                'setor' => $sKey,
+                'label' => $sLabel,
+                'total' => $subset->count(),
+                'ativos' => $subset->count() - $cCount,
+                'concluidos' => $cCount,
+            ];
+        }
+
+        $concluidasList = $scoped->where('status', 'concluido');
+        $porConclusao = [];
+        foreach (self::CONCLUSION_STATUSES as $cKey => $meta) {
+            $cnt = $concluidasList->filter(function (Conversation $c) use ($cKey): bool {
+                $val = $c->conclusion_status ?: 'concluido_sucesso';
+                return $val === $cKey;
+            })->count();
+            $porConclusao[] = [
+                'key' => $cKey,
+                'label' => $meta['label'],
+                'total' => $cnt,
+            ];
+        }
+
+        return response()->json([
+            'kpis' => [
+                'total' => $total,
+                'ativos' => $ativos,
+                'aguardando' => $aguardando,
+                'nao_lidas' => $naoLidas,
+                'concluidos' => $concluidos,
+                'empresas_distintas' => count($empresasSet),
+            ],
+            'por_setor' => $porSetor,
+            'por_conclusao' => $porConclusao,
+            'recentes' => $items,
+        ]);
+    }
+
+    /**
      * Retorna detalhes e mensagens de um atendimento somente se o usuário tiver acesso a ele.
      */
     public function show(Request $request, int $id): JsonResponse

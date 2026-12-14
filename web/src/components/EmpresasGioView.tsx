@@ -2,9 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { chatApi } from '@/api/chatApi';
 import { EmpresasDashboard } from '@/components/EmpresasDashboard';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
-import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getFaseStyle } from '@/constants/fases';
-import { getSectorStyle } from '@/constants/sectors';
 import type {
   GioCompaniesDashboard,
   GioCompany,
@@ -16,7 +14,6 @@ import type {
 interface EmpresasGioViewProps {
   stats: GioStats | null;
   onStartChat: (payload: PreselectedCompanyPayload) => void;
-  onOpenConversation?: (conversationId: number) => void;
 }
 
 const DEFAULT_FILTERS: GioCompanyFilters = {
@@ -24,9 +21,6 @@ const DEFAULT_FILTERS: GioCompanyFilters = {
   fase: 'todos',
   com_obras: 'todos',
   com_contratos: 'todos',
-  com_chat: 'todos',
-  setor_chat: 'todos',
-  conclusao_chat: 'todos',
   ordenar: 'obras_desc',
 };
 
@@ -42,18 +36,9 @@ const CONTRATOS_OPTIONS: SelectOption[] = [
   { value: 'sem', label: 'Sem contratos registrados', icon: 'bi-dash-circle' },
 ];
 
-const CHAT_OPTIONS: SelectOption[] = [
-  { value: 'todos', label: 'Histórico Chat: Todos', icon: 'bi-chat-dots' },
-  { value: 'com', label: 'Com histórico no chat', icon: 'bi-chat-left-text' },
-  { value: 'ativos', label: 'Com chat em andamento', icon: 'bi-activity' },
-  { value: 'concluidos', label: 'Com chat concluído', icon: 'bi-check-circle' },
-  { value: 'sem', label: 'Sem atendimento no chat', icon: 'bi-chat-square' },
-];
-
 const SORT_OPTIONS: SelectOption[] = [
   { value: 'obras_desc', label: 'Ordenar: Mais obras', icon: 'bi-sort-down' },
   { value: 'contratos_desc', label: 'Ordenar: Mais contratos', icon: 'bi-file-earmark-check' },
-  { value: 'chats_desc', label: 'Ordenar: Mais atendimentos', icon: 'bi-chat-dots' },
   { value: 'valor_desc', label: 'Ordenar: Maior valor estimado', icon: 'bi-cash-stack' },
   { value: 'nome_asc', label: 'Ordenar: Razão Social (A–Z)', icon: 'bi-sort-alpha-down' },
 ];
@@ -73,11 +58,7 @@ function formatCompactMoney(val?: number): string | null {
   });
 }
 
-export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
-  stats,
-  onStartChat,
-  onOpenConversation,
-}) => {
+export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({ stats, onStartChat }) => {
   const directoryRef = useRef<HTMLDivElement | null>(null);
 
   const [search, setSearch] = useState('');
@@ -245,41 +226,12 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
         onRemove: () => handlePatchFilters({ municipio: 'todos' }),
       });
     }
-    if (filters.com_chat && filters.com_chat !== 'todos') {
-      const chatLabels: Record<string, string> = {
-        com: 'Histórico: Com chat',
-        ativos: 'Histórico: Chat ativo',
-        concluidos: 'Histórico: Chat concluído',
-        sem: 'Histórico: Sem chat',
-      };
-      chips.push({
-        key: 'com_chat',
-        label: chatLabels[filters.com_chat] ?? 'Histórico',
-        onRemove: () => handlePatchFilters({ com_chat: 'todos' }),
-      });
-    }
-    if (filters.setor_chat && filters.setor_chat !== 'todos') {
-      const sec = getSectorStyle(filters.setor_chat);
-      chips.push({
-        key: 'setor_chat',
-        label: `Setor Chat: ${sec.sigla}`,
-        onRemove: () => handlePatchFilters({ setor_chat: 'todos' }),
-      });
-    }
-    if (filters.conclusao_chat && filters.conclusao_chat !== 'todos') {
-      const cs = getConclusionStatusStyle(filters.conclusao_chat);
-      chips.push({
-        key: 'conclusao_chat',
-        label: `Conclusão Chat: ${cs.shortLabel}`,
-        onRemove: () => handlePatchFilters({ conclusao_chat: 'todos' }),
-      });
-    }
     return chips;
   }, [debounced, filters, handlePatchFilters]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 animate-[surgir_0.35s_ease-out_both]">
-      {/* Dashboard Interativo + 5 KPIs clicáveis */}
+      {/* Dashboard Interativo + 4 KPIs clicáveis */}
       <EmpresasDashboard
         dashboard={dashboard}
         fallbackStats={stats}
@@ -292,7 +244,6 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
         onSearchCompany={handleSearchFromDashboard}
         onJumpToResults={handleJumpToResults}
         onStartChat={onStartChat}
-        onOpenConversation={onOpenConversation}
       />
 
       {/* Diretório com Filtros por Tópico e Clique Direto nos Cards */}
@@ -309,8 +260,8 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Clique direto em qualquer <strong>card</strong> ou indicador (<strong>obras</strong>,{' '}
-              <strong>contratos</strong>, <strong>chats</strong>, <strong>fase</strong>,{' '}
-              <strong>município</strong>) para filtrar instantaneamente.
+              <strong>contratos</strong>, <strong>fase</strong>, <strong>município</strong>) para
+              filtrar instantaneamente.
             </p>
           </div>
 
@@ -340,7 +291,7 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
         </div>
 
         {/* Barra de Filtros por Tópico */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           <SelectGio
             value={filters.com_obras ?? 'todos'}
             onChange={(val) =>
@@ -371,15 +322,6 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
             onChange={(val) => handlePatchFilters({ municipio: val })}
             options={municipioOptions}
             ariaLabel="Filtrar por município RJ"
-          />
-
-          <SelectGio
-            value={filters.com_chat ?? 'todos'}
-            onChange={(val) =>
-              handlePatchFilters({ com_chat: val as GioCompanyFilters['com_chat'] })
-            }
-            options={CHAT_OPTIONS}
-            ariaLabel="Filtrar por histórico no chat"
           />
 
           <SelectGio
@@ -459,7 +401,6 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
                 const obrasActive = filters.com_obras === obrasTarget;
                 const contratosTarget = emp.total_contratos > 0 ? 'com' : 'sem';
                 const contratosActive = filters.com_contratos === contratosTarget;
-                const chatActive = filters.com_chat === 'com';
                 const valorSortActive = filters.ordenar === 'valor_desc';
 
                 return (
@@ -548,27 +489,6 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({
                             {emp.total_contratos}{' '}
                             {emp.total_contratos === 1 ? 'contrato' : 'contratos'}
                           </button>
-
-                          {emp.atendimentos_count > 0 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleTopicFilter('com_chat', 'com', {
-                                  ordenar: 'chats_desc',
-                                });
-                              }}
-                              title="Filtrar empresas com histórico de atendimentos no chat"
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                                chatActive
-                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                  : 'bg-purple-100 text-purple-800 hover:bg-purple-200 dark:bg-purple-950/70 dark:text-purple-300 dark:hover:bg-purple-900/70'
-                              }`}
-                            >
-                              {emp.atendimentos_count} chat
-                              {emp.atendimentos_count > 1 ? 's' : ''}
-                            </button>
-                          )}
                         </div>
                       </div>
 

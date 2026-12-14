@@ -18,6 +18,7 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('chat')->group(function () {
         Route::get('/bootstrap', [ChatApiController::class, 'bootstrap'])->name('api.chat.bootstrap');
+        Route::get('/history-analytics', [ChatApiController::class, 'chatHistoryAnalytics'])->name('api.chat.history-analytics');
         Route::get('/conversations', [ChatApiController::class, 'index'])->name('api.chat.index');
         Route::get('/conversations/{id}', [ChatApiController::class, 'show'])->name('api.chat.show');
         Route::post('/company-intake', [ChatApiController::class, 'companyIntake'])->name('api.chat.intake');

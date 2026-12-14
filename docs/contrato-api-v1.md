@@ -51,6 +51,12 @@ Lista conversas filtradas pelo escopo do usuário autenticado.
 - **Sucesso:** `200 OK` → `{ "conversations": [...], "counts": {...} }`
 - **Falha:** `401 Unauthorized`
 
+### 1.2.1 `GET /api/v1/chat/history-analytics`
+Retorna os indicadores e a linha do tempo do painel **Histórico de Chats** (dentro da aba de Atendimento), aplicando estritamente o isolamento de empresa e setor do usuário autenticado (`applyConversationScope`).
+
+- **Sucesso:** `200 OK` → `{ "kpis": { "total", "ativos", "aguardando", "nao_lidas", "concluidos", "empresas_distintas" }, "por_setor": [...], "por_conclusao": [...], "recentes": [...] }`
+- **Falha:** `401 Unauthorized`
+
 ### 1.3 `GET /api/v1/chat/conversations/{id}`
 Retorna detalhes de uma conversa e todas as suas mensagens (em ordem cronológica) com anexos.
 

@@ -310,6 +310,48 @@ export interface GioCompaniesDashboard {
   };
 }
 
+export interface ChatHistoryItem {
+  id: number;
+  protocol: string | null;
+  title: string;
+  subtitle: string | null;
+  municipio: string | null;
+  processo_sei: string | null;
+  gio_empresa_id: number | null;
+  current_sector: SectorKey;
+  status: string;
+  conclusion_status: ConclusionStatusKey | null;
+  awaiting_reply: boolean;
+  unread_count: number;
+  messages_count: number;
+  updated_at_formatted: string | null;
+  created_at_formatted: string | null;
+}
+
+export interface ChatHistoryAnalytics {
+  kpis: {
+    total: number;
+    ativos: number;
+    aguardando: number;
+    nao_lidas: number;
+    concluidos: number;
+    empresas_distintas: number;
+  };
+  por_setor: Array<{
+    setor: SectorKey;
+    label: string;
+    total: number;
+    ativos: number;
+    concluidos: number;
+  }>;
+  por_conclusao: Array<{
+    key: ConclusionStatusKey;
+    label: string;
+    total: number;
+  }>;
+  recentes: ChatHistoryItem[];
+}
+
 export interface GioProject {
   id_obra: number;
   titulo: string;
