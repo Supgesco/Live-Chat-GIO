@@ -1564,6 +1564,24 @@ class ChatOnlineFlowTest extends TestCase
         $this->assertNotContains(75, $idsSemChat);
         $this->assertNotContains(52, $idsSemChat);
 
+        // 3.1 Filtros por clique direto nos cards de Setor SEIOP e Fase de Conclusão do Chat
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?setor_chat=financas&per_page=50')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_empresa', 52);
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?conclusao_chat=concluido_sucesso&per_page=50')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_empresa', 52);
+
+        $this->withHeaders($headersAdmin)
+            ->getJson('/api/v1/gio/companies?conclusao_chat=semi_concluido&per_page=50')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'data');
+
         // 4. Filtros combinados por Projetos/Obras, Contratos e Ordenação alfabética
         $obrasContratos = $this->withHeaders($headersAdmin)
             ->getJson('/api/v1/gio/companies?com_obras=com&com_contratos=com&ordenar=nome_asc&per_page=15');

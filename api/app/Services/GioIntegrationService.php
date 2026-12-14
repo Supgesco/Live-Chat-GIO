@@ -348,6 +348,8 @@ class GioIntegrationService
         $comObras = trim((string) ($filters['com_obras'] ?? 'todos'));
         $comContratos = trim((string) ($filters['com_contratos'] ?? 'todos'));
         $comChat = trim((string) ($filters['com_chat'] ?? 'todos'));
+        $setorChat = mb_strtolower(trim((string) ($filters['setor_chat'] ?? 'todos')));
+        $conclusaoChat = mb_strtolower(trim((string) ($filters['conclusao_chat'] ?? 'todos')));
         $ordenar = trim((string) ($filters['ordenar'] ?? 'obras_desc'));
 
         $db = $this->checkDatabaseStatus();
@@ -363,28 +365,39 @@ class GioIntegrationService
         }
 
         try {
-            // Contadores locais de atendimentos por empresa (ativos, concluídos e última interação)
+            // Contadores locais de atendimentos por empresa (ativos, concluídos, setores e fases de conclusão)
             $chatRows = Conversation::query()
                 ->whereNotNull('gio_empresa_id')
-                ->select([
-                    'gio_empresa_id',
-                    DB::raw('COUNT(*) as total'),
-                    DB::raw("SUM(CASE WHEN status = 'concluido' THEN 1 ELSE 0 END) as concluidos"),
-                    DB::raw("SUM(CASE WHEN status IS NULL OR status != 'concluido' THEN 1 ELSE 0 END) as ativos"),
-                    DB::raw('MAX(updated_at) as last_chat_at'),
-                ])
-                ->groupBy('gio_empresa_id')
-                ->get();
+                ->get(['gio_empresa_id', 'status', 'current_sector', 'conclusion_status', 'updated_at']);
 
             $chatMetaById = [];
             foreach ($chatRows as $cr) {
                 $cid = (int) $cr->gio_empresa_id;
-                $chatMetaById[$cid] = [
-                    'total' => (int) $cr->total,
-                    'ativos' => (int) $cr->ativos,
-                    'concluidos' => (int) $cr->concluidos,
-                    'last_chat_at' => $cr->last_chat_at ? (string) $cr->last_chat_at : null,
-                ];
+                if (!isset($chatMetaById[$cid])) {
+                    $chatMetaById[$cid] = [
+                        'total' => 0,
+                        'ativos' => 0,
+                        'concluidos' => 0,
+                        'last_chat_at' => null,
+                        'setores' => [],
+                        'conclusoes' => [],
+                    ];
+                }
+                $chatMetaById[$cid]['total']++;
+                $isClosed = $cr->status === 'concluido';
+                if ($isClosed) {
+                    $chatMetaById[$cid]['concluidos']++;
+                    $cKey = mb_strtolower(trim((string) ($cr->conclusion_status ?: 'concluido_sucesso')));
+                    $chatMetaById[$cid]['conclusoes'][$cKey] = true;
+                } else {
+                    $chatMetaById[$cid]['ativos']++;
+                }
+                $sKey = mb_strtolower(trim((string) ($cr->current_sector ?: 'subfisco')));
+                $chatMetaById[$cid]['setores'][$sKey] = true;
+                $ts = $cr->updated_at ? (string) $cr->updated_at : null;
+                if ($ts !== null && ($chatMetaById[$cid]['last_chat_at'] === null || $ts > $chatMetaById[$cid]['last_chat_at'])) {
+                    $chatMetaById[$cid]['last_chat_at'] = $ts;
+                }
             }
 
             $rows = DB::connection('gio')
@@ -429,6 +442,8 @@ class GioIntegrationService
                     'ativos' => 0,
                     'concluidos' => 0,
                     'last_chat_at' => null,
+                    'setores' => [],
+                    'conclusoes' => [],
                 ];
 
                 return [
@@ -447,6 +462,8 @@ class GioIntegrationService
                     'atendimentos_ativos' => $chatMeta['ativos'],
                     'atendimentos_concluidos' => $chatMeta['concluidos'],
                     'ultimo_atendimento_at' => $chatMeta['last_chat_at'],
+                    'setores_chat' => array_keys($chatMeta['setores']),
+                    'conclusoes_chat' => array_keys($chatMeta['conclusoes']),
                 ];
             });
 
@@ -458,7 +475,9 @@ class GioIntegrationService
                 $faseLower,
                 $comObras,
                 $comContratos,
-                $comChat
+                $comChat,
+                $setorChat,
+                $conclusaoChat
             ): bool {
                 if ($searchLower !== '') {
                     $nameMatch = str_contains(mb_strtolower($emp['nome_empresa']), $searchLower);
@@ -528,6 +547,18 @@ class GioIntegrationService
                 }
                 if ($comChat === 'sem' && $emp['atendimentos_count'] > 0) {
                     return false;
+                }
+
+                if ($setorChat !== '' && $setorChat !== 'todos') {
+                    if (!in_array($setorChat, $emp['setores_chat'] ?? [], true)) {
+                        return false;
+                    }
+                }
+
+                if ($conclusaoChat !== '' && $conclusaoChat !== 'todos') {
+                    if (!in_array($conclusaoChat, $emp['conclusoes_chat'] ?? [], true)) {
+                        return false;
+                    }
                 }
 
                 return true;

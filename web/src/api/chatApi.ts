@@ -388,6 +388,10 @@ export const chatApi = {
       params.com_contratos = filters.com_contratos;
     }
     if (filters.com_chat && filters.com_chat !== 'todos') params.com_chat = filters.com_chat;
+    if (filters.setor_chat && filters.setor_chat !== 'todos') params.setor_chat = filters.setor_chat;
+    if (filters.conclusao_chat && filters.conclusao_chat !== 'todos') {
+      params.conclusao_chat = filters.conclusao_chat;
+    }
     if (filters.ordenar) params.ordenar = filters.ordenar;
 
     const { data } = await http.get<PaginatedResponse<GioCompany>>('/gio/companies', {

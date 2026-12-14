@@ -1002,6 +1002,8 @@ class ChatApiController extends Controller
             'com_obras' => (string) $request->query('com_obras', 'todos'),
             'com_contratos' => (string) $request->query('com_contratos', 'todos'),
             'com_chat' => (string) $request->query('com_chat', 'todos'),
+            'setor_chat' => (string) $request->query('setor_chat', 'todos'),
+            'conclusao_chat' => (string) $request->query('conclusao_chat', 'todos'),
             'ordenar' => (string) $request->query('ordenar', 'obras_desc'),
         ];
 

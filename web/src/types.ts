@@ -224,6 +224,8 @@ export interface GioCompany {
   atendimentos_ativos?: number;
   atendimentos_concluidos?: number;
   ultimo_atendimento_at?: string | null;
+  setores_chat?: SectorKey[];
+  conclusoes_chat?: ConclusionStatusKey[];
 }
 
 export interface GioCompanyFilters {
@@ -232,6 +234,8 @@ export interface GioCompanyFilters {
   com_obras?: 'todos' | 'com' | 'sem';
   com_contratos?: 'todos' | 'com' | 'sem';
   com_chat?: 'todos' | 'com' | 'ativos' | 'concluidos' | 'sem';
+  setor_chat?: 'todos' | SectorKey;
+  conclusao_chat?: 'todos' | ConclusionStatusKey;
   ordenar?: 'obras_desc' | 'contratos_desc' | 'chats_desc' | 'valor_desc' | 'nome_asc';
 }
 
