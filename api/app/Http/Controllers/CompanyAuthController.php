@@ -11,6 +11,7 @@ use App\Models\CompanySession;
 use App\Services\ContentModerationService;
 use App\Services\GioAccessService;
 use App\Services\GioIntegrationService;
+use Closure;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class CompanyAuthController extends Controller
     public const FIRST_ACCESS_TOKEN_TTL_MINUTES = 15;
     public const FIRST_ACCESS_MAX_ATTEMPTS = 5;
     public const FIRST_ACCESS_RESEND_COOLDOWN_SECONDS = 60;
+    public const PASSWORD_POLICY_MESSAGE = 'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula e 1 número.';
 
     public function __construct(
         protected GioIntegrationService $gioService,
@@ -42,8 +44,11 @@ class CompanyAuthController extends Controller
     {
         $validated = $request->validate([
             'identifier' => 'required|string|max:190',
-            'password' => 'required|string|min:4|max:120',
+            'password' => 'required|string|max:120',
             'remember' => 'nullable|boolean',
+        ], [
+            'identifier.required' => 'Informe o CNPJ ou e-mail corporativo.',
+            'password.required' => 'Informe sua senha.',
         ]);
 
         $rawIdentifier = trim((string) $validated['identifier']);
@@ -242,10 +247,27 @@ class CompanyAuthController extends Controller
             'email' => 'required|email|max:190',
             'token' => 'required|string|max:16',
             'contact_name' => 'nullable|string|max:150',
-            'password' => 'required|string|min:6|max:100|confirmed',
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'max:100',
+                'confirmed',
+                static function (string $attribute, mixed $value, Closure $fail): void {
+                    $pwd = (string) $value;
+                    $hasUpper = preg_match('/\p{Lu}/u', $pwd) === 1;
+                    $hasLower = preg_match('/\p{Ll}/u', $pwd) === 1;
+                    $hasDigit = preg_match('/\d/', $pwd) === 1;
+
+                    if (!$hasUpper || !$hasLower || !$hasDigit) {
+                        $fail(self::PASSWORD_POLICY_MESSAGE);
+                    }
+                },
+            ],
         ], [
             'token.required' => "Informe o código de validação enviado por {$supportEmail}.",
-            'password.min' => 'A senha deve conter pelo menos 6 caracteres.',
+            'password.required' => 'Informe uma senha.',
+            'password.min' => self::PASSWORD_POLICY_MESSAGE,
             'password.confirmed' => 'A confirmação de senha não confere.',
             'email.email' => 'Informe um endereço de e-mail corporativo válido.',
         ]);

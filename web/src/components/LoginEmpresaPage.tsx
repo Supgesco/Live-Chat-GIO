@@ -52,6 +52,32 @@ const INDICADORES = [
   'Sigilo Contratual',
 ];
 
+const PASSWORD_POLICY_MESSAGE =
+  'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula e 1 número.';
+
+interface PasswordPolicyCheck {
+  minLength: boolean;
+  hasUppercase: boolean;
+  hasLowercase: boolean;
+  hasNumber: boolean;
+  isValid: boolean;
+}
+
+function evaluatePasswordPolicy(pwd: string): PasswordPolicyCheck {
+  const minLength = pwd.length >= 8;
+  const hasUppercase = /\p{Lu}/u.test(pwd);
+  const hasLowercase = /\p{Ll}/u.test(pwd);
+  const hasNumber = /\d/.test(pwd);
+
+  return {
+    minLength,
+    hasUppercase,
+    hasLowercase,
+    hasNumber,
+    isValid: minLength && hasUppercase && hasLowercase && hasNumber,
+  };
+}
+
 /**
  * Tela de login das empresas contratadas — fiel ao padrão visual oficial do GIO
  * (`LayoutLogin`, `FundoGio`, `SecaoInformacoes`, `SecaoFormulario` e `CampoFormulario`).
@@ -216,6 +242,8 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
     }
   };
 
+  const regPasswordCheck = evaluatePasswordPolicy(regPassword);
+
   const handleCompleteFirstAccessSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
@@ -228,8 +256,8 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       triggerShake();
       return;
     }
-    if (regPassword.length < 6) {
-      setErrorMsg('A senha deve conter no mínimo 6 caracteres.');
+    if (!regPasswordCheck.isValid) {
+      setErrorMsg(PASSWORD_POLICY_MESSAGE);
       triggerShake();
       return;
     }
@@ -842,7 +870,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                                   setRegPassword(e.target.value);
                                   if (errorMsg) setErrorMsg(null);
                                 }}
-                                placeholder="Mín. 6 caracteres"
+                                placeholder="Mín. 8 caracteres"
                                 disabled={loading}
                                 className="gio-input pr-10"
                               />
@@ -886,6 +914,42 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                               className="gio-input"
                             />
                           </div>
+                        </div>
+
+                        {/* Requisitos obrigatórios da senha */}
+                        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-slate-800/50">
+                          <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Requisitos da senha
+                          </p>
+                          <ul className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
+                            {(
+                              [
+                                { ok: regPasswordCheck.minLength, label: 'Mín. 8 caracteres' },
+                                { ok: regPasswordCheck.hasUppercase, label: '1 letra maiúscula' },
+                                { ok: regPasswordCheck.hasLowercase, label: '1 letra minúscula' },
+                                { ok: regPasswordCheck.hasNumber, label: '1 número' },
+                              ] as const
+                            ).map((rule) => (
+                              <li
+                                key={rule.label}
+                                className={`flex items-center gap-1.5 font-medium transition-colors ${
+                                  rule.ok
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                                }`}
+                              >
+                                <i
+                                  className={`bi ${
+                                    rule.ok
+                                      ? 'bi-check-circle-fill text-emerald-600 dark:text-emerald-400'
+                                      : 'bi-circle text-slate-300 dark:text-slate-600'
+                                  } text-[11px]`}
+                                  aria-hidden="true"
+                                />
+                                <span>{rule.label}</span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
 
                         <button

@@ -1382,8 +1382,8 @@ class ChatOnlineFlowTest extends TestCase
         $this->postJson('/api/v1/auth/company/register', [
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
-            'password' => 'segredo123',
-            'password_confirmation' => 'segredo123',
+            'password' => 'Segredo123',
+            'password_confirmation' => 'Segredo123',
         ])->assertStatus(422);
 
         // 2. CNPJ não cadastrado no GIO é rejeitado na etapa 1 e não dispara e-mail (422)
@@ -1421,17 +1421,29 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
             'token' => $wrongCode,
-            'password' => 'segredo123',
-            'password_confirmation' => 'segredo123',
+            'password' => 'Segredo123',
+            'password_confirmation' => 'Segredo123',
         ])->assertStatus(422);
 
-        // 5. Etapa 2: Código válido cria conta local e emite token gioemp_
+        // 4.1. Senhas fora do padrão obrigatório (mín. 8 chars, 1 maiúscula, 1 minúscula, 1 número) são rejeitadas (422) sem invalidar o código
+        foreach (['Abc1234', 'segredo123', 'SEGREDO123', 'SegredoAbc'] as $weakPwd) {
+            $this->postJson('/api/v1/auth/company/first-access/complete', [
+                'cnpj' => '19.304.206/0001-33',
+                'email' => 'contato@marenge.test',
+                'token' => $sentToken,
+                'password' => $weakPwd,
+                'password_confirmation' => $weakPwd,
+            ])->assertStatus(422)
+                ->assertJsonValidationErrors(['password']);
+        }
+
+        // 5. Etapa 2: Código válido + senha forte cria conta local e emite token gioemp_
         $regRes = $this->postJson('/api/v1/auth/company/first-access/complete', [
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
             'token' => $sentToken,
-            'password' => 'segredo123',
-            'password_confirmation' => 'segredo123',
+            'password' => 'Segredo123',
+            'password_confirmation' => 'Segredo123',
         ]);
         $regRes->assertStatus(201);
         $regRes->assertJsonPath('empresa.id_empresa', 75);
@@ -1443,8 +1455,8 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
             'token' => $sentToken,
-            'password' => 'segredo123',
-            'password_confirmation' => 'segredo123',
+            'password' => 'Segredo123',
+            'password_confirmation' => 'Segredo123',
         ])->assertStatus(422);
 
         $this->postJson('/api/v1/auth/company/first-access/request-token', [
@@ -1473,14 +1485,14 @@ class ChatOnlineFlowTest extends TestCase
 
         $loginByCnpj = $this->postJson('/api/v1/auth/company/login', [
             'identifier' => '19.304.206/0001-33',
-            'password' => 'segredo123',
+            'password' => 'Segredo123',
         ]);
         $loginByCnpj->assertStatus(200)
             ->assertJsonPath('empresa.id_empresa', 75);
 
         $loginByEmail = $this->postJson('/api/v1/auth/company/login', [
             'identifier' => 'contato@marenge.test',
-            'password' => 'segredo123',
+            'password' => 'Segredo123',
             'remember' => true,
         ]);
         $loginByEmail->assertStatus(200);
@@ -1832,8 +1844,8 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '11.111.111/0001-11',
             'email' => 'homolog.teste@empresa.test',
             'token' => $sentToken,
-            'password' => 'teste123',
-            'password_confirmation' => 'teste123',
+            'password' => 'Teste1234',
+            'password_confirmation' => 'Teste1234',
         ]);
         $complete->assertStatus(201)
             ->assertJsonPath('empresa.id_empresa', 990001);
