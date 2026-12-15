@@ -13,14 +13,7 @@ import type {
 
 type ActiveHistoryFilter = 'todos' | 'aguardando' | 'nao_lidas';
 type ConcludedHistoryFilter = 'todos' | 'concluidos' | 'excluidos';
-type HistoryKpiMenu =
-  | 'total'
-  | 'aguardando'
-  | 'nao_lidas'
-  | 'concluidos'
-  | 'sucesso'
-  | 'excluidos'
-  | null;
+type HistoryKpiMenu = 'total' | 'aguardando' | 'nao_lidas' | 'concluidos' | 'excluidos' | null;
 
 interface ChatHistoryPanelProps {
   mode: ChatHistoryMode;
@@ -54,7 +47,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const [openMenu, setOpenMenu] = useState<HistoryKpiMenu>(null);
   const kpiGridRef = useRef<HTMLDivElement | null>(null);
 
-  // Reseta filtros locais sempre que alternar entre modo Atendimento Online e Chats Concluídos
   useEffect(() => {
     setActiveFilter('todos');
     setConcludedFilter('todos');
@@ -193,10 +185,9 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const naoLidas = kpis?.nao_lidas ?? counts.nao_lidas;
   const concluidos = kpis?.concluidos ?? counts.concluidos;
   const excluidos = kpis?.excluidos ?? (canViewTrash ? counts.lixeira : 0);
-  const totalInView = isConcludedMode ? (kpis?.total ?? concluidos + excluidos) : (kpis?.total ?? ativos);
-
-  const sucessoCount =
-    (data?.por_conclusao ?? []).find((c) => c.key === 'concluido_sucesso')?.total ?? 0;
+  const totalInView = isConcludedMode
+    ? (kpis?.total ?? concluidos + excluidos)
+    : (kpis?.total ?? ativos);
 
   const hasAnyFilter =
     sectorFilter !== 'todos' ||
@@ -250,9 +241,8 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-4 pt-1 sm:px-0 sm:pb-0 sm:pt-0 animate-[surgir_0.28s_ease-out_both]">
-      {/* Cards KPI com Card Flutuante de Opções */}
+      {/* Cards KPI com Card Flutuante de Opções (ponto único de filtro, sem duplicação) */}
       {!isConcludedMode ? (
-        /* MODO ATENDIMENTO ONLINE — somente atendimentos ativos/gerais (sem concluídos) */
         <div ref={kpiGridRef} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {/* Card 1: Atendimentos em Andamento */}
           <div className="relative">
@@ -299,7 +289,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
                     <i className="bi bi-sliders2 text-[9.5px]" />
-                    Opções de filtro
+                    Filtrar por setor
                   </span>
                 )}
                 <i
@@ -594,14 +584,12 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
           </div>
         </div>
       ) : (
-        /* MODO CHATS CONCLUÍDOS — concluídos, arquivados e excluídos (lixeira) */
+        /* MODO CHATS CONCLUÍDOS — 3 cards sem duplicação (Total+Setor, Concluídos+Fases, Excluídos/Lixeira) */
         <div
           ref={kpiGridRef}
-          className={`grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 ${
-            canViewTrash ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
-          }`}
+          className={`grid grid-cols-1 gap-3 ${canViewTrash ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
         >
-          {/* Card 1: Total Encerrados / Arquivo */}
+          {/* Card 1: Total Encerrados / Arquivo + Setor */}
           <div className="relative">
             <button
               type="button"
@@ -646,7 +634,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
                     <i className="bi bi-sliders2 text-[9.5px]" />
-                    Opções de filtro
+                    Filtrar por setor
                   </span>
                 )}
                 <i
@@ -728,7 +716,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
             )}
           </div>
 
-          {/* Card 2: Chats Concluídos / Arquivados */}
+          {/* Card 2: Chats Concluídos / Arquivados + Fases de Conclusão */}
           <div className="relative">
             <button
               type="button"
@@ -867,99 +855,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
             )}
           </div>
 
-          {/* Card 3: Concluídos com Sucesso */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openMenu === 'sucesso'}
-              aria-haspopup="menu"
-              onClick={() => setOpenMenu((prev) => (prev === 'sucesso' ? null : 'sucesso'))}
-              title="Abrir opções rápidas de resultado de conclusão"
-              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                openMenu === 'sucesso' || conclusionFilter === 'concluido_sucesso'
-                  ? 'ring-2 ring-teal-500/70 bg-teal-50/40 dark:bg-teal-950/20 dark:ring-teal-400/60'
-                  : 'hover:ring-1 hover:ring-teal-400/40'
-              }`}
-              style={{ ['--cor' as string]: '#0d9488' }}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Concluídos c/ Sucesso
-                  </span>
-                  <i className="bi bi-patch-check-fill text-teal-600 dark:text-teal-400" />
-                </div>
-                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                  {sucessoCount.toLocaleString('pt-BR')}
-                </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {pct(sucessoCount, concluidos)}% dos chats concluídos
-                </span>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                {conclusionFilter === 'concluido_sucesso' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    Com sucesso
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-300">
-                    <i className="bi bi-funnel text-[9px]" />
-                    Filtrar resultado
-                  </span>
-                )}
-                <i
-                  className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
-                    openMenu === 'sucesso' ? 'rotate-180 text-teal-600 dark:text-teal-400' : ''
-                  }`}
-                />
-              </div>
-            </button>
-
-            {openMenu === 'sucesso' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[244px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Resultado do Encerramento
-                </div>
-                {(['concluido_sucesso', 'semi_concluido', 'nao_concluido'] as const).map((k) => {
-                  const cs = getConclusionStatusStyle(k);
-                  const count =
-                    (data?.por_conclusao ?? []).find((c) => c.key === k)?.total ?? 0;
-                  const active = conclusionFilter === k;
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        toggleConclusion(k);
-                        setOpenMenu(null);
-                      }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                        active
-                          ? 'bg-teal-50 font-bold text-teal-800 dark:bg-teal-950/50 dark:text-teal-300'
-                          : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${cs.dotClass}`} />
-                        <span>{cs.shortLabel}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        <span>{count}</span>
-                        {active && <i className="bi bi-check-lg text-xs" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Card 4 (Admin): Excluídos / Lixeira */}
+          {/* Card 3 (Admin): Excluídos / Lixeira */}
           {canViewTrash && (
             <div className="relative">
               <button
@@ -1085,54 +981,36 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Coluna Esquerda */}
+            {/* Coluna Esquerda: Resumo Visual Informativo (sem filtros duplicados) */}
             <div className="space-y-4 lg:col-span-5">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                      {isConcludedMode
-                        ? 'Encerrados & Excluídos por Setor'
-                        : 'Atendimentos Ativos por Setor SEIOP'}
-                    </h3>
-                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                      Clique direto em um setor para filtrar o histórico
-                    </p>
-                  </div>
-                  {sectorFilter !== 'todos' && (
-                    <button
-                      type="button"
-                      onClick={() => setSectorFilter('todos')}
-                      className="rounded-lg bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92] hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-300 cursor-pointer"
-                    >
-                      Limpar ×
-                    </button>
-                  )}
+                <div className="mb-3">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    {isConcludedMode
+                      ? 'Distribuição por Setor SEIOP'
+                      : 'Atendimentos Ativos por Setor SEIOP'}
+                  </h3>
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                    Resumo quantitativo por setor (use os cards acima para filtrar)
+                  </p>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {(data?.por_setor ?? []).map((item) => {
                     const style = getSectorStyle(item.setor);
                     const w = pct(item.total, Math.max(1, totalInView));
                     const isSelected = sectorFilter === item.setor;
                     return (
-                      <button
+                      <div
                         key={item.setor}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => toggleSector(item.setor)}
-                        className={`block w-full rounded-lg border px-2.5 py-2 text-left transition cursor-pointer ${
+                        className={`rounded-lg border px-2.5 py-2 ${
                           isSelected
-                            ? 'border-[#005a92] bg-sky-50 ring-1 ring-[#005a92]/30 dark:border-sky-400 dark:bg-sky-950/60'
-                            : 'border-transparent bg-white/80 hover:border-slate-200 hover:bg-white dark:bg-gray-900/60 dark:hover:border-gray-700'
+                            ? 'border-[#005a92]/40 bg-sky-50/60 dark:border-sky-400/40 dark:bg-sky-950/35'
+                            : 'border-transparent bg-white/80 dark:bg-gray-900/60'
                         }`}
                       >
                         <div className="mb-1 flex items-center justify-between text-[11px]">
                           <span className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200">
-                            {isSelected ? (
-                              <i className="bi bi-check-circle-fill text-[10px] text-[#005a92] dark:text-sky-400" />
-                            ) : (
-                              <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
-                            )}
+                            <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
                             {item.label}
                           </span>
                           <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
@@ -1154,90 +1032,40 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                             style={{ width: `${Math.max(item.total > 0 ? 6 : 0, w)}%` }}
                           />
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Fases de Conclusão + Lixeira — exibido SOMENTE na aba Chats Concluídos */}
+              {/* Resumo informativo de Fases de Conclusão (somente na aba Chats Concluídos) */}
               {isConcludedMode && (
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                        Fases de Conclusão & Lixeira
-                      </h3>
-                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                        Clique para filtrar por status de encerramento ou exclusão
-                      </p>
-                    </div>
-                    {(conclusionFilter !== 'todos' || concludedFilter === 'excluidos') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConclusionFilter('todos');
-                          setConcludedFilter('todos');
-                        }}
-                        className="rounded-lg bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-[#005a92] hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-300 cursor-pointer"
-                      >
-                        Limpar ×
-                      </button>
-                    )}
+                  <div className="mb-2.5">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      Resumo por Fase de Conclusão
+                    </h3>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {(data?.por_conclusao ?? []).map((c) => {
                       const cs = getConclusionStatusStyle(c.key);
-                      const isSelected = conclusionFilter === c.key;
                       return (
-                        <button
+                        <span
                           key={c.key}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => toggleConclusion(c.key)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition hover:opacity-90 cursor-pointer ${
-                            cs.badgeClass
-                          } ${
-                            isSelected
-                              ? 'ring-2 ring-[#005a92] ring-offset-1 dark:ring-sky-400 dark:ring-offset-gray-900'
-                              : ''
-                          }`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold ${cs.badgeClass}`}
                         >
-                          <i className={`bi ${isSelected ? 'bi-check-circle-fill' : cs.icon}`} />
+                          <i className={`bi ${cs.icon}`} />
                           <span>{cs.shortLabel}:</span>
                           <span className="font-mono">{c.total}</span>
-                        </button>
+                        </span>
                       );
                     })}
-                    {canViewTrash && (
-                      <button
-                        type="button"
-                        aria-pressed={concludedFilter === 'excluidos'}
-                        onClick={() => {
-                          setConclusionFilter('todos');
-                          setConcludedFilter((prev) => (prev === 'excluidos' ? 'todos' : 'excluidos'));
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10.5px] font-bold text-rose-700 transition hover:opacity-90 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300 cursor-pointer ${
-                          concludedFilter === 'excluidos'
-                            ? 'ring-2 ring-rose-500 ring-offset-1 dark:ring-offset-gray-900'
-                            : ''
-                        }`}
-                      >
-                        <i
-                          className={`bi ${
-                            concludedFilter === 'excluidos' ? 'bi-check-circle-fill' : 'bi-trash3'
-                          }`}
-                        />
-                        <span>Excluídos (Lixeira):</span>
-                        <span className="font-mono">{excluidos}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Coluna Direita: Linha do Tempo Interativa */}
+            {/* Coluna Direita: Linha do Tempo */}
             <div className="flex flex-col rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40 lg:col-span-7">
               <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -1338,17 +1166,10 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                         : null;
 
                     return (
-                      <div
+                      <button
                         key={`${isTrashed ? 'trash' : 'conv'}-${rec.id}`}
-                        role="button"
-                        tabIndex={0}
+                        type="button"
                         onClick={() => onOpenConversation(rec.id, isClosed, isTrashed)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            onOpenConversation(rec.id, isClosed, isTrashed);
-                          }
-                        }}
                         className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-left transition hover:border-[#005a92]/50 hover:shadow-xs dark:border-gray-700 dark:bg-gray-900/70 dark:hover:border-sky-500/50 cursor-pointer"
                       >
                         <div className="min-w-0 flex-1">
@@ -1376,63 +1197,30 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                           )}
 
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleSector(rec.current_sector);
-                              }}
-                              title={`Filtrar histórico pelo setor ${sec.sigla}`}
-                              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold transition hover:opacity-80 cursor-pointer ${sec.badgeClass}`}
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold ${sec.badgeClass}`}
                             >
                               <span className={`h-1.5 w-1.5 rounded-full ${sec.dotColor}`} />
                               {sec.sigla}
-                            </button>
+                            </span>
 
                             {isTrashed ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setConclusionFilter('todos');
-                                  setConcludedFilter((prev) =>
-                                    prev === 'excluidos' ? 'todos' : 'excluidos'
-                                  );
-                                }}
-                                title="Filtrar chats excluídos (Lixeira)"
-                                className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300 cursor-pointer"
-                              >
+                              <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
                                 <i className="bi bi-trash3" />
                                 Excluído / Lixeira
-                              </button>
+                              </span>
                             ) : closedStyle ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleConclusion(rec.conclusion_status ?? 'concluido_sucesso');
-                                }}
-                                title={`Filtrar por ${closedStyle.label}`}
-                                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold transition hover:opacity-80 cursor-pointer ${closedStyle.badgeClass}`}
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold ${closedStyle.badgeClass}`}
                               >
                                 <i className={`bi ${closedStyle.icon}`} />
                                 {closedStyle.shortLabel}
-                              </button>
+                              </span>
                             ) : rec.awaiting_reply ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveFilter((prev) =>
-                                    prev === 'aguardando' ? 'todos' : 'aguardando'
-                                  );
-                                }}
-                                title="Filtrar chats aguardando resposta"
-                                className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300 cursor-pointer"
-                              >
+                              <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-700 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                                 <i className="bi bi-clock" />
                                 Aguardando
-                              </button>
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
                                 Em andamento
@@ -1453,7 +1241,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                             Abrir chat <i className="bi bi-arrow-right" />
                           </span>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chatApi } from '@/api/chatApi';
 import { EmpresasDashboard } from '@/components/EmpresasDashboard';
-import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import { getFaseStyle } from '@/constants/fases';
 import type {
   GioCompaniesDashboard,
@@ -23,25 +22,6 @@ const DEFAULT_FILTERS: GioCompanyFilters = {
   com_contratos: 'todos',
   ordenar: 'obras_desc',
 };
-
-const OBRAS_OPTIONS: SelectOption[] = [
-  { value: 'todos', label: 'Projetos / Obras: Todos', icon: 'bi-cone-striped' },
-  { value: 'com', label: 'Com obras vinculadas', icon: 'bi-check2-circle' },
-  { value: 'sem', label: 'Sem obras cadastradas', icon: 'bi-dash-circle' },
-];
-
-const CONTRATOS_OPTIONS: SelectOption[] = [
-  { value: 'todos', label: 'Contratos: Todos', icon: 'bi-file-earmark-check' },
-  { value: 'com', label: 'Com contratos vinculados', icon: 'bi-check2-circle' },
-  { value: 'sem', label: 'Sem contratos registrados', icon: 'bi-dash-circle' },
-];
-
-const SORT_OPTIONS: SelectOption[] = [
-  { value: 'obras_desc', label: 'Ordenar: Mais obras', icon: 'bi-sort-down' },
-  { value: 'contratos_desc', label: 'Ordenar: Mais contratos', icon: 'bi-file-earmark-check' },
-  { value: 'valor_desc', label: 'Ordenar: Maior valor estimado', icon: 'bi-cash-stack' },
-  { value: 'nome_asc', label: 'Ordenar: Razão Social (A–Z)', icon: 'bi-sort-alpha-down' },
-];
 
 function formatCompactMoney(val?: number): string | null {
   if (!val || val <= 0) return null;
@@ -147,22 +127,6 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({ stats, onStart
     directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
-  const municipioOptions: SelectOption[] = useMemo(() => {
-    const list = dashboard?.filter_options.municipios ?? [];
-    return [
-      { value: 'todos', label: 'Município RJ: Todos', icon: 'bi-geo-alt' },
-      ...list.map((m) => ({ value: m, label: m, icon: 'bi-geo-alt-fill' })),
-    ];
-  }, [dashboard?.filter_options.municipios]);
-
-  const faseOptions: SelectOption[] = useMemo(() => {
-    const list = dashboard?.filter_options.fases ?? [];
-    return [
-      { value: 'todos', label: 'Fase da Obra: Todas', icon: 'bi-flag' },
-      ...list.map((f) => ({ value: f, label: f, icon: 'bi-circle-fill' })),
-    ];
-  }, [dashboard?.filter_options.fases]);
-
   const activeChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
     if (debounced.trim()) {
@@ -237,9 +201,9 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({ stats, onStart
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Filtre por <strong>empresa/CNPJ</strong>, <strong>projetos</strong>,{' '}
-              <strong>contratos</strong>, <strong>fase</strong> ou <strong>município</strong> pelo
-              painel acima ou pelos seletores abaixo.
+              Use os cards de opções acima para filtrar por <strong>projetos</strong>,{' '}
+              <strong>contratos</strong>, <strong>fase</strong> ou <strong>município</strong>, ou
+              pesquise abaixo.
             </p>
           </div>
 
@@ -266,50 +230,6 @@ export const EmpresasGioView: React.FC<EmpresasGioViewProps> = ({ stats, onStart
               </button>
             )}
           </div>
-        </div>
-
-        {/* Barra de Filtros por Tópico */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          <SelectGio
-            value={filters.com_obras ?? 'todos'}
-            onChange={(val) =>
-              handlePatchFilters({ com_obras: val as GioCompanyFilters['com_obras'] })
-            }
-            options={OBRAS_OPTIONS}
-            ariaLabel="Filtrar por projetos e obras"
-          />
-
-          <SelectGio
-            value={filters.com_contratos ?? 'todos'}
-            onChange={(val) =>
-              handlePatchFilters({ com_contratos: val as GioCompanyFilters['com_contratos'] })
-            }
-            options={CONTRATOS_OPTIONS}
-            ariaLabel="Filtrar por contratos vinculados"
-          />
-
-          <SelectGio
-            value={filters.fase ?? 'todos'}
-            onChange={(val) => handlePatchFilters({ fase: val })}
-            options={faseOptions}
-            ariaLabel="Filtrar por fase da obra"
-          />
-
-          <SelectGio
-            value={filters.municipio ?? 'todos'}
-            onChange={(val) => handlePatchFilters({ municipio: val })}
-            options={municipioOptions}
-            ariaLabel="Filtrar por município RJ"
-          />
-
-          <SelectGio
-            value={filters.ordenar ?? 'obras_desc'}
-            onChange={(val) =>
-              handlePatchFilters({ ordenar: val as GioCompanyFilters['ordenar'] })
-            }
-            options={SORT_OPTIONS}
-            ariaLabel="Ordenar empresas"
-          />
         </div>
 
         {/* Chips de filtros ativos */}

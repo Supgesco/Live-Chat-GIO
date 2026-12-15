@@ -715,9 +715,7 @@ export default function App() {
                     ].join(' ')}
                   >
                     <i className="bi bi-clock-history text-xs" />
-                    <span>
-                      {isConcludedView ? 'Histórico de Concluídos' : 'Histórico de Atendimentos'}
-                    </span>
+                    <span>{isConcludedView ? 'Histórico' : 'Histórico de Atendimentos'}</span>
                     <span
                       className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
                         chatSubTab === 'historico'
