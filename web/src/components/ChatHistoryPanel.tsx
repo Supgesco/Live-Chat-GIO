@@ -4,19 +4,22 @@ import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getSectorStyle } from '@/constants/sectors';
 import type {
   ChatHistoryAnalytics,
-  ChatHistoryMode,
   ConclusionStatusKey,
   GioAccessContext,
   SectorCounts,
   SectorKey,
 } from '@/types';
 
-type ActiveHistoryFilter = 'todos' | 'aguardando' | 'nao_lidas';
-type ConcludedHistoryFilter = 'todos' | 'concluidos' | 'excluidos';
-type HistoryKpiMenu = 'total' | 'aguardando' | 'nao_lidas' | 'concluidos' | 'excluidos' | null;
+type HistoryStatusFilter =
+  | 'todos'
+  | 'ativos'
+  | 'aguardando'
+  | 'nao_lidas'
+  | 'concluidos'
+  | 'excluidos';
+type HistoryKpiMenu = 'total' | 'andamento' | 'concluidos' | 'excluidos' | null;
 
 interface ChatHistoryPanelProps {
-  mode: ChatHistoryMode;
   access: GioAccessContext | null;
   counts: SectorCounts;
   onOpenConversation: (conversationId: number, isClosed?: boolean, isTrashed?: boolean) => void;
@@ -28,33 +31,21 @@ function pct(part: number, whole: number): number {
 }
 
 export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
-  mode,
   access,
   counts,
   onOpenConversation,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
   const canViewTrash = access?.permissions.can_view_trash ?? false;
-  const isConcludedMode = mode === 'concluidos';
 
   const [data, setData] = useState<ChatHistoryAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState<ActiveHistoryFilter>('todos');
-  const [concludedFilter, setConcludedFilter] = useState<ConcludedHistoryFilter>('todos');
+  const [statusFilter, setStatusFilter] = useState<HistoryStatusFilter>('todos');
   const [sectorFilter, setSectorFilter] = useState<'todos' | SectorKey>('todos');
   const [conclusionFilter, setConclusionFilter] = useState<'todos' | ConclusionStatusKey>('todos');
   const [query, setQuery] = useState('');
   const [openMenu, setOpenMenu] = useState<HistoryKpiMenu>(null);
   const kpiGridRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    setActiveFilter('todos');
-    setConcludedFilter('todos');
-    setSectorFilter('todos');
-    setConclusionFilter('todos');
-    setQuery('');
-    setOpenMenu(null);
-  }, [mode]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -79,7 +70,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
     const load = async () => {
       setLoading(true);
       try {
-        const res = await chatApi.getChatHistoryAnalytics(mode);
+        const res = await chatApi.getChatHistoryAnalytics('todos');
         if (active) setData(res);
       } catch {
         if (active) setData(null);
@@ -92,7 +83,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
       active = false;
     };
   }, [
-    mode,
     access?.profile,
     access?.empresa?.id_empresa,
     counts.todos,
@@ -103,8 +93,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   ]);
 
   const clearAll = () => {
-    setActiveFilter('todos');
-    setConcludedFilter('todos');
+    setStatusFilter('todos');
     setSectorFilter('todos');
     setConclusionFilter('todos');
     setQuery('');
@@ -118,7 +107,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
     setConclusionFilter((prev) => {
       const next = prev === target ? 'todos' : target;
       if (next !== 'todos') {
-        setConcludedFilter('concluidos');
+        setStatusFilter('concluidos');
       }
       return next;
     });
@@ -136,18 +125,20 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
       const isTrashed = Boolean(item.is_trashed);
       const isClosed = item.status === 'concluido';
 
-      if (!isConcludedMode) {
-        if (isClosed || isTrashed) return false;
-        if (activeFilter === 'aguardando' && !item.awaiting_reply) return false;
-        if (activeFilter === 'nao_lidas' && item.unread_count <= 0) return false;
-      } else {
-        if (concludedFilter === 'concluidos' && (isTrashed || !isClosed)) return false;
-        if (concludedFilter === 'excluidos' && !isTrashed) return false;
-        if (conclusionFilter !== 'todos') {
-          if (isTrashed || !isClosed) return false;
-          const val = item.conclusion_status ?? 'concluido_sucesso';
-          if (val !== conclusionFilter) return false;
-        }
+      if (statusFilter === 'ativos' && (isClosed || isTrashed)) return false;
+      if (statusFilter === 'aguardando' && (isClosed || isTrashed || !item.awaiting_reply)) {
+        return false;
+      }
+      if (statusFilter === 'nao_lidas' && (isClosed || isTrashed || item.unread_count <= 0)) {
+        return false;
+      }
+      if (statusFilter === 'concluidos' && (isTrashed || !isClosed)) return false;
+      if (statusFilter === 'excluidos' && !isTrashed) return false;
+
+      if (conclusionFilter !== 'todos') {
+        if (isTrashed || !isClosed) return false;
+        const val = item.conclusion_status ?? 'concluido_sucesso';
+        if (val !== conclusionFilter) return false;
       }
 
       if (sectorFilter !== 'todos' && item.current_sector !== sectorFilter) return false;
@@ -169,15 +160,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
 
       return true;
     });
-  }, [
-    data?.recentes,
-    isConcludedMode,
-    activeFilter,
-    concludedFilter,
-    sectorFilter,
-    conclusionFilter,
-    query,
-  ]);
+  }, [data?.recentes, statusFilter, sectorFilter, conclusionFilter, query]);
 
   const kpis = data?.kpis;
   const ativos = kpis?.ativos ?? counts.todos;
@@ -185,34 +168,29 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const naoLidas = kpis?.nao_lidas ?? counts.nao_lidas;
   const concluidos = kpis?.concluidos ?? counts.concluidos;
   const excluidos = kpis?.excluidos ?? (canViewTrash ? counts.lixeira : 0);
-  const totalInView = isConcludedMode
-    ? (kpis?.total ?? concluidos + excluidos)
-    : (kpis?.total ?? ativos);
+  const totalChats = kpis?.total ?? ativos + concluidos + excluidos;
 
   const hasAnyFilter =
+    statusFilter !== 'todos' ||
     sectorFilter !== 'todos' ||
-    query.trim() !== '' ||
-    (!isConcludedMode
-      ? activeFilter !== 'todos'
-      : concludedFilter !== 'todos' || conclusionFilter !== 'todos');
+    conclusionFilter !== 'todos' ||
+    query.trim() !== '';
 
   const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
-  if (!isConcludedMode && activeFilter !== 'todos') {
+  if (statusFilter !== 'todos') {
+    const labels: Record<HistoryStatusFilter, string> = {
+      todos: 'Todos',
+      ativos: 'Status: Em andamento',
+      aguardando: 'Status: Aguardando resposta',
+      nao_lidas: 'Status: Não lidas',
+      concluidos: 'Status: Concluídos',
+      excluidos: 'Status: Excluídos / Lixeira',
+    };
     activeChips.push({
-      key: 'activeFilter',
-      label: activeFilter === 'aguardando' ? 'Status: Aguardando resposta' : 'Status: Não lidas',
-      onRemove: () => setActiveFilter('todos'),
-    });
-  }
-  if (isConcludedMode && concludedFilter !== 'todos') {
-    activeChips.push({
-      key: 'concludedFilter',
-      label:
-        concludedFilter === 'excluidos'
-          ? 'Origem: Excluídos / Lixeira'
-          : 'Origem: Concluídos / Arquivados',
+      key: 'status',
+      label: labels[statusFilter],
       onRemove: () => {
-        setConcludedFilter('todos');
+        setStatusFilter('todos');
         setConclusionFilter('todos');
       },
     });
@@ -224,7 +202,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
       onRemove: () => setSectorFilter('todos'),
     });
   }
-  if (isConcludedMode && conclusionFilter !== 'todos') {
+  if (conclusionFilter !== 'todos') {
     activeChips.push({
       key: 'conclusion',
       label: `Conclusão: ${getConclusionStatusStyle(conclusionFilter).shortLabel}`,
@@ -239,740 +217,516 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
     });
   }
 
+  const isAndamentoActive =
+    statusFilter === 'ativos' || statusFilter === 'aguardando' || statusFilter === 'nao_lidas';
+
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-4 pt-1 sm:px-0 sm:pb-0 sm:pt-0 animate-[surgir_0.28s_ease-out_both]">
-      {/* Cards KPI com Card Flutuante de Opções (ponto único de filtro, sem duplicação) */}
-      {!isConcludedMode ? (
-        <div ref={kpiGridRef} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {/* Card 1: Atendimentos em Andamento */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openMenu === 'total'}
-              aria-haspopup="menu"
-              onClick={() => setOpenMenu((prev) => (prev === 'total' ? null : 'total'))}
-              title="Abrir opções de filtro geral e por setor"
-              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                openMenu === 'total' || !hasAnyFilter
-                  ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
-                  : 'hover:ring-1 hover:ring-[#005a92]/30'
-              }`}
-              style={{ ['--cor' as string]: '#005a92' }}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {isEmpresa ? 'Meus Atendimentos Ativos' : 'Atendimentos em Andamento'}
-                  </span>
-                  <i className="bi bi-chat-dots-fill text-[#005a92] dark:text-sky-400" />
-                </div>
-                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                  {ativos.toLocaleString('pt-BR')}
-                </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {isEmpresa
-                    ? 'Conversas abertas com a SEIOP'
-                    : `${kpis?.empresas_distintas ?? 0} empresa(s) em atendimento`}
+      {/* Cards KPI com Card Flutuante de Opções (Ativos + Concluídos + Excluídos unificados) */}
+      <div
+        ref={kpiGridRef}
+        className={`grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 ${
+          canViewTrash ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+        }`}
+      >
+        {/* Card 1: Histórico Geral + Setor SEIOP */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'total'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'total' ? null : 'total'))}
+            title="Abrir opções de filtro geral e por setor"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'total' || !hasAnyFilter
+                ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
+                : 'hover:ring-1 hover:ring-[#005a92]/30'
+            }`}
+            style={{ ['--cor' as string]: '#005a92' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {isEmpresa ? 'Total de Meus Chats' : 'Histórico Geral'}
                 </span>
+                <i className="bi bi-chat-left-text-fill text-[#005a92] dark:text-sky-400" />
               </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                {!hasAnyFilter ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                    <i className="bi bi-check-circle-fill text-[9px]" />
-                    Todos ativos
-                  </span>
-                ) : sectorFilter !== 'todos' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    {getSectorStyle(sectorFilter).sigla}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
-                    <i className="bi bi-sliders2 text-[9.5px]" />
-                    Filtrar por setor
-                  </span>
-                )}
-                <i
-                  className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
-                    openMenu === 'total' ? 'rotate-180 text-[#005a92] dark:text-sky-400' : ''
-                  }`}
-                />
-              </div>
-            </button>
-
-            {openMenu === 'total' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[248px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Atendimentos Gerais (Ativos)
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    clearAll();
-                    setOpenMenu(null);
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                    !hasAnyFilter
-                      ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
-                      : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <i className="bi bi-grid-fill text-[11px]" />
-                    <span>Exibir todos ativos (limpar filtros)</span>
-                  </span>
-                  {!hasAnyFilter && <i className="bi bi-check-lg text-xs" />}
-                </button>
-
-                {(data?.por_setor ?? []).length > 0 && (
-                  <>
-                    <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
-                    <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Filtrar por Setor SEIOP
-                    </p>
-                    {(data?.por_setor ?? []).map((item) => {
-                      const style = getSectorStyle(item.setor);
-                      const active = sectorFilter === item.setor;
-                      return (
-                        <button
-                          key={item.setor}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            toggleSector(item.setor);
-                            setOpenMenu(null);
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
-                            active
-                              ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
-                              : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
-                            <span>{item.label}</span>
-                          </span>
-                          <span className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            <span>{item.total}</span>
-                            {active && (
-                              <i className="bi bi-check-lg text-[#005a92] dark:text-sky-300" />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Card 2: Aguardando Resposta */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openMenu === 'aguardando'}
-              aria-haspopup="menu"
-              onClick={() => setOpenMenu((prev) => (prev === 'aguardando' ? null : 'aguardando'))}
-              title="Abrir opções de filtro de chats aguardando resposta"
-              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                openMenu === 'aguardando' || activeFilter === 'aguardando'
-                  ? 'ring-2 ring-amber-500/70 bg-amber-50/40 dark:bg-amber-950/20 dark:ring-amber-400/60'
-                  : 'hover:ring-1 hover:ring-amber-400/40'
-              }`}
-              style={{ ['--cor' as string]: '#d97706' }}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Aguardando Resposta
-                  </span>
-                  <i className="bi bi-clock-history text-amber-500" />
-                </div>
-                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                  {aguardando.toLocaleString('pt-BR')}
-                </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {pct(aguardando, ativos)}% dos atendimentos ativos
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {totalChats.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isEmpresa
+                  ? 'Todos os atendimentos da empresa'
+                  : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {!hasAnyFilter ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-check-circle-fill text-[9px]" />
+                  Todos visíveis
                 </span>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                {activeFilter === 'aguardando' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    Aguardando
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-amber-600 dark:group-hover:text-amber-300">
-                    <i className="bi bi-funnel text-[9px]" />
-                    Filtrar opções
-                  </span>
-                )}
-                <i
-                  className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
-                    openMenu === 'aguardando' ? 'rotate-180 text-amber-600 dark:text-amber-400' : ''
-                  }`}
-                />
-              </div>
-            </button>
-
-            {openMenu === 'aguardando' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[238px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Pendências de Retorno
-                </div>
-                {(
-                  [
-                    {
-                      value: 'todos',
-                      label: 'Todos os ativos',
-                      icon: 'bi-layers',
-                      count: ativos,
-                    },
-                    {
-                      value: 'aguardando',
-                      label: 'Apenas aguardando resposta',
-                      icon: 'bi-clock-history',
-                      count: aguardando,
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const active = activeFilter === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActiveFilter(opt.value);
-                        setOpenMenu(null);
-                      }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                        active
-                          ? 'bg-amber-50 font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                          : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <i className={`bi ${opt.icon} text-[11px]`} />
-                        <span>{opt.label}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                          {opt.count}
-                        </span>
-                        {active && <i className="bi bi-check-lg text-xs" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Card 3: Mensagens Não Lidas */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openMenu === 'nao_lidas'}
-              aria-haspopup="menu"
-              onClick={() => setOpenMenu((prev) => (prev === 'nao_lidas' ? null : 'nao_lidas'))}
-              title="Abrir opções de filtro de mensagens não lidas"
-              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                openMenu === 'nao_lidas' || activeFilter === 'nao_lidas'
-                  ? 'ring-2 ring-sky-500/70 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/60'
-                  : 'hover:ring-1 hover:ring-sky-400/40'
-              }`}
-              style={{ ['--cor' as string]: '#0ea5e9' }}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Mensagens Não Lidas
-                  </span>
-                  <i className="bi bi-envelope-exclamation-fill text-sky-500" />
-                </div>
-                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                  {naoLidas.toLocaleString('pt-BR')}
-                </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Conversas com novas interações
+              ) : sectorFilter !== 'todos' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  {getSectorStyle(sectorFilter).sigla}
                 </span>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                {activeFilter === 'nao_lidas' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    Não lidas
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
-                    <i className="bi bi-funnel text-[9px]" />
-                    Filtrar opções
-                  </span>
-                )}
-                <i
-                  className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
-                    openMenu === 'nao_lidas' ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''
-                  }`}
-                />
-              </div>
-            </button>
-
-            {openMenu === 'nao_lidas' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[242px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] lg:left-auto lg:right-0 animate-[surgir_0.16s_ease-out_both]"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Status de Leitura
-                </div>
-                {(
-                  [
-                    {
-                      value: 'todos',
-                      label: 'Todos os ativos',
-                      icon: 'bi-layers',
-                      count: ativos,
-                    },
-                    {
-                      value: 'nao_lidas',
-                      label: 'Apenas com mensagens não lidas',
-                      icon: 'bi-envelope-exclamation',
-                      count: naoLidas,
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const active = activeFilter === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActiveFilter(opt.value);
-                        setOpenMenu(null);
-                      }}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                        active
-                          ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
-                          : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <i className={`bi ${opt.icon} text-[11px]`} />
-                        <span>{opt.label}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                          {opt.count}
-                        </span>
-                        {active && <i className="bi bi-check-lg text-xs" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        /* MODO CHATS CONCLUÍDOS — 3 cards sem duplicação (Total+Setor, Concluídos+Fases, Excluídos/Lixeira) */
-        <div
-          ref={kpiGridRef}
-          className={`grid grid-cols-1 gap-3 ${canViewTrash ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
-        >
-          {/* Card 1: Total Encerrados / Arquivo + Setor */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openMenu === 'total'}
-              aria-haspopup="menu"
-              onClick={() => setOpenMenu((prev) => (prev === 'total' ? null : 'total'))}
-              title="Abrir opções de filtro geral e por setor"
-              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                openMenu === 'total' || !hasAnyFilter
-                  ? 'ring-2 ring-[#005a92]/50 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/50'
-                  : 'hover:ring-1 hover:ring-[#005a92]/30'
-              }`}
-              style={{ ['--cor' as string]: '#005a92' }}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {canViewTrash ? 'Total Encerrados / Arquivo' : 'Total Concluídos'}
-                  </span>
-                  <i className="bi bi-archive-fill text-[#005a92] dark:text-sky-400" />
-                </div>
-                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                  {totalInView.toLocaleString('pt-BR')}
-                </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {isEmpresa
-                    ? 'Histórico encerrado da sua empresa'
-                    : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
+                  <i className="bi bi-sliders2 text-[9.5px]" />
+                  Filtrar por setor
                 </span>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                {!hasAnyFilter ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                    <i className="bi bi-check-circle-fill text-[9px]" />
-                    Todos visíveis
-                  </span>
-                ) : sectorFilter !== 'todos' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    {getSectorStyle(sectorFilter).sigla}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
-                    <i className="bi bi-sliders2 text-[9.5px]" />
-                    Filtrar por setor
-                  </span>
-                )}
-                <i
-                  className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
-                    openMenu === 'total' ? 'rotate-180 text-[#005a92] dark:text-sky-400' : ''
-                  }`}
-                />
-              </div>
-            </button>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'total' ? 'rotate-180 text-[#005a92] dark:text-sky-400' : ''
+                }`}
+              />
+            </div>
+          </button>
 
-            {openMenu === 'total' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[248px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Histórico de Encerrados
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    clearAll();
-                    setOpenMenu(null);
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                    !hasAnyFilter
-                      ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
-                      : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <i className="bi bi-grid-fill text-[11px]" />
-                    <span>Exibir todos (limpar filtros)</span>
-                  </span>
-                  {!hasAnyFilter && <i className="bi bi-check-lg text-xs" />}
-                </button>
-
-                {(data?.por_setor ?? []).length > 0 && (
-                  <>
-                    <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
-                    <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Filtrar por Setor SEIOP
-                    </p>
-                    {(data?.por_setor ?? []).map((item) => {
-                      const style = getSectorStyle(item.setor);
-                      const active = sectorFilter === item.setor;
-                      return (
-                        <button
-                          key={item.setor}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            toggleSector(item.setor);
-                            setOpenMenu(null);
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
-                            active
-                              ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
-                              : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
-                            <span>{item.label}</span>
-                          </span>
-                          <span className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            <span>{item.total}</span>
-                            {active && (
-                              <i className="bi bi-check-lg text-[#005a92] dark:text-sky-300" />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Card 2: Chats Concluídos / Arquivados + Fases de Conclusão */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openMenu === 'concluidos'}
-              aria-haspopup="menu"
-              onClick={() => setOpenMenu((prev) => (prev === 'concluidos' ? null : 'concluidos'))}
-              title="Abrir opções de filtro de chats concluídos e fases de encerramento"
-              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                openMenu === 'concluidos' ||
-                concludedFilter === 'concluidos' ||
-                conclusionFilter !== 'todos'
-                  ? 'ring-2 ring-emerald-500/70 bg-emerald-50/40 dark:bg-emerald-950/20 dark:ring-emerald-400/60'
-                  : 'hover:ring-1 hover:ring-emerald-400/40'
-              }`}
-              style={{ ['--cor' as string]: '#198754' }}
+          {openMenu === 'total' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[248px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Concluídos / Arquivados
-                  </span>
-                  <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
-                </div>
-                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                  {concluidos.toLocaleString('pt-BR')}
-                </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {pct(concluidos, totalInView)}% do histórico encerrado
-                </span>
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Histórico de Atendimentos
               </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                {conclusionFilter !== 'todos' ? (
-                  <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                    <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
-                    <span className="truncate">
-                      {getConclusionStatusStyle(conclusionFilter).shortLabel}
-                    </span>
-                  </span>
-                ) : concludedFilter === 'concluidos' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    Concluídos
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
-                    <i className="bi bi-funnel text-[9px]" />
-                    Filtrar por fase
-                  </span>
-                )}
-                <i
-                  className={`bi bi-chevron-down shrink-0 text-[11px] text-slate-400 transition-transform duration-200 ${
-                    openMenu === 'concluidos'
-                      ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
-                      : ''
-                  }`}
-                />
-              </div>
-            </button>
-
-            {openMenu === 'concluidos' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[260px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Chats Concluídos / Arquivados
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setConcludedFilter('concluidos');
-                    setConclusionFilter('todos');
-                    setOpenMenu(null);
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                    concludedFilter === 'concluidos' && conclusionFilter === 'todos'
-                      ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                      : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <i className="bi bi-check-circle-fill text-[11px] text-emerald-600 dark:text-emerald-400" />
-                    <span>Todos os concluídos</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                      {concluidos}
-                    </span>
-                    {concludedFilter === 'concluidos' && conclusionFilter === 'todos' && (
-                      <i className="bi bi-check-lg text-xs" />
-                    )}
-                  </span>
-                </button>
-
-                {(data?.por_conclusao ?? []).length > 0 && (
-                  <>
-                    <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
-                    <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Por Fase de Conclusão
-                    </p>
-                    {(data?.por_conclusao ?? []).map((c) => {
-                      const cs = getConclusionStatusStyle(c.key);
-                      const active = conclusionFilter === c.key;
-                      return (
-                        <button
-                          key={c.key}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            toggleConclusion(c.key);
-                            setOpenMenu(null);
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition cursor-pointer ${
-                            active
-                              ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                              : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span className={`h-2 w-2 shrink-0 rounded-full ${cs.dotClass}`} />
-                            <span className="truncate">{cs.shortLabel}</span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            <span>{c.total}</span>
-                            {active && (
-                              <i className="bi bi-check-lg text-emerald-700 dark:text-emerald-300" />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Card 3 (Admin): Excluídos / Lixeira */}
-          {canViewTrash && (
-            <div className="relative">
               <button
                 type="button"
-                aria-expanded={openMenu === 'excluidos'}
-                aria-haspopup="menu"
-                onClick={() => setOpenMenu((prev) => (prev === 'excluidos' ? null : 'excluidos'))}
-                title="Abrir opções de filtro de chats excluídos na lixeira"
-                className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
-                  openMenu === 'excluidos' || concludedFilter === 'excluidos'
-                    ? 'ring-2 ring-rose-500/70 bg-rose-50/40 dark:bg-rose-950/20 dark:ring-rose-400/60'
-                    : 'hover:ring-1 hover:ring-rose-400/40'
+                role="menuitem"
+                onClick={() => {
+                  clearAll();
+                  setOpenMenu(null);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                  !hasAnyFilter
+                    ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
                 }`}
-                style={{ ['--cor' as string]: '#dc3545' }}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Excluídos / Lixeira
-                    </span>
-                    <i className="bi bi-trash3-fill text-rose-500" />
-                  </div>
-                  <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
-                    {excluidos.toLocaleString('pt-BR')}
-                  </p>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Preservados para auditoria e restauração
-                  </span>
-                </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
-                  {concludedFilter === 'excluidos' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
-                      <i className="bi bi-funnel-fill text-[9px]" />
-                      Lixeira
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-rose-600 dark:group-hover:text-rose-300">
-                      <i className="bi bi-funnel text-[9px]" />
-                      Filtrar opções
-                    </span>
-                  )}
-                  <i
-                    className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
-                      openMenu === 'excluidos' ? 'rotate-180 text-rose-600 dark:text-rose-400' : ''
-                    }`}
-                  />
-                </div>
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-grid-fill text-[11px]" />
+                  <span>Exibir todos (limpar filtros)</span>
+                </span>
+                {!hasAnyFilter && <i className="bi bi-check-lg text-xs" />}
               </button>
 
-              {openMenu === 'excluidos' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 top-full z-40 mt-2 w-full min-w-[244px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] lg:left-auto lg:right-0 animate-[surgir_0.16s_ease-out_both]"
-                >
-                  <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                    Origem no Arquivo
-                  </div>
-                  {(
-                    [
-                      {
-                        value: 'todos',
-                        label: 'Concluídos e excluídos',
-                        icon: 'bi-layers',
-                        count: totalInView,
-                      },
-                      {
-                        value: 'excluidos',
-                        label: 'Apenas excluídos (Lixeira)',
-                        icon: 'bi-trash3',
-                        count: excluidos,
-                      },
-                      {
-                        value: 'concluidos',
-                        label: 'Apenas concluídos / arquivados',
-                        icon: 'bi-check-circle',
-                        count: concluidos,
-                      },
-                    ] as const
-                  ).map((opt) => {
-                    const active = concludedFilter === opt.value && conclusionFilter === 'todos';
+              {(data?.por_setor ?? []).length > 0 && (
+                <>
+                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                  <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Filtrar por Setor SEIOP
+                  </p>
+                  {(data?.por_setor ?? []).map((item) => {
+                    const style = getSectorStyle(item.setor);
+                    const active = sectorFilter === item.setor;
                     return (
                       <button
-                        key={opt.value}
+                        key={item.setor}
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setConcludedFilter(opt.value);
-                          setConclusionFilter('todos');
+                          toggleSector(item.setor);
                           setOpenMenu(null);
                         }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                           active
-                            ? 'bg-rose-50 font-bold text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
+                            ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
                             : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
                         }`}
                       >
                         <span className="flex items-center gap-2">
-                          <i className={`bi ${opt.icon} text-[11px]`} />
-                          <span>{opt.label}</span>
+                          <span className={`h-2 w-2 rounded-full ${style.dotColor}`} />
+                          <span>{item.label}</span>
                         </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                            {opt.count}
-                          </span>
-                          {active && <i className="bi bi-check-lg text-xs" />}
+                        <span className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                          <span>{item.total}</span>
+                          {active && (
+                            <i className="bi bi-check-lg text-[#005a92] dark:text-sky-300" />
+                          )}
                         </span>
                       </button>
                     );
                   })}
-                </div>
+                </>
               )}
             </div>
           )}
         </div>
-      )}
 
-      {/* Painel Principal do Histórico */}
+        {/* Card 2: Em Andamento (Ativos, Aguardando, Não lidas) */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'andamento'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'andamento' ? null : 'andamento'))}
+            title="Abrir opções de filtro de atendimentos em andamento"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'andamento' || isAndamentoActive
+                ? 'ring-2 ring-sky-500/70 bg-sky-50/40 dark:bg-sky-950/20 dark:ring-sky-400/60'
+                : 'hover:ring-1 hover:ring-sky-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#0ea5e9' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Em Andamento
+                </span>
+                <i className="bi bi-activity text-sky-500" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {ativos.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {aguardando} aguardando · {naoLidas} não lida{naoLidas === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {isAndamentoActive ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  {statusFilter === 'aguardando'
+                    ? 'Aguardando'
+                    : statusFilter === 'nao_lidas'
+                      ? 'Não lidas'
+                      : 'Em andamento'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar ativos
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'andamento' ? 'rotate-180 text-sky-600 dark:text-sky-400' : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'andamento' && (
+            <div
+              role="menu"
+              className="absolute left-0 top-full z-40 mt-2 w-full min-w-[252px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both]"
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Atendimentos em Andamento
+              </div>
+              {(
+                [
+                  {
+                    value: 'ativos',
+                    label: 'Todos em andamento',
+                    icon: 'bi-activity',
+                    count: ativos,
+                  },
+                  {
+                    value: 'aguardando',
+                    label: 'Aguardando resposta',
+                    icon: 'bi-clock-history',
+                    count: aguardando,
+                  },
+                  {
+                    value: 'nao_lidas',
+                    label: 'Com mensagens não lidas',
+                    icon: 'bi-envelope-exclamation',
+                    count: naoLidas,
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = statusFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setStatusFilter(active ? 'todos' : opt.value);
+                      setConclusionFilter('todos');
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-sky-50 font-bold text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i className={`bi ${opt.icon} text-[11px]`} />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.count}
+                      </span>
+                      {active && <i className="bi bi-check-lg text-xs" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Card 3: Concluídos / Arquivados + Fases de Conclusão */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={openMenu === 'concluidos'}
+            aria-haspopup="menu"
+            onClick={() => setOpenMenu((prev) => (prev === 'concluidos' ? null : 'concluidos'))}
+            title="Abrir opções de filtro de chats concluídos e fases de encerramento"
+            className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+              openMenu === 'concluidos' ||
+              statusFilter === 'concluidos' ||
+              conclusionFilter !== 'todos'
+                ? 'ring-2 ring-emerald-500/70 bg-emerald-50/40 dark:bg-emerald-950/20 dark:ring-emerald-400/60'
+                : 'hover:ring-1 hover:ring-emerald-400/40'
+            }`}
+            style={{ ['--cor' as string]: '#198754' }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Concluídos / Arquivados
+                </span>
+                <i className="bi bi-check-circle-fill text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                {concluidos.toLocaleString('pt-BR')}
+              </p>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {pct(concluidos, totalChats)}% encerrados no histórico
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              {conclusionFilter !== 'todos' ? (
+                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">
+                    {getConclusionStatusStyle(conclusionFilter).shortLabel}
+                  </span>
+                </span>
+              ) : statusFilter === 'concluidos' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <i className="bi bi-funnel-fill text-[9px]" />
+                  Concluídos
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
+                  <i className="bi bi-funnel text-[9px]" />
+                  Filtrar concluídos
+                </span>
+              )}
+              <i
+                className={`bi bi-chevron-down shrink-0 text-[11px] text-slate-400 transition-transform duration-200 ${
+                  openMenu === 'concluidos'
+                    ? 'rotate-180 text-emerald-600 dark:text-emerald-400'
+                    : ''
+                }`}
+              />
+            </div>
+          </button>
+
+          {openMenu === 'concluidos' && (
+            <div
+              role="menu"
+              className={`absolute left-0 top-full z-40 mt-2 w-full min-w-[260px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] animate-[surgir_0.16s_ease-out_both] ${
+                !canViewTrash ? 'lg:left-auto lg:right-0' : ''
+              }`}
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                Chats Concluídos / Arquivados
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const alreadyAllClosed =
+                    statusFilter === 'concluidos' && conclusionFilter === 'todos';
+                  setStatusFilter(alreadyAllClosed ? 'todos' : 'concluidos');
+                  setConclusionFilter('todos');
+                  setOpenMenu(null);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                  statusFilter === 'concluidos' && conclusionFilter === 'todos'
+                    ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <i className="bi bi-check-circle-fill text-[11px] text-emerald-600 dark:text-emerald-400" />
+                  <span>Todos os concluídos</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                    {concluidos}
+                  </span>
+                  {statusFilter === 'concluidos' && conclusionFilter === 'todos' && (
+                    <i className="bi bi-check-lg text-xs" />
+                  )}
+                </span>
+              </button>
+
+              {(data?.por_conclusao ?? []).length > 0 && (
+                <>
+                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                  <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Por Fase de Conclusão
+                  </p>
+                  {(data?.por_conclusao ?? []).map((c) => {
+                    const cs = getConclusionStatusStyle(c.key);
+                    const active = conclusionFilter === c.key;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          toggleConclusion(c.key);
+                          setOpenMenu(null);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition cursor-pointer ${
+                          active
+                            ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${cs.dotClass}`} />
+                          <span className="truncate">{cs.shortLabel}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                          <span>{c.total}</span>
+                          {active && (
+                            <i className="bi bi-check-lg text-emerald-700 dark:text-emerald-300" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Card 4 (Admin): Excluídos / Lixeira */}
+        {canViewTrash && (
+          <div className="relative">
+            <button
+              type="button"
+              aria-expanded={openMenu === 'excluidos'}
+              aria-haspopup="menu"
+              onClick={() => setOpenMenu((prev) => (prev === 'excluidos' ? null : 'excluidos'))}
+              title="Abrir opções de filtro de chats excluídos na lixeira"
+              className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
+                openMenu === 'excluidos' || statusFilter === 'excluidos'
+                  ? 'ring-2 ring-rose-500/70 bg-rose-50/40 dark:bg-rose-950/20 dark:ring-rose-400/60'
+                  : 'hover:ring-1 hover:ring-rose-400/40'
+              }`}
+              style={{ ['--cor' as string]: '#dc3545' }}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Excluídos / Lixeira
+                  </span>
+                  <i className="bi bi-trash3-fill text-rose-500" />
+                </div>
+                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+                  {excluidos.toLocaleString('pt-BR')}
+                </p>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Preservados para auditoria e restauração
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+                {statusFilter === 'excluidos' ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
+                    <i className="bi bi-funnel-fill text-[9px]" />
+                    Lixeira
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-rose-600 dark:group-hover:text-rose-300">
+                    <i className="bi bi-funnel text-[9px]" />
+                    Filtrar lixeira
+                  </span>
+                )}
+                <i
+                  className={`bi bi-chevron-down text-[11px] text-slate-400 transition-transform duration-200 ${
+                    openMenu === 'excluidos' ? 'rotate-180 text-rose-600 dark:text-rose-400' : ''
+                  }`}
+                />
+              </div>
+            </button>
+
+            {openMenu === 'excluidos' && (
+              <div
+                role="menu"
+                className="absolute left-0 top-full z-40 mt-2 w-full min-w-[238px] overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-[#111827] lg:left-auto lg:right-0 animate-[surgir_0.16s_ease-out_both]"
+              >
+                <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Chats na Lixeira
+                </div>
+                {(
+                  [
+                    {
+                      value: 'todos',
+                      label: 'Exibir todo o histórico',
+                      icon: 'bi-layers',
+                      count: totalChats,
+                    },
+                    {
+                      value: 'excluidos',
+                      label: 'Apenas excluídos (Lixeira)',
+                      icon: 'bi-trash3',
+                      count: excluidos,
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = statusFilter === opt.value && conclusionFilter === 'todos';
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setStatusFilter(opt.value);
+                        setConclusionFilter('todos');
+                        setOpenMenu(null);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                        active
+                          ? 'bg-rose-50 font-bold text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
+                          : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <i className={`bi ${opt.icon} text-[11px]`} />
+                        <span>{opt.label}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                          {opt.count}
+                        </span>
+                        {active && <i className="bi bi-check-lg text-xs" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Painel Principal do Histórico Unificado */}
       <div className="cartao-gio p-4 sm:p-5">
         {loading && !data ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -981,23 +735,21 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Coluna Esquerda: Resumo Visual Informativo (sem filtros duplicados) */}
+            {/* Coluna Esquerda: Resumo Visual Informativo */}
             <div className="space-y-4 lg:col-span-5">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
                 <div className="mb-3">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                    {isConcludedMode
-                      ? 'Distribuição por Setor SEIOP'
-                      : 'Atendimentos Ativos por Setor SEIOP'}
+                    Distribuição por Setor SEIOP
                   </h3>
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                    Resumo quantitativo por setor (use os cards acima para filtrar)
+                    Resumo quantitativo de ativos, concluídos{canViewTrash ? ' e excluídos' : ''}
                   </p>
                 </div>
                 <div className="space-y-2.5">
                   {(data?.por_setor ?? []).map((item) => {
                     const style = getSectorStyle(item.setor);
-                    const w = pct(item.total, Math.max(1, totalInView));
+                    const w = pct(item.total, Math.max(1, totalChats));
                     const isSelected = sectorFilter === item.setor;
                     return (
                       <div
@@ -1014,16 +766,8 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                             {item.label}
                           </span>
                           <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                            {isConcludedMode ? (
-                              <>
-                                <strong>{item.total}</strong> ({item.concluidos} concl.
-                                {canViewTrash ? ` · ${item.excluidos ?? 0} excl.` : ''})
-                              </>
-                            ) : (
-                              <>
-                                <strong>{item.total}</strong> ativo{item.total === 1 ? '' : 's'}
-                              </>
-                            )}
+                            <strong>{item.total}</strong> ({item.ativos} at. · {item.concluidos}{' '}
+                            concl.{canViewTrash && (item.excluidos ?? 0) > 0 ? ` · ${item.excluidos} excl.` : ''})
                           </span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-gray-700">
@@ -1038,51 +782,44 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 </div>
               </div>
 
-              {/* Resumo informativo de Fases de Conclusão (somente na aba Chats Concluídos) */}
-              {isConcludedMode && (
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                  <div className="mb-2.5">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                      Resumo por Fase de Conclusão
-                    </h3>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(data?.por_conclusao ?? []).map((c) => {
-                      const cs = getConclusionStatusStyle(c.key);
-                      return (
-                        <span
-                          key={c.key}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold ${cs.badgeClass}`}
-                        >
-                          <i className={`bi ${cs.icon}`} />
-                          <span>{cs.shortLabel}:</span>
-                          <span className="font-mono">{c.total}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
+                <div className="mb-2.5">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    Resumo por Fase de Conclusão
+                  </h3>
                 </div>
-              )}
+                <div className="flex flex-wrap gap-2">
+                  {(data?.por_conclusao ?? []).map((c) => {
+                    const cs = getConclusionStatusStyle(c.key);
+                    return (
+                      <span
+                        key={c.key}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold ${cs.badgeClass}`}
+                      >
+                        <i className={`bi ${cs.icon}`} />
+                        <span>{cs.shortLabel}:</span>
+                        <span className="font-mono">{c.total}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Coluna Direita: Linha do Tempo */}
+            {/* Coluna Direita: Linha do Tempo Completa */}
             <div className="flex flex-col rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40 lg:col-span-7">
               <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                      {isConcludedMode
-                        ? 'Histórico — Concluídos, Arquivados & Excluídos'
-                        : 'Histórico — Atendimentos Gerais em Andamento'}
+                      Linha do Tempo de Atendimentos
                     </h3>
                     <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 shadow-2xs dark:bg-gray-900 dark:text-slate-300">
                       {filteredItems.length}
                     </span>
                   </div>
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                    {isConcludedMode
-                      ? 'Somente conversas encerradas, arquivadas ou movidas para a lixeira'
-                      : 'Somente atendimentos gerais em andamento (conversas concluídas ficam na aba Chats Concluídos)'}
+                    Atendimentos em andamento, concluídos{canViewTrash ? ' e excluídos na lixeira' : ''} — clique para abrir
                   </p>
                 </div>
 
@@ -1138,11 +875,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
               {filteredItems.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center py-12 text-center text-xs text-slate-400">
                   <i className="bi bi-clock-history mb-2 text-2xl opacity-50" />
-                  <p>
-                    {isConcludedMode
-                      ? 'Nenhum chat concluído, arquivado ou excluído encontrado para os filtros selecionados.'
-                      : 'Nenhum atendimento ativo encontrado para os filtros selecionados.'}
-                  </p>
+                  <p>Nenhum atendimento encontrado no histórico para os filtros selecionados.</p>
                   {hasAnyFilter && (
                     <button
                       type="button"
@@ -1182,7 +915,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                                 {rec.protocol}
                               </span>
                             )}
-                            {!isConcludedMode && rec.unread_count > 0 && (
+                            {!isClosed && !isTrashed && rec.unread_count > 0 && (
                               <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#005a92] px-1 text-[9.5px] font-extrabold text-white dark:bg-sky-500">
                                 {rec.unread_count}
                               </span>

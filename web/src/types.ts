@@ -310,7 +310,7 @@ export interface GioCompaniesDashboard {
   };
 }
 
-export type ChatHistoryMode = 'ativos' | 'concluidos';
+export type ChatHistoryMode = 'ativos' | 'concluidos' | 'todos';
 
 export interface ChatHistoryItem {
   id: number;

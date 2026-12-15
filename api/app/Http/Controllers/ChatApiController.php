@@ -227,11 +227,24 @@ class ChatApiController extends Controller
                 ->sortByDesc(fn (Conversation $c) => ($c->deleted_at ?? $c->updated_at ?? $c->created_at)?->getTimestamp() ?? 0)
                 ->values();
         } else {
-            $scoped = $ctx->applyConversationScope(
+            $regular = $ctx->applyConversationScope(
                 Conversation::withCount('messages')
                     ->with($relations)
                     ->latest('updated_at')
             )->get();
+
+            $trashed = $ctx->canViewTrash()
+                ? Conversation::onlyTrashed()
+                    ->withCount('messages')
+                    ->with($relations)
+                    ->latest('deleted_at')
+                    ->get()
+                : collect();
+
+            $scoped = $regular
+                ->concat($trashed)
+                ->sortByDesc(fn (Conversation $c) => ($c->deleted_at ?? $c->updated_at ?? $c->created_at)?->getTimestamp() ?? 0)
+                ->values();
         }
 
         $total = $scoped->count();

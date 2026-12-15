@@ -89,9 +89,7 @@ export default function App() {
   const [authBlocked, setAuthBlocked] = useState<{ message: string; loginUrl: string } | null>(null);
 
   const [activeView, setActiveView] = useState<ActiveView>('chat');
-  const [chatSubTab, setChatSubTab] = useState<
-    'conversas' | 'historico_ativos' | 'historico_concluidos'
-  >('conversas');
+  const [chatSubTab, setChatSubTab] = useState<'conversas' | 'historico'>('conversas');
   const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
   const [listFilter, setListFilter] = useState<ConversationStatusFilter>('ativos');
   const [conclusionFilter, setConclusionFilter] = useState<ConclusionStatusFilter>('todos');
@@ -680,7 +678,7 @@ export default function App() {
         >
           {(activeView === 'chat' || activeView === 'concluidos') && (
             <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 sm:gap-3">
-              {/* Alternador interno na aba Atendimento Online: Conversas | Histórico de Atendimentos | Histórico (concluídos/arquivados/excluídos) */}
+              {/* Alternador interno na aba Atendimento Online: Conversas | Histórico de Atendimentos (ativos, concluídos e excluídos) */}
               {!isConcludedView && (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 sm:px-0 sm:pt-0">
                   <div className="inline-flex flex-wrap rounded-xl border border-slate-200/90 bg-white/90 p-1 shadow-2xs dark:border-gray-800 dark:bg-gray-900/90">
@@ -709,10 +707,10 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => setChatSubTab('historico_ativos')}
+                      onClick={() => setChatSubTab('historico')}
                       className={[
                         'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
-                        chatSubTab === 'historico_ativos'
+                        chatSubTab === 'historico'
                           ? 'bg-[#005a92] text-white shadow-xs dark:bg-[#075f9a]'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-gray-800 dark:hover:text-white',
                       ].join(' ')}
@@ -721,54 +719,28 @@ export default function App() {
                       <span>Histórico de Atendimentos</span>
                       <span
                         className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
-                          chatSubTab === 'historico_ativos'
+                          chatSubTab === 'historico'
                             ? 'bg-white/20 text-white'
                             : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'
                         }`}
                       >
-                        {counts.todos}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setChatSubTab('historico_concluidos')}
-                      title="Histórico de chats concluídos, arquivados e excluídos"
-                      className={[
-                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
-                        chatSubTab === 'historico_concluidos'
-                          ? 'bg-[#005a92] text-white shadow-xs dark:bg-[#075f9a]'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-gray-800 dark:hover:text-white',
-                      ].join(' ')}
-                    >
-                      <i className="bi bi-archive-fill text-xs" />
-                      <span>Histórico</span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
-                          chatSubTab === 'historico_concluidos'
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {counts.concluidos +
+                        {counts.todos +
+                          counts.concluidos +
                           (access?.permissions.can_view_trash ? counts.lixeira : 0)}
                       </span>
                     </button>
                   </div>
 
-                  {chatSubTab !== 'conversas' && (
+                  {chatSubTab === 'historico' && (
                     <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 md:inline">
-                      {chatSubTab === 'historico_concluidos'
-                        ? 'Histórico de chats concluídos, arquivados e excluídos.'
-                        : 'Histórico de atendimentos gerais em andamento (sem conversas concluídas).'}
+                      Histórico unificado de atendimentos em andamento, concluídos e arquivados.
                     </span>
                   )}
                 </div>
               )}
 
-              {!isConcludedView && chatSubTab !== 'conversas' ? (
+              {!isConcludedView && chatSubTab === 'historico' ? (
                 <ChatHistoryPanel
-                  mode={chatSubTab === 'historico_concluidos' ? 'concluidos' : 'ativos'}
                   access={access}
                   counts={counts}
                   onOpenConversation={(id, isClosed, isTrashed) =>

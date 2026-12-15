@@ -261,7 +261,7 @@ export const chatApi = {
   },
 
   async getChatHistoryAnalytics(
-    mode: import('@/types').ChatHistoryMode = 'ativos'
+    mode: import('@/types').ChatHistoryMode = 'todos'
   ): Promise<import('@/types').ChatHistoryAnalytics> {
     const { data } = await http.get<import('@/types').ChatHistoryAnalytics>(
       '/chat/history-analytics',
