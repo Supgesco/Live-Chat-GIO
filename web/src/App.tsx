@@ -787,7 +787,6 @@ export default function App() {
                       >
                         {counts.todos +
                           counts.concluidos +
-                          (counts.encaminhados_historico ?? 0) +
                           (access?.permissions.can_view_trash ? counts.lixeira : 0)}
                       </span>
                     </button>

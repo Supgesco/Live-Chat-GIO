@@ -2072,17 +2072,22 @@ class ChatOnlineFlowTest extends TestCase
             ->getJson("/api/v1/chat/conversations/{$convFinancasDireta->id}")
             ->assertStatus(403);
 
-        // SUBFISCO vê no Histórico de Atendimentos a sua conversa + a encaminhada para Finanças (somente leitura)
+        // SUBFISCO: no Histórico Geral vê APENAS o setor logado (subfisco);
+        // conversas encaminhadas para outros setores aparecem exclusivamente na aba/lista `encaminhadas` (somente leitura)
         $subHistory = $this->withHeaders($headersSubfisco)->getJson('/api/v1/chat/history-analytics?mode=todos');
         $subHistory->assertStatus(200)
-            ->assertJsonPath('kpis.total', 2)
-            ->assertJsonPath('kpis.encaminhados_outros_setores', 1);
+            ->assertJsonPath('kpis.total', 1)
+            ->assertJsonPath('kpis.encaminhadas_total', 1)
+            ->assertJsonPath('kpis.encaminhados_outros_setores', 1)
+            ->assertJsonCount(1, 'por_setor')
+            ->assertJsonPath('por_setor.0.setor', 'subfisco');
         $historyIds = collect($subHistory->json('recentes'))->pluck('id')->all();
-        $this->assertContains($convSubfisco->id, $historyIds);
-        $this->assertContains($convEncaminhada->id, $historyIds);
-        $this->assertNotContains($convFinancasDireta->id, $historyIds);
+        $this->assertSame([$convSubfisco->id], $historyIds);
 
-        $forwardedEntry = collect($subHistory->json('recentes'))->firstWhere('id', $convEncaminhada->id);
+        $forwardedIds = collect($subHistory->json('encaminhadas'))->pluck('id')->all();
+        $this->assertSame([$convEncaminhada->id], $forwardedIds);
+
+        $forwardedEntry = collect($subHistory->json('encaminhadas'))->firstWhere('id', $convEncaminhada->id);
         $this->assertTrue($forwardedEntry['forwarded_out_history']);
         $this->assertTrue($forwardedEntry['read_only_for_viewer']);
 
@@ -2155,6 +2160,11 @@ class ChatOnlineFlowTest extends TestCase
 
         $finHist = $this->withHeaders($headersFinancas)->getJson('/api/v1/chat/history-analytics?mode=todos');
         $finHist->assertStatus(200)
+            ->assertJsonPath('kpis.total', 1)
+            ->assertJsonCount(1, 'por_setor')
+            ->assertJsonPath('por_setor.0.setor', 'financas')
+            ->assertJsonCount(1, 'recentes')
+            ->assertJsonPath('recentes.0.id', $convFinancasDireta->id)
             ->assertJsonPath('kpis.encaminhadas_total', 1)
             ->assertJsonPath('kpis.encaminhados_outros_setores', 1)
             ->assertJsonCount(1, 'encaminhadas')

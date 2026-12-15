@@ -624,9 +624,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isEmpresa
                   ? 'Todos os atendimentos da empresa'
-                  : (kpis?.encaminhados_outros_setores ?? 0) > 0
-                    ? `${kpis?.empresas_distintas ?? 0} empresa(s) · ${kpis?.encaminhados_outros_setores} encaminhado(s)`
-                    : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
+                  : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
               </span>
             </div>
             <div className="mt-2.5 flex min-h-[28px] items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
