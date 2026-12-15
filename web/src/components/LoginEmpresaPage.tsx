@@ -1118,7 +1118,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                                 { ok: regPasswordCheck.hasNumber, label: '1 número', full: false },
                                 {
                                   ok: regPasswordCheck.hasSpecial,
-                                  label: '1 caractere especial (@, ., !, *...)',
+                                  label: '1 caractere especial',
                                   full: true,
                                 },
                               ] as const
@@ -1554,7 +1554,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                                 { ok: forgotPasswordCheck.hasNumber, label: '1 número', full: false },
                                 {
                                   ok: forgotPasswordCheck.hasSpecial,
-                                  label: '1 caractere especial (@, ., !, *...)',
+                                  label: '1 caractere especial',
                                   full: true,
                                 },
                               ] as const
