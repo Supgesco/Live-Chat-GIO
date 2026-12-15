@@ -1,5 +1,5 @@
 import axios from 'axios';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   captureRedirectToken,
   chatApi,
@@ -20,8 +20,15 @@ import { ModalEncaminhar } from '@/components/ModalEncaminhar';
 import { ModalNovaEmpresa } from '@/components/ModalNovaEmpresa';
 import { ObrasGioView } from '@/components/ObrasGioView';
 import { PrintMemoSeiop } from '@/components/PrintMemoSeiop';
+import { SeasonalDecorations } from '@/components/SeasonalDecorations';
 import { SidebarGio } from '@/components/SidebarGio';
 import { TopBarGio } from '@/components/TopBarGio';
+import {
+  loadSeasonalMode,
+  resolveActiveSeasonalTheme,
+  saveSeasonalMode,
+  type SeasonalMode,
+} from '@/constants/seasonalThemes';
 import type {
   ActiveView,
   ChatMessage,
@@ -77,6 +84,15 @@ export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
   );
+  const [seasonalMode, setSeasonalMode] = useState<SeasonalMode>(() => loadSeasonalMode());
+  const activeSeasonalTheme = useMemo(
+    () => resolveActiveSeasonalTheme(seasonalMode),
+    [seasonalMode]
+  );
+  const handleChangeSeasonalMode = useCallback((next: SeasonalMode) => {
+    setSeasonalMode(next);
+    saveSeasonalMode(next);
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
@@ -639,19 +655,26 @@ export default function App() {
   // Tela de Login para Empresas (rota /login ou acesso não autenticado — padrão oficial GIO)
   if (loginRoute || authBlocked) {
     return (
-      <LoginEmpresaPage
-        noticeMessage={authBlocked?.message ?? null}
-        canReturnToPanel={Boolean(loginRoute && !authBlocked && !getGioToken())}
-        onReturnToPanel={handleReturnFromLogin}
-        darkMode={darkMode}
-        onToggleDarkMode={handleToggleDarkModeSimple}
-        onAuthenticated={() => handleCompanyAuthenticated()}
-      />
+      <>
+        <SeasonalDecorations theme={activeSeasonalTheme} />
+        <LoginEmpresaPage
+          noticeMessage={authBlocked?.message ?? null}
+          canReturnToPanel={Boolean(loginRoute && !authBlocked && !getGioToken())}
+          onReturnToPanel={handleReturnFromLogin}
+          darkMode={darkMode}
+          onToggleDarkMode={handleToggleDarkModeSimple}
+          seasonalMode={seasonalMode}
+          activeSeasonalTheme={activeSeasonalTheme}
+          onChangeSeasonalMode={handleChangeSeasonalMode}
+          onAuthenticated={() => handleCompanyAuthenticated()}
+        />
+      </>
     );
   }
 
   return (
     <div className="relative flex min-h-screen bg-gelo text-slate-900 transition-colors duration-200 dark:bg-gray-950 dark:text-slate-100">
+      <SeasonalDecorations theme={activeSeasonalTheme} />
       {/* Fundos Blueprint oficiais do GIO */}
       <div
         aria-hidden="true"
@@ -706,6 +729,9 @@ export default function App() {
           gio={gioSummary}
           ecosystemApps={ecosystemApps}
           simulation={simulation}
+          seasonalMode={seasonalMode}
+          activeSeasonalTheme={activeSeasonalTheme}
+          onChangeSeasonalMode={handleChangeSeasonalMode}
           onChangeSimulation={handleChangeSimulation}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenNewCompany={() => handleOpenNewCompanyModal(null)}

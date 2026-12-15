@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlternadorApps } from '@/components/AlternadorApps';
+import { SeasonalModeMenu } from '@/components/SeasonalModeMenu';
+import type { SeasonalMode, SeasonalThemeConfig } from '@/constants/seasonalThemes';
 import type {
   ActiveView,
   EcosystemApp,
@@ -14,6 +16,9 @@ interface TopBarGioProps {
   gio: GioSummary | null;
   ecosystemApps: EcosystemApp[];
   simulation: SimulationState;
+  seasonalMode: SeasonalMode;
+  activeSeasonalTheme: SeasonalThemeConfig | null;
+  onChangeSeasonalMode: (next: SeasonalMode) => void;
   onChangeSimulation: (next: SimulationState) => void;
   onOpenMobileMenu: () => void;
   onOpenNewCompany: () => void;
@@ -52,6 +57,9 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
   gio,
   ecosystemApps,
   simulation,
+  seasonalMode,
+  activeSeasonalTheme,
+  onChangeSeasonalMode,
   onChangeSimulation,
   onOpenMobileMenu,
   onOpenNewCompany,
@@ -165,6 +173,14 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
             <span className="hidden sm:inline md:hidden">Novo</span>
           </button>
         )}
+
+        {/* Modo de Decoração Sazonal (Calendário de Feriados) */}
+        <SeasonalModeMenu
+          mode={seasonalMode}
+          activeTheme={activeSeasonalTheme}
+          onChangeMode={onChangeSeasonalMode}
+          variant="topbar"
+        />
 
         {/* Alternador Oficial do Ecossistema GIO (filtrado pelos acessos do usuário) */}
         <AlternadorApps apps={ecosystemApps} />

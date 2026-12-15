@@ -80,9 +80,53 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-troca-setor,
-  .animate-tremidinha {
+  .animate-tremidinha,
+  .gio-seasonal-fall,
+  .gio-seasonal-float {
     animation: none !important;
   }
+  .gio-seasonal-fall,
+  .gio-seasonal-float {
+    display: none !important;
+  }
+}
+
+@keyframes gioSeasonalFall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(14px, 50vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(-10px, 108vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes gioSeasonalFloat {
+  0% {
+    transform: translate3d(0, 105vh, 0) scale(0.85) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-12px, 48vh, 0) scale(1.05) rotate(160deg);
+  }
+  100% {
+    transform: translate3d(12px, -8vh, 0) scale(0.9) rotate(320deg);
+  }
+}
+
+.gio-seasonal-fall {
+  animation-name: gioSeasonalFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.gio-seasonal-float {
+  animation-name: gioSeasonalFloat;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
 }
 
 @layer base {

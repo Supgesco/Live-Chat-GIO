@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { chatApi, extractApiError, saveAuthToken } from '@/api/chatApi';
+import { SeasonalModeMenu } from '@/components/SeasonalModeMenu';
+import type { SeasonalMode, SeasonalThemeConfig } from '@/constants/seasonalThemes';
 import type {
   CompanyFirstAccessTokenResponse,
   CompanyLoginResponse,
@@ -13,6 +15,9 @@ interface LoginEmpresaPageProps {
   onReturnToPanel?: () => void;
   darkMode?: boolean;
   onToggleDarkMode?: () => void;
+  seasonalMode?: SeasonalMode;
+  activeSeasonalTheme?: SeasonalThemeConfig | null;
+  onChangeSeasonalMode?: (next: SeasonalMode) => void;
   onAuthenticated: (result: CompanyLoginResponse) => void;
 }
 
@@ -96,6 +101,9 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   onReturnToPanel,
   darkMode = false,
   onToggleDarkMode,
+  seasonalMode = 'auto',
+  activeSeasonalTheme = null,
+  onChangeSeasonalMode,
   onAuthenticated,
 }) => {
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -492,6 +500,15 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
             />
 
             <div className="flex items-center gap-2">
+              {onChangeSeasonalMode && (
+                <SeasonalModeMenu
+                  mode={seasonalMode}
+                  activeTheme={activeSeasonalTheme}
+                  onChangeMode={onChangeSeasonalMode}
+                  variant="login"
+                />
+              )}
+
               {onToggleDarkMode && (
                 <button
                   type="button"
