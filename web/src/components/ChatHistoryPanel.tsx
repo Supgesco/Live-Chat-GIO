@@ -104,13 +104,11 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   };
 
   const toggleConclusion = (target: ConclusionStatusKey) => {
-    setConclusionFilter((prev) => {
-      const next = prev === target ? 'todos' : target;
-      if (next !== 'todos') {
-        setStatusFilter('concluidos');
-      }
-      return next;
-    });
+    const next = conclusionFilter === target ? 'todos' : target;
+    setConclusionFilter(next);
+    if (next !== 'todos' && statusFilter !== 'todos' && statusFilter !== 'concluidos') {
+      setStatusFilter('todos');
+    }
   };
 
   const filteredItems = useMemo(() => {
@@ -473,14 +471,14 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
           )}
         </div>
 
-        {/* Card 3: Concluídos / Arquivados + Fases de Conclusão */}
+        {/* Card 3: Concluídos / Arquivados */}
         <div className="relative">
           <button
             type="button"
             aria-expanded={openMenu === 'concluidos'}
             aria-haspopup="menu"
             onClick={() => setOpenMenu((prev) => (prev === 'concluidos' ? null : 'concluidos'))}
-            title="Abrir opções de filtro de chats concluídos e fases de encerramento"
+            title="Abrir opções de filtro de chats concluídos e arquivados"
             className={`cartao-kpi group flex h-full w-full flex-col justify-between text-left transition cursor-pointer ${
               openMenu === 'concluidos' ||
               statusFilter === 'concluidos' ||
@@ -543,75 +541,56 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
               <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                 Chats Concluídos / Arquivados
               </div>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const alreadyAllClosed =
-                    statusFilter === 'concluidos' && conclusionFilter === 'todos';
-                  setStatusFilter(alreadyAllClosed ? 'todos' : 'concluidos');
-                  setConclusionFilter('todos');
-                  setOpenMenu(null);
-                }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                  statusFilter === 'concluidos' && conclusionFilter === 'todos'
-                    ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <i className="bi bi-check-circle-fill text-[11px] text-emerald-600 dark:text-emerald-400" />
-                  <span>Todos os concluídos</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                    {concluidos}
-                  </span>
-                  {statusFilter === 'concluidos' && conclusionFilter === 'todos' && (
-                    <i className="bi bi-check-lg text-xs" />
-                  )}
-                </span>
-              </button>
-
-              {(data?.por_conclusao ?? []).length > 0 && (
-                <>
-                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
-                  <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Por Fase de Conclusão
-                  </p>
-                  {(data?.por_conclusao ?? []).map((c) => {
-                    const cs = getConclusionStatusStyle(c.key);
-                    const active = conclusionFilter === c.key;
-                    return (
-                      <button
-                        key={c.key}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          toggleConclusion(c.key);
-                          setOpenMenu(null);
-                        }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] transition cursor-pointer ${
-                          active
-                            ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+              {(
+                [
+                  {
+                    value: 'todos',
+                    label: 'Exibir todo o histórico',
+                    icon: 'bi-layers',
+                    count: totalChats,
+                  },
+                  {
+                    value: 'concluidos',
+                    label: 'Todos os concluídos',
+                    icon: 'bi-check-circle-fill',
+                    count: concluidos,
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = statusFilter === opt.value && conclusionFilter === 'todos';
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setStatusFilter(opt.value);
+                      setConclusionFilter('todos');
+                      setOpenMenu(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                      active
+                        ? 'bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <i
+                        className={`bi ${opt.icon} text-[11px] ${
+                          opt.value === 'concluidos' ? 'text-emerald-600 dark:text-emerald-400' : ''
                         }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${cs.dotClass}`} />
-                          <span className="truncate">{cs.shortLabel}</span>
-                        </span>
-                        <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                          <span>{c.total}</span>
-                          {active && (
-                            <i className="bi bi-check-lg text-emerald-700 dark:text-emerald-300" />
-                          )}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </>
-              )}
+                      />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {opt.count}
+                      </span>
+                      {active && <i className="bi bi-check-lg text-xs" />}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -783,23 +762,57 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                <div className="mb-2.5">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                    Resumo por Fase de Conclusão
-                  </h3>
+                <div className="mb-2.5 flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      Resumo por Fase de Conclusão
+                    </h3>
+                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                      Clique em uma fase para filtrar os atendimentos concluídos
+                    </p>
+                  </div>
+                  {conclusionFilter !== 'todos' && (
+                    <button
+                      type="button"
+                      onClick={() => setConclusionFilter('todos')}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700 transition hover:bg-slate-300 dark:bg-gray-700 dark:text-slate-200 dark:hover:bg-gray-600 cursor-pointer"
+                    >
+                      <span>Limpar</span>
+                      <i className="bi bi-x text-xs leading-none" />
+                    </button>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {(data?.por_conclusao ?? []).map((c) => {
                     const cs = getConclusionStatusStyle(c.key);
+                    const isSelected = conclusionFilter === c.key;
+                    const isDimmed = conclusionFilter !== 'todos' && !isSelected;
                     return (
-                      <span
+                      <button
                         key={c.key}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold ${cs.badgeClass}`}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => toggleConclusion(c.key)}
+                        title={
+                          isSelected
+                            ? `Remover filtro "${cs.label}"`
+                            : `Filtrar por "${cs.label}" (${c.total})`
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${cs.badgeClass} ${
+                          isSelected
+                            ? 'ring-2 ring-[#005a92] ring-offset-1 shadow-xs dark:ring-sky-400 dark:ring-offset-gray-900'
+                            : isDimmed
+                              ? 'opacity-60 hover:opacity-100'
+                              : 'hover:shadow-xs hover:brightness-95 dark:hover:brightness-110'
+                        }`}
                       >
                         <i className={`bi ${cs.icon}`} />
                         <span>{cs.shortLabel}:</span>
                         <span className="font-mono">{c.total}</span>
-                      </span>
+                        {isSelected && (
+                          <i className="bi bi-funnel-fill ml-0.5 text-[9px] opacity-85" />
+                        )}
+                      </button>
                     );
                   })}
                 </div>
