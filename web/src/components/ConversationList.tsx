@@ -80,13 +80,6 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       icon: 'bi-envelope-exclamation',
       badge: counts.nao_lidas,
     },
-    {
-      value: 'concluidos',
-      label: 'Chats concluídos',
-      helper: 'Atendimentos encerrados para consulta',
-      icon: 'bi-check-circle',
-      badge: counts.concluidos,
-    },
     ...(canViewTrash
       ? [
           {
@@ -220,17 +213,17 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           )}
         </div>
 
-        {/* Filtro selecionável abaixo da busca (opção de escolha) */}
+        {/* Filtro selecionável abaixo da busca (em Atendimento Online sem "Chats concluídos"; em Chats Concluídos apenas fase) */}
         <div className="space-y-2 pt-0.5">
-          <SelectGio
-            value={isConcludedView ? 'concluidos' : statusFilter}
-            onChange={(val) => onStatusFilterChange(val as ConversationStatusFilter)}
-            options={filterOptions}
-            prefixIcon="bi-funnel"
-            ariaLabel="Filtrar atendimentos"
-          />
-
-          {effectiveConcluded && (
+          {!isConcludedView ? (
+            <SelectGio
+              value={statusFilter === 'concluidos' ? 'ativos' : statusFilter}
+              onChange={(val) => onStatusFilterChange(val as ConversationStatusFilter)}
+              options={filterOptions}
+              prefixIcon="bi-funnel"
+              ariaLabel="Filtrar atendimentos"
+            />
+          ) : (
             <SelectGio
               value={conclusionFilter}
               onChange={(val) => onConclusionFilterChange(val as ConclusionStatusFilter)}

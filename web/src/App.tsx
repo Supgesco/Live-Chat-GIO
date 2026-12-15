@@ -380,14 +380,15 @@ export default function App() {
     setDebouncedSearch('');
     setConclusionFilter('todos');
     if (isClosedHint) {
-      setListFilter('concluidos');
+      setActiveView('concluidos');
+      setListFilter('ativos');
     } else {
+      setActiveView('chat');
       setListFilter('ativos');
     }
     if (access?.permissions.can_view_all_conversations) {
       setActiveSector('todos');
     }
-    setActiveView('chat');
     setMobileChatOpen(true);
     try {
       const data = await chatApi.getConversation(conversationId, true);
@@ -397,8 +398,9 @@ export default function App() {
         setCounts(data.counts);
       }
       if (data.conversation.status === 'concluido') {
-        setListFilter('concluidos');
+        setActiveView('concluidos');
       } else {
+        setActiveView('chat');
         setListFilter('ativos');
       }
     } catch {
@@ -620,7 +622,7 @@ export default function App() {
           setActiveView(view);
           setMobileChatOpen(false);
           setChatSubTab('conversas');
-          if (view === 'chat' && listFilter === 'lixeira') {
+          if (view === 'chat' && (listFilter === 'lixeira' || listFilter === 'concluidos')) {
             setListFilter('ativos');
           }
         }}
