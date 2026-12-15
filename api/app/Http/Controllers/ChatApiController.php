@@ -1587,6 +1587,10 @@ class ChatApiController extends Controller
                 ->count();
         }
 
+        $encaminhadasNoEscopo = $scoped
+            ->filter(fn (Conversation $c) => is_array($c->forwarding_history) && count($c->forwarding_history) > 0)
+            ->count();
+
         $counts = [
             'todos' => 0,
             'subfisco' => 0,
@@ -1599,6 +1603,7 @@ class ChatApiController extends Controller
             'nao_lidas' => 0,
             'lixeira' => $ctx->canViewTrash() ? Conversation::onlyTrashed()->count() : 0,
             'encaminhados_historico' => $encaminhadosHistorico,
+            'encaminhadas_total' => $encaminhadasNoEscopo + $encaminhadosHistorico,
         ];
 
         foreach ($scoped as $conv) {

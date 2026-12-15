@@ -168,6 +168,7 @@ export interface SectorCounts {
   nao_lidas: number;
   lixeira: number;
   encaminhados_historico?: number;
+  encaminhadas_total?: number;
 }
 
 export interface GioStats {

@@ -89,7 +89,12 @@ export default function App() {
   const [authBlocked, setAuthBlocked] = useState<{ message: string; loginUrl: string } | null>(null);
 
   const [activeView, setActiveView] = useState<ActiveView>('chat');
-  const [chatSubTab, setChatSubTab] = useState<'conversas' | 'historico'>('conversas');
+  const [chatSubTab, setChatSubTab] = useState<'conversas' | 'historico' | 'encaminhadas'>(
+    'conversas'
+  );
+  const [lastHistorySubTab, setLastHistorySubTab] = useState<'historico' | 'encaminhadas'>(
+    'historico'
+  );
   const [activeSector, setActiveSector] = useState<FilterSectorKey>('todos');
   const [listFilter, setListFilter] = useState<ConversationStatusFilter>('ativos');
   const [conclusionFilter, setConclusionFilter] = useState<ConclusionStatusFilter>('todos');
@@ -760,6 +765,7 @@ export default function App() {
                         if (activeConversation?.forwarded_out_history) {
                           clearReadOnlyHistoryConversation(false);
                         }
+                        setLastHistorySubTab('historico');
                         setChatSubTab('historico');
                         setMobileChatOpen(false);
                       }}
@@ -785,6 +791,36 @@ export default function App() {
                           (access?.permissions.can_view_trash ? counts.lixeira : 0)}
                       </span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeConversation?.forwarded_out_history) {
+                          clearReadOnlyHistoryConversation(false);
+                        }
+                        setLastHistorySubTab('encaminhadas');
+                        setChatSubTab('encaminhadas');
+                        setMobileChatOpen(false);
+                      }}
+                      className={[
+                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
+                        chatSubTab === 'encaminhadas'
+                          ? 'bg-[#005a92] text-white shadow-xs dark:bg-[#075f9a]'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-gray-800 dark:hover:text-white',
+                      ].join(' ')}
+                    >
+                      <i className="bi bi-arrow-left-right text-xs" />
+                      <span>Conversas Encaminhadas</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
+                          chatSubTab === 'encaminhadas'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {counts.encaminhadas_total ?? counts.encaminhados_historico ?? 0}
+                      </span>
+                    </button>
                   </div>
 
                   {chatSubTab === 'historico' && (
@@ -792,11 +828,18 @@ export default function App() {
                       Histórico unificado de atendimentos em andamento, concluídos e arquivados.
                     </span>
                   )}
+                  {chatSubTab === 'encaminhadas' && (
+                    <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 md:inline">
+                      Trilha de conversas encaminhadas entre setores da SEIOP.
+                    </span>
+                  )}
                 </div>
               )}
 
-              {!isConcludedView && chatSubTab === 'historico' ? (
+              {!isConcludedView &&
+              (chatSubTab === 'historico' || chatSubTab === 'encaminhadas') ? (
                 <ChatHistoryPanel
+                  section={chatSubTab}
                   access={access}
                   counts={counts}
                   onOpenConversation={(id, isClosed, isTrashed) =>
@@ -839,7 +882,7 @@ export default function App() {
                     onBackToHistory={() => {
                       clearReadOnlyHistoryConversation(false);
                       setActiveView('chat');
-                      setChatSubTab('historico');
+                      setChatSubTab(lastHistorySubTab);
                       setMobileChatOpen(false);
                     }}
                     conversation={activeConversation}

@@ -21,6 +21,7 @@ type ForwardedSectionFilter = 'todas' | 'enviadas' | 'ativas' | 'concluidas';
 type HistoryKpiMenu = 'total' | 'andamento' | 'concluidos' | 'excluidos' | null;
 
 interface ChatHistoryPanelProps {
+  section?: 'historico' | 'encaminhadas';
   access: GioAccessContext | null;
   counts: SectorCounts;
   onOpenConversation: (conversationId: number, isClosed?: boolean, isTrashed?: boolean) => void;
@@ -32,6 +33,7 @@ function pct(part: number, whole: number): number {
 }
 
 export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
+  section = 'historico',
   access,
   counts,
   onOpenConversation,
@@ -45,6 +47,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const [sectorFilter, setSectorFilter] = useState<'todos' | SectorKey>('todos');
   const [conclusionFilter, setConclusionFilter] = useState<'todos' | ConclusionStatusKey>('todos');
   const [forwardedFilter, setForwardedFilter] = useState<ForwardedSectionFilter>('todas');
+  const [forwardedQuery, setForwardedQuery] = useState('');
   const [query, setQuery] = useState('');
   const [openMenu, setOpenMenu] = useState<HistoryKpiMenu>(null);
   const kpiGridRef = useRef<HTMLDivElement | null>(null);
@@ -93,6 +96,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
     counts.nao_lidas,
     counts.lixeira,
     counts.encaminhados_historico,
+    counts.encaminhadas_total,
   ]);
 
   const clearAll = () => {
@@ -166,15 +170,36 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const forwardedItems = useMemo(() => {
     const raw =
       data?.encaminhadas ?? (data?.recentes ?? []).filter((item) => Boolean(item.has_forwarding));
+    const q = forwardedQuery
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
 
     return raw.filter((item) => {
       const isClosed = item.status === 'concluido';
       if (forwardedFilter === 'enviadas' && !item.forwarded_out_history) return false;
       if (forwardedFilter === 'ativas' && (isClosed || item.is_trashed)) return false;
       if (forwardedFilter === 'concluidas' && (!isClosed || item.is_trashed)) return false;
+      if (q) {
+        const hay = [
+          item.title,
+          item.subtitle ?? '',
+          item.protocol ?? '',
+          item.processo_sei ?? '',
+          item.municipio ?? '',
+          item.last_forwarding?.from_sector ?? '',
+          item.current_sector ?? '',
+        ]
+          .join(' ')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [data?.encaminhadas, data?.recentes, forwardedFilter]);
+  }, [data?.encaminhadas, data?.recentes, forwardedFilter, forwardedQuery]);
 
   const totalForwarded =
     data?.kpis?.encaminhadas_total ??
@@ -239,6 +264,227 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
 
   const isAndamentoActive =
     statusFilter === 'ativos' || statusFilter === 'aguardando' || statusFilter === 'nao_lidas';
+
+  if (section === 'encaminhadas') {
+    return (
+      <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-4 pt-1 sm:px-0 sm:pb-0 sm:pt-0 animate-[surgir_0.28s_ease-out_both]">
+        <div className="cartao-gio p-4 sm:p-5">
+          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+                  <i className="bi bi-arrow-left-right text-xs" />
+                </span>
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  Conversas Encaminhadas
+                </h3>
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                  {forwardedItems.length}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                {isEmpresa
+                  ? 'Atendimentos da sua empresa que foram encaminhados entre setores da SEIOP.'
+                  : 'Histórico de conversas encaminhadas entre setores no seu escopo — clique para consultar.'}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <i className="bi bi-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                <input
+                  type="text"
+                  value={forwardedQuery}
+                  onChange={(e) => setForwardedQuery(e.target.value)}
+                  placeholder={
+                    isEmpresa
+                      ? 'Buscar protocolo, setor…'
+                      : 'Buscar empresa, protocolo, setor…'
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-7 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:outline-none focus:ring-2 focus:ring-[#005a92]/20 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100"
+                />
+                {forwardedQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setForwardedQuery('')}
+                    aria-label="Limpar busca"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <i className="bi bi-x-circle-fill text-xs" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: 'todas', label: 'Todas', count: totalForwarded },
+                    ...(totalForwardedOut > 0
+                      ? [{ key: 'enviadas', label: 'Enviadas a outros setores', count: totalForwardedOut }]
+                      : []),
+                    { key: 'ativas', label: 'Em andamento', count: null },
+                    { key: 'concluidas', label: 'Concluídas', count: null },
+                  ] as Array<{ key: ForwardedSectionFilter; label: string; count: number | null }>
+                ).map((opt) => {
+                  const active = forwardedFilter === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setForwardedFilter(opt.key)}
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-600 text-white shadow-2xs dark:border-indigo-400 dark:bg-indigo-500'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-indigo-500/60 dark:hover:text-indigo-300'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {opt.count !== null && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 font-mono text-[9.5px] ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {opt.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {loading && !data ? (
+            <div className="h-40 animate-pulse rounded-xl bg-slate-100 dark:bg-gray-800/70" />
+          ) : forwardedItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-12 text-center text-xs text-slate-400 dark:border-gray-800 dark:bg-gray-800/30">
+              <i className="bi bi-arrow-left-right mb-2 text-2xl opacity-50" />
+              <p>Nenhuma conversa encaminhada encontrada para o filtro selecionado.</p>
+              {(forwardedFilter !== 'todas' || forwardedQuery.trim() !== '') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForwardedFilter('todas');
+                    setForwardedQuery('');
+                  }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#005a92] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#075f9a] cursor-pointer"
+                >
+                  <i className="bi bi-arrow-counterclockwise" />
+                  <span>Limpar filtros</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {forwardedItems.map((rec) => {
+                const targetSec = getSectorStyle(rec.current_sector);
+                const lastFwd = rec.last_forwarding;
+                const originKey = (lastFwd?.from_sector || 'subfisco').toLowerCase();
+                const originSec = getSectorStyle(originKey);
+                const isTrashed = Boolean(rec.is_trashed);
+                const isClosed = rec.status === 'concluido';
+                const closedStyle =
+                  !isTrashed && isClosed ? getConclusionStatusStyle(rec.conclusion_status) : null;
+
+                return (
+                  <button
+                    key={`fwd-${rec.id}`}
+                    type="button"
+                    onClick={() => onOpenConversation(rec.id, isClosed, isTrashed)}
+                    className="flex w-full flex-col justify-between gap-2 rounded-xl border border-slate-200/80 bg-white p-3.5 text-left transition hover:border-indigo-400/70 hover:shadow-xs dark:border-gray-700 dark:bg-gray-900/70 dark:hover:border-indigo-500/60 cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                            {isEmpresa ? rec.subtitle || rec.protocol || rec.title : rec.title}
+                          </span>
+                          {rec.protocol && (
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {rec.protocol}
+                            </span>
+                          )}
+                        </div>
+                        {!isEmpresa && rec.subtitle && (
+                          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {rec.subtitle}
+                            {rec.municipio ? ` · ${rec.municipio}` : ''}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        {lastFwd?.date_time || rec.updated_at_formatted}
+                      </span>
+                    </div>
+
+                    {/* Trilha de encaminhamento: Origem -> Destino */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold ${originSec.badgeClass}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${originSec.dotColor}`} />
+                        {originSec.sigla}
+                      </span>
+                      <i className="bi bi-arrow-right text-[10px] text-slate-400" />
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold ${targetSec.badgeClass}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${targetSec.dotColor}`} />
+                        {targetSec.sigla}
+                      </span>
+
+                      {(rec.forwarding_count ?? 1) > 1 && (
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-slate-500 dark:bg-gray-800 dark:text-slate-300">
+                          {rec.forwarding_count}x
+                        </span>
+                      )}
+
+                      {rec.forwarded_out_history && !isTrashed && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300">
+                          <i className="bi bi-eye" />
+                          Somente leitura
+                        </span>
+                      )}
+
+                      {closedStyle ? (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold ${closedStyle.badgeClass}`}
+                        >
+                          <i className={`bi ${closedStyle.icon}`} />
+                          {closedStyle.shortLabel}
+                        </span>
+                      ) : !isTrashed ? (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                          Em andamento
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {lastFwd?.reason && (
+                      <p className="line-clamp-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 text-[10.5px] italic text-slate-600 dark:border-gray-800 dark:bg-gray-800/60 dark:text-slate-300">
+                        “{lastFwd.reason}”
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] dark:border-gray-800">
+                      <span className="text-slate-400">{rec.messages_count} msg(s)</span>
+                      <span className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400">
+                        {rec.forwarded_out_history ? 'Ver histórico' : 'Abrir chat'}
+                        <i className="bi bi-arrow-right" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 pb-4 pt-1 sm:px-0 sm:pb-0 sm:pt-0 animate-[surgir_0.28s_ease-out_both]">
@@ -1032,182 +1278,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 </div>
               )}
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Seção dedicada: Conversas Encaminhadas */}
-      <div className="cartao-gio p-4 sm:p-5">
-        <div className="mb-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
-                <i className="bi bi-arrow-left-right text-xs" />
-              </span>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                Conversas Encaminhadas
-              </h3>
-              <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
-                {forwardedItems.length}
-              </span>
-            </div>
-            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              {isEmpresa
-                ? 'Atendimentos da sua empresa que foram encaminhados entre setores da SEIOP.'
-                : 'Histórico de conversas encaminhadas entre setores no seu escopo — clique para consultar.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { key: 'todas', label: 'Todas', count: totalForwarded },
-                ...(totalForwardedOut > 0
-                  ? [{ key: 'enviadas', label: 'Enviadas a outros setores', count: totalForwardedOut }]
-                  : []),
-                { key: 'ativas', label: 'Em andamento', count: null },
-                { key: 'concluidas', label: 'Concluídas', count: null },
-              ] as Array<{ key: ForwardedSectionFilter; label: string; count: number | null }>
-            ).map((opt) => {
-              const active = forwardedFilter === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setForwardedFilter(opt.key)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${
-                    active
-                      ? 'border-indigo-500 bg-indigo-600 text-white shadow-2xs dark:border-indigo-400 dark:bg-indigo-500'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-indigo-500/60 dark:hover:text-indigo-300'
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  {opt.count !== null && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 font-mono text-[9.5px] ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {opt.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {loading && !data ? (
-          <div className="h-28 animate-pulse rounded-xl bg-slate-100 dark:bg-gray-800/70" />
-        ) : forwardedItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-8 text-center text-xs text-slate-400 dark:border-gray-800 dark:bg-gray-800/30">
-            <i className="bi bi-arrow-left-right mb-1.5 text-xl opacity-50" />
-            <p>Nenhuma conversa encaminhada encontrada para o filtro selecionado.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {forwardedItems.map((rec) => {
-              const targetSec = getSectorStyle(rec.current_sector);
-              const lastFwd = rec.last_forwarding;
-              const originKey = (lastFwd?.from_sector || 'subfisco').toLowerCase();
-              const originSec = getSectorStyle(originKey);
-              const isTrashed = Boolean(rec.is_trashed);
-              const isClosed = rec.status === 'concluido';
-              const closedStyle =
-                !isTrashed && isClosed ? getConclusionStatusStyle(rec.conclusion_status) : null;
-
-              return (
-                <button
-                  key={`fwd-${rec.id}`}
-                  type="button"
-                  onClick={() => onOpenConversation(rec.id, isClosed, isTrashed)}
-                  className="flex w-full flex-col justify-between gap-2 rounded-xl border border-slate-200/80 bg-white p-3 text-left transition hover:border-indigo-400/70 hover:shadow-xs dark:border-gray-700 dark:bg-gray-900/70 dark:hover:border-indigo-500/60 cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                          {isEmpresa ? rec.subtitle || rec.protocol || rec.title : rec.title}
-                        </span>
-                        {rec.protocol && (
-                          <span className="font-mono text-[10px] text-slate-400">
-                            {rec.protocol}
-                          </span>
-                        )}
-                      </div>
-                      {!isEmpresa && rec.subtitle && (
-                        <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                          {rec.subtitle}
-                          {rec.municipio ? ` · ${rec.municipio}` : ''}
-                        </p>
-                      )}
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
-                      {lastFwd?.date_time || rec.updated_at_formatted}
-                    </span>
-                  </div>
-
-                  {/* Trilha de encaminhamento: Origem -> Destino */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold ${originSec.badgeClass}`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${originSec.dotColor}`} />
-                      {originSec.sigla}
-                    </span>
-                    <i className="bi bi-arrow-right text-[10px] text-slate-400" />
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold ${targetSec.badgeClass}`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${targetSec.dotColor}`} />
-                      {targetSec.sigla}
-                    </span>
-
-                    {(rec.forwarding_count ?? 1) > 1 && (
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-slate-500 dark:bg-gray-800 dark:text-slate-300">
-                        {rec.forwarding_count}x
-                      </span>
-                    )}
-
-                    {rec.forwarded_out_history && !isTrashed && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300">
-                        <i className="bi bi-eye" />
-                        Somente leitura
-                      </span>
-                    )}
-
-                    {closedStyle ? (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold ${closedStyle.badgeClass}`}
-                      >
-                        <i className={`bi ${closedStyle.icon}`} />
-                        {closedStyle.shortLabel}
-                      </span>
-                    ) : !isTrashed ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-                        Em andamento
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {lastFwd?.reason && (
-                    <p className="line-clamp-2 rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 text-[10.5px] italic text-slate-600 dark:border-gray-800 dark:bg-gray-800/60 dark:text-slate-300">
-                      “{lastFwd.reason}”
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] dark:border-gray-800">
-                    <span className="text-slate-400">{rec.messages_count} msg(s)</span>
-                    <span className="inline-flex items-center gap-1 font-bold text-indigo-600 dark:text-indigo-400">
-                      {rec.forwarded_out_history ? 'Ver histórico' : 'Abrir chat'}
-                      <i className="bi bi-arrow-right" />
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
           </div>
         )}
       </div>
