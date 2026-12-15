@@ -16,7 +16,6 @@ type HistoryStatusFilter =
   | 'aguardando'
   | 'nao_lidas'
   | 'concluidos'
-  | 'encaminhadas'
   | 'excluidos';
 type ForwardedSectionFilter = 'todas' | 'enviadas' | 'ativas' | 'concluidas';
 type HistoryKpiMenu = 'total' | 'andamento' | 'concluidos' | 'excluidos' | null;
@@ -135,7 +134,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
         return false;
       }
       if (statusFilter === 'concluidos' && (isTrashed || !isClosed)) return false;
-      if (statusFilter === 'encaminhadas' && !item.has_forwarding) return false;
       if (statusFilter === 'excluidos' && !isTrashed) return false;
 
       if (conclusionFilter !== 'todos') {
@@ -206,7 +204,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
       aguardando: 'Status: Aguardando resposta',
       nao_lidas: 'Status: Não lidas',
       concluidos: 'Status: Concluídos',
-      encaminhadas: 'Status: Encaminhadas',
       excluidos: 'Status: Excluídos / Lixeira',
     };
     activeChips.push({
@@ -336,32 +333,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                   <span>Exibir todos (limpar filtros)</span>
                 </span>
                 {!hasAnyFilter && <i className="bi bi-check-lg text-xs" />}
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setStatusFilter(statusFilter === 'encaminhadas' ? 'todos' : 'encaminhadas');
-                  setConclusionFilter('todos');
-                  setOpenMenu(null);
-                }}
-                className={`mt-0.5 flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer ${
-                  statusFilter === 'encaminhadas'
-                    ? 'bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-                    : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/80'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <i className="bi bi-arrow-left-right text-[11px] text-indigo-600 dark:text-indigo-400" />
-                  <span>Conversas encaminhadas</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                    {totalForwarded}
-                  </span>
-                  {statusFilter === 'encaminhadas' && <i className="bi bi-check-lg text-xs" />}
-                </span>
               </button>
 
               {(data?.por_setor ?? []).length > 0 && (
