@@ -49,60 +49,67 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
     theme.animationStyle === 'fall' ? 'gio-seasonal-fall' : 'gio-seasonal-float';
 
   return (
-    <div
-      aria-hidden="true"
-      className="nao-imprimir pointer-events-none fixed inset-0 z-[55] overflow-hidden select-none"
-    >
-      {/* Faixa superior temática ultrafina (3px) */}
+    <>
+      {/* Faixa superior temática ultrafina (3px) e bandeirinhas no topo */}
       <div
-        className="absolute inset-x-0 top-0 h-[3px] opacity-90"
-        style={{ background: theme.accentGradient }}
-      />
+        aria-hidden="true"
+        className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-5 overflow-hidden select-none"
+      >
+        <div
+          className="absolute inset-x-0 top-0 h-[3px] opacity-90"
+          style={{ background: theme.accentGradient }}
+        />
 
-      {/* Bandeirinhas discretas no topo para Festas Juninas e Carnaval */}
-      {showBunting && (
-        <svg
-          viewBox="0 0 1200 22"
-          preserveAspectRatio="none"
-          className="absolute inset-x-0 top-[2px] h-4 w-full opacity-80"
-        >
-          {Array.from({ length: 40 }).map((_, idx) => {
-            const x = idx * 30;
-            const fill = buntingColors[idx % buntingColors.length];
-            return (
-              <polygon
-                key={idx}
-                points={`${x},0 ${x + 30},0 ${x + 15},18`}
-                fill={fill}
-                fillOpacity="0.72"
-              />
-            );
-          })}
-        </svg>
-      )}
-
-      {/* Partículas leves flutuantes / queda suave (desativadas automaticamente em prefers-reduced-motion) */}
-      {PARTICLES.map((p, idx) => {
-        const symbol = theme.particleSymbols[p.symbolIdx % theme.particleSymbols.length];
-        const color = theme.particleColors[p.colorIdx % theme.particleColors.length];
-        return (
-          <span
-            key={idx}
-            className={`${animClass} absolute top-0`}
-            style={{
-              left: p.left,
-              fontSize: p.size,
-              color,
-              opacity: p.opacity,
-              animationDuration: p.duration,
-              animationDelay: p.delay,
-              textShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
-            }}
+        {/* Bandeirinhas discretas no topo para Festas Juninas e Carnaval */}
+        {showBunting && (
+          <svg
+            viewBox="0 0 1200 22"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 top-[2px] h-4 w-full opacity-80"
           >
-            {symbol}
-          </span>
-        );
-      })}
-    </div>
+            {Array.from({ length: 40 }).map((_, idx) => {
+              const x = idx * 30;
+              const fill = buntingColors[idx % buntingColors.length];
+              return (
+                <polygon
+                  key={idx}
+                  points={`${x},0 ${x + 30},0 ${x + 15},18`}
+                  fill={fill}
+                  fillOpacity="0.72"
+                />
+              );
+            })}
+          </svg>
+        )}
+      </div>
+
+      {/* Camada de partículas no background (z-[1]: acima do fundo blueprint z-0 e atrás do chat/cards z-10) */}
+      <div
+        aria-hidden="true"
+        className="nao-imprimir pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
+      >
+        {PARTICLES.map((p, idx) => {
+          const symbol = theme.particleSymbols[p.symbolIdx % theme.particleSymbols.length];
+          const color = theme.particleColors[p.colorIdx % theme.particleColors.length];
+          return (
+            <span
+              key={idx}
+              className={`${animClass} absolute top-0`}
+              style={{
+                left: p.left,
+                fontSize: p.size,
+                color,
+                opacity: p.opacity,
+                animationDuration: p.duration,
+                animationDelay: p.delay,
+                textShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
+              }}
+            >
+              {symbol}
+            </span>
+          );
+        })}
+      </div>
+    </>
   );
 };
