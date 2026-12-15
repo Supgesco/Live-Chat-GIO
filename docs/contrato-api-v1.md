@@ -28,7 +28,7 @@ Sem autenticação válida, os endpoints `/api/v1/*` retornam **`401 Unauthorize
   - Sucesso: `200 OK` → `{ "sent": true, "sender": "giosuporte@obras.rj.gov.br", "email", "empresa": { "id_empresa", "nome_empresa", "cnpj" }, "expires_in_minutes": 15, "resend_cooldown_seconds": 60 }`
   - Falha: `422 Unprocessable Entity` (CNPJ não cadastrado / já ativado / validação) || `503 Service Unavailable`
 - **`POST /api/v1/auth/company/first-access/complete`** *(e alias `POST /api/v1/auth/company/register` — Etapa 2, throttle 10/min)*:
-  - Body: `{ "cnpj": "14 dígitos", "email": "string", "token": "6 dígitos", "password": "mín. 8 caracteres, 1 maiúscula, 1 minúscula e 1 número", "password_confirmation": "igual" }`
+  - Body: `{ "cnpj": "14 dígitos", "email": "string", "token": "6 dígitos", "password": "mín. 8 caracteres, 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial", "password_confirmation": "igual" }`
   - Valida o código de 6 dígitos (máx. 5 tentativas, expiração 15 min, uso único), grava credencial em `company_accounts` (local) e emite token `gioemp_`.
   - Sucesso: `201 Created` → `{ "token", "expires_at", "empresa" }`
   - Falha: `422 Unprocessable Entity` (código ausente/inválido/expirado/já utilizado ou validação)
@@ -42,7 +42,7 @@ Sem autenticação válida, os endpoints `/api/v1/*` retornam **`401 Unauthorize
   - Valida o código (máx. 5 tentativas, expiração 15 min) e emite um `reset_ticket` temporário (`giorst_...`, validade 15 min) liberando a aba de alteração de senha.
   - Sucesso: `200 OK` → `{ "verified": true, "reset_ticket": "giorst_...", "expires_in_minutes": 15, "email_masked", "empresa" }`
 - **`POST /api/v1/auth/company/forgot-password/reset`** *(Esqueceu sua senha — Etapa 3, throttle 10/min)*:
-  - Body: `{ "reset_ticket": "giorst_...", "password": "mín. 8 caracteres, 1 maiúscula, 1 minúscula e 1 número", "password_confirmation": "igual" }`
+  - Body: `{ "reset_ticket": "giorst_...", "password": "mín. 8 caracteres, 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial", "password_confirmation": "igual" }`
   - Atualiza a senha em `company_accounts`, invalida o ticket e revoga todas as sessões `gioemp_` anteriores da empresa.
   - Sucesso: `200 OK` → `{ "reset": true, "message", "empresa" }`
 - **`POST /api/v1/auth/company/logout`**:

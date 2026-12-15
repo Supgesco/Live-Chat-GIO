@@ -34,7 +34,7 @@ class CompanyAuthController extends Controller
     public const PASSWORD_RESET_TICKET_TTL_MINUTES = 15;
     public const PASSWORD_RESET_MAX_ATTEMPTS = 5;
     public const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
-    public const PASSWORD_POLICY_MESSAGE = 'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula e 1 número.';
+    public const PASSWORD_POLICY_MESSAGE = 'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula, 1 número e 1 caractere especial (ex.: @, ., !, *).';
 
     public function __construct(
         protected GioIntegrationService $gioService,
@@ -797,7 +797,7 @@ class CompanyAuthController extends Controller
     }
 
     /**
-     * Regras compartilhadas do padrão obrigatório de senha (mín. 8 chars, 1 maiúscula, 1 minúscula e 1 número).
+     * Regras compartilhadas do padrão obrigatório de senha (mín. 8 chars, 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial).
      *
      * @return array<int, string|Closure>
      */
@@ -814,8 +814,9 @@ class CompanyAuthController extends Controller
                 $hasUpper = preg_match('/\p{Lu}/u', $pwd) === 1;
                 $hasLower = preg_match('/\p{Ll}/u', $pwd) === 1;
                 $hasDigit = preg_match('/\d/', $pwd) === 1;
+                $hasSpecial = preg_match('/[^\p{L}\p{N}\s]/u', $pwd) === 1;
 
-                if (!$hasUpper || !$hasLower || !$hasDigit) {
+                if (!$hasUpper || !$hasLower || !$hasDigit || !$hasSpecial) {
                     $fail(self::PASSWORD_POLICY_MESSAGE);
                 }
             },

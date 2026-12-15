@@ -58,13 +58,14 @@ const INDICADORES = [
 ];
 
 const PASSWORD_POLICY_MESSAGE =
-  'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula e 1 número.';
+  'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula, 1 número e 1 caractere especial (ex.: @, ., !, *).';
 
 interface PasswordPolicyCheck {
   minLength: boolean;
   hasUppercase: boolean;
   hasLowercase: boolean;
   hasNumber: boolean;
+  hasSpecial: boolean;
   isValid: boolean;
 }
 
@@ -73,13 +74,15 @@ function evaluatePasswordPolicy(pwd: string): PasswordPolicyCheck {
   const hasUppercase = /\p{Lu}/u.test(pwd);
   const hasLowercase = /\p{Ll}/u.test(pwd);
   const hasNumber = /\d/.test(pwd);
+  const hasSpecial = /[^\p{L}\p{N}\s]/u.test(pwd);
 
   return {
     minLength,
     hasUppercase,
     hasLowercase,
     hasNumber,
-    isValid: minLength && hasUppercase && hasLowercase && hasNumber,
+    hasSpecial,
+    isValid: minLength && hasUppercase && hasLowercase && hasNumber && hasSpecial,
   };
 }
 
@@ -1109,15 +1112,22 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           <ul className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
                             {(
                               [
-                                { ok: regPasswordCheck.minLength, label: 'Mín. 8 caracteres' },
-                                { ok: regPasswordCheck.hasUppercase, label: '1 letra maiúscula' },
-                                { ok: regPasswordCheck.hasLowercase, label: '1 letra minúscula' },
-                                { ok: regPasswordCheck.hasNumber, label: '1 número' },
+                                { ok: regPasswordCheck.minLength, label: 'Mín. 8 caracteres', full: false },
+                                { ok: regPasswordCheck.hasUppercase, label: '1 letra maiúscula', full: false },
+                                { ok: regPasswordCheck.hasLowercase, label: '1 letra minúscula', full: false },
+                                { ok: regPasswordCheck.hasNumber, label: '1 número', full: false },
+                                {
+                                  ok: regPasswordCheck.hasSpecial,
+                                  label: '1 caractere especial (@, ., !, *...)',
+                                  full: true,
+                                },
                               ] as const
                             ).map((rule) => (
                               <li
                                 key={rule.label}
                                 className={`flex items-center gap-1.5 font-medium transition-colors ${
+                                  rule.full ? 'sm:col-span-2' : ''
+                                } ${
                                   rule.ok
                                     ? 'text-emerald-700 dark:text-emerald-400'
                                     : 'text-slate-500 dark:text-slate-400'
@@ -1538,15 +1548,22 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           <ul className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
                             {(
                               [
-                                { ok: forgotPasswordCheck.minLength, label: 'Mín. 8 caracteres' },
-                                { ok: forgotPasswordCheck.hasUppercase, label: '1 letra maiúscula' },
-                                { ok: forgotPasswordCheck.hasLowercase, label: '1 letra minúscula' },
-                                { ok: forgotPasswordCheck.hasNumber, label: '1 número' },
+                                { ok: forgotPasswordCheck.minLength, label: 'Mín. 8 caracteres', full: false },
+                                { ok: forgotPasswordCheck.hasUppercase, label: '1 letra maiúscula', full: false },
+                                { ok: forgotPasswordCheck.hasLowercase, label: '1 letra minúscula', full: false },
+                                { ok: forgotPasswordCheck.hasNumber, label: '1 número', full: false },
+                                {
+                                  ok: forgotPasswordCheck.hasSpecial,
+                                  label: '1 caractere especial (@, ., !, *...)',
+                                  full: true,
+                                },
                               ] as const
                             ).map((rule) => (
                               <li
                                 key={rule.label}
                                 className={`flex items-center gap-1.5 font-medium transition-colors ${
+                                  rule.full ? 'sm:col-span-2' : ''
+                                } ${
                                   rule.ok
                                     ? 'text-emerald-700 dark:text-emerald-400'
                                     : 'text-slate-500 dark:text-slate-400'

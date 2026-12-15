@@ -1384,8 +1384,8 @@ class ChatOnlineFlowTest extends TestCase
         $this->postJson('/api/v1/auth/company/register', [
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
-            'password' => 'Segredo123',
-            'password_confirmation' => 'Segredo123',
+            'password' => 'Segredo@123',
+            'password_confirmation' => 'Segredo@123',
         ])->assertStatus(422);
 
         // 2. CNPJ não cadastrado no GIO é rejeitado na etapa 1 e não dispara e-mail (422)
@@ -1423,12 +1423,12 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
             'token' => $wrongCode,
-            'password' => 'Segredo123',
-            'password_confirmation' => 'Segredo123',
+            'password' => 'Segredo@123',
+            'password_confirmation' => 'Segredo@123',
         ])->assertStatus(422);
 
-        // 4.1. Senhas fora do padrão obrigatório (mín. 8 chars, 1 maiúscula, 1 minúscula, 1 número) são rejeitadas (422) sem invalidar o código
-        foreach (['Abc1234', 'segredo123', 'SEGREDO123', 'SegredoAbc'] as $weakPwd) {
+        // 4.1. Senhas fora do padrão obrigatório (mín. 8 chars, 1 maiúscula, 1 minúscula, 1 número e 1 especial) são rejeitadas (422) sem invalidar o código
+        foreach (['Ab@1234', 'segredo@123', 'SEGREDO@123', 'Segredo@Abc', 'Segredo123'] as $weakPwd) {
             $this->postJson('/api/v1/auth/company/first-access/complete', [
                 'cnpj' => '19.304.206/0001-33',
                 'email' => 'contato@marenge.test',
@@ -1444,8 +1444,8 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
             'token' => $sentToken,
-            'password' => 'Segredo123',
-            'password_confirmation' => 'Segredo123',
+            'password' => 'Segredo@123',
+            'password_confirmation' => 'Segredo@123',
         ]);
         $regRes->assertStatus(201);
         $regRes->assertJsonPath('empresa.id_empresa', 75);
@@ -1457,8 +1457,8 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
             'token' => $sentToken,
-            'password' => 'Segredo123',
-            'password_confirmation' => 'Segredo123',
+            'password' => 'Segredo@123',
+            'password_confirmation' => 'Segredo@123',
         ])->assertStatus(422);
 
         $this->postJson('/api/v1/auth/company/first-access/request-token', [
@@ -1487,14 +1487,14 @@ class ChatOnlineFlowTest extends TestCase
 
         $loginByCnpj = $this->postJson('/api/v1/auth/company/login', [
             'identifier' => '19.304.206/0001-33',
-            'password' => 'Segredo123',
+            'password' => 'Segredo@123',
         ]);
         $loginByCnpj->assertStatus(200)
             ->assertJsonPath('empresa.id_empresa', 75);
 
         $loginByEmail = $this->postJson('/api/v1/auth/company/login', [
             'identifier' => 'contato@marenge.test',
-            'password' => 'Segredo123',
+            'password' => 'Segredo@123',
             'remember' => true,
         ]);
         $loginByEmail->assertStatus(200);
@@ -1846,8 +1846,8 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '11.111.111/0001-11',
             'email' => 'homolog.teste@empresa.test',
             'token' => $sentToken,
-            'password' => 'Teste1234',
-            'password_confirmation' => 'Teste1234',
+            'password' => 'Teste@1234',
+            'password_confirmation' => 'Teste@1234',
         ]);
         $complete->assertStatus(201)
             ->assertJsonPath('empresa.id_empresa', 990001);
@@ -1920,8 +1920,8 @@ class ChatOnlineFlowTest extends TestCase
         // Alteração direta com ticket inválido é bloqueada (422)
         $this->postJson('/api/v1/auth/company/forgot-password/reset', [
             'reset_ticket' => 'giorst_invalido_123456',
-            'password' => 'NovaSenha99',
-            'password_confirmation' => 'NovaSenha99',
+            'password' => 'Nova@Senha99',
+            'password_confirmation' => 'Nova@Senha99',
         ])->assertStatus(422);
 
         // 4. Etapa 2: Código válido confirma o token e emite reset_ticket temporário de uso único
@@ -1941,8 +1941,8 @@ class ChatOnlineFlowTest extends TestCase
             'token' => $resetToken,
         ])->assertStatus(422);
 
-        // 5. Etapa 3: Senhas fora do padrão forte são rejeitadas (422) sem consumir o reset_ticket
-        foreach (['Abc1234', 'novasenha1', 'NOVASENHA1', 'NovaSenhaA'] as $weakPwd) {
+        // 5. Etapa 3: Senhas fora do padrão forte (incl. sem caractere especial) são rejeitadas (422) sem consumir o reset_ticket
+        foreach (['Ab@1234', 'novasenha@1', 'NOVASENHA@1', 'Nova@SenhaA', 'NovaSenha99'] as $weakPwd) {
             $this->postJson('/api/v1/auth/company/forgot-password/reset', [
                 'reset_ticket' => $resetTicket,
                 'password' => $weakPwd,
@@ -1954,8 +1954,8 @@ class ChatOnlineFlowTest extends TestCase
         // 6. Etapa 3: Senha forte válida conclui a alteração e revoga sessões anteriores
         $this->postJson('/api/v1/auth/company/forgot-password/reset', [
             'reset_ticket' => $resetTicket,
-            'password' => 'NovaSenha99',
-            'password_confirmation' => 'NovaSenha99',
+            'password' => 'Nova@Senha99',
+            'password_confirmation' => 'Nova@Senha99',
         ])->assertStatus(200)
             ->assertJsonPath('reset', true)
             ->assertJsonPath('empresa.id_empresa', 75);
@@ -1963,8 +1963,8 @@ class ChatOnlineFlowTest extends TestCase
         // Ticket não pode ser reutilizado (422)
         $this->postJson('/api/v1/auth/company/forgot-password/reset', [
             'reset_ticket' => $resetTicket,
-            'password' => 'OutraSenha88',
-            'password_confirmation' => 'OutraSenha88',
+            'password' => 'Outra@Senha88',
+            'password_confirmation' => 'Outra@Senha88',
         ])->assertStatus(422);
 
         // Sessão antiga foi revogada (401)
@@ -1980,7 +1980,7 @@ class ChatOnlineFlowTest extends TestCase
 
         $this->postJson('/api/v1/auth/company/login', [
             'identifier' => 'financeiro@marenge.test',
-            'password' => 'NovaSenha99',
+            'password' => 'Nova@Senha99',
         ])->assertStatus(200)
             ->assertJsonPath('empresa.id_empresa', 75);
     }
