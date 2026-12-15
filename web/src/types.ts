@@ -328,6 +328,9 @@ export interface ChatHistoryItem {
   status: string;
   conclusion_status: ConclusionStatusKey | null;
   is_trashed?: boolean;
+  has_forwarding?: boolean;
+  forwarding_count?: number;
+  last_forwarding?: ForwardingRecord | null;
   forwarded_out_history?: boolean;
   read_only_for_viewer?: boolean;
   deleted_at_formatted?: string | null;
@@ -347,6 +350,7 @@ export interface ChatHistoryAnalytics {
     nao_lidas: number;
     concluidos: number;
     excluidos?: number;
+    encaminhadas_total?: number;
     encaminhados_outros_setores?: number;
     empresas_distintas: number;
   };
@@ -364,6 +368,7 @@ export interface ChatHistoryAnalytics {
     total: number;
   }>;
   recentes: ChatHistoryItem[];
+  encaminhadas?: ChatHistoryItem[];
 }
 
 export interface GioProject {

@@ -379,6 +379,25 @@ export default function App() {
     void loadConversationDetail(conv.id, false, !conv.is_trashed);
   };
 
+  const clearReadOnlyHistoryConversation = useCallback(
+    (restoreQueueFirst = false) => {
+      pendingConversationIdRef.current = null;
+      if (restoreQueueFirst) {
+        const nextConv = conversations[0] ?? null;
+        setActiveConversation(nextConv);
+        if (nextConv) {
+          void loadConversationDetail(nextConv.id, false, false);
+        } else {
+          setMessages([]);
+        }
+      } else {
+        setActiveConversation(null);
+        setMessages([]);
+      }
+    },
+    [conversations, loadConversationDetail]
+  );
+
   const handleOpenConversationById = async (
     conversationId: number,
     isClosedHint?: boolean,
@@ -644,6 +663,9 @@ export default function App() {
         access={access}
         activeView={activeView}
         onSelectView={(view) => {
+          if (activeConversation?.forwarded_out_history) {
+            clearReadOnlyHistoryConversation(view === 'chat');
+          }
           setActiveView(view);
           setMobileChatOpen(false);
           setChatSubTab('conversas');
@@ -653,6 +675,9 @@ export default function App() {
         }}
         activeSector={activeSector}
         onSelectSector={(sector) => {
+          if (activeConversation?.forwarded_out_history) {
+            clearReadOnlyHistoryConversation(true);
+          }
           setActiveSector(sector);
           setMobileChatOpen(false);
           setChatSubTab('conversas');
@@ -699,7 +724,16 @@ export default function App() {
                   <div className="inline-flex flex-wrap rounded-xl border border-slate-200/90 bg-white/90 p-1 shadow-2xs dark:border-gray-800 dark:bg-gray-900/90">
                     <button
                       type="button"
-                      onClick={() => setChatSubTab('conversas')}
+                      onClick={() => {
+                        setChatSubTab('conversas');
+                        if (
+                          activeConversation?.forwarded_out_history ||
+                          (activeConversation &&
+                            !conversations.some((c) => c.id === activeConversation.id))
+                        ) {
+                          clearReadOnlyHistoryConversation(true);
+                        }
+                      }}
                       className={[
                         'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
                         chatSubTab === 'conversas'
@@ -722,7 +756,13 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => setChatSubTab('historico')}
+                      onClick={() => {
+                        if (activeConversation?.forwarded_out_history) {
+                          clearReadOnlyHistoryConversation(false);
+                        }
+                        setChatSubTab('historico');
+                        setMobileChatOpen(false);
+                      }}
                       className={[
                         'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer',
                         chatSubTab === 'historico'
@@ -797,6 +837,7 @@ export default function App() {
                     hiddenOnMobile={!mobileChatOpen}
                     onBackMobile={() => setMobileChatOpen(false)}
                     onBackToHistory={() => {
+                      clearReadOnlyHistoryConversation(false);
                       setActiveView('chat');
                       setChatSubTab('historico');
                       setMobileChatOpen(false);

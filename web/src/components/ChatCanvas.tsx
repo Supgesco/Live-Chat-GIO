@@ -874,9 +874,9 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
               <i className="bi bi-eye-fill mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
               <span>
                 <strong>Histórico de Encaminhamento (Somente Leitura)</strong> — este atendimento foi
-                encaminhado pela SUBFISCO para <strong>{sector.nome}</strong> e está sob
-                responsabilidade desse setor. Você pode consultar o histórico completo, sem enviar
-                mensagens ou alterar o setor.
+                encaminhado para <strong>{sector.nome}</strong> e está sob responsabilidade desse
+                setor. Você pode consultar o histórico completo, sem enviar mensagens ou alterar o
+                setor.
               </span>
             </div>
             {onBackToHistory && (

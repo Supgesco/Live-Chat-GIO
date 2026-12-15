@@ -238,10 +238,12 @@ class ChatApiController extends Controller
         $ativos = 0;
         $aguardando = 0;
         $naoLidas = 0;
+        $encaminhadosTotal = 0;
         $encaminhadosOutrosSetores = 0;
         $empresasSet = [];
 
         $items = [];
+        $encaminhadasItems = [];
         foreach ($scoped as $c) {
             $isTrashed = $c->trashed();
             $isClosed = $c->status === 'concluido';
@@ -249,6 +251,14 @@ class ChatApiController extends Controller
             $awaiting = !$isTrashed && !$isForwardedHistory && $this->isAwaitingReply($c);
             $unread = (!$isTrashed && !$isForwardedHistory) ? $this->computeUnreadCount($c, $ctx) : 0;
 
+            $sanitizedForwarding = $this->sanitizeForwardingHistory($c, $ctx);
+            $forwardingCount = count($sanitizedForwarding);
+            $hasForwarding = $forwardingCount > 0;
+            $lastForwarding = $hasForwarding ? $sanitizedForwarding[$forwardingCount - 1] : null;
+
+            if ($hasForwarding) {
+                $encaminhadosTotal++;
+            }
             if ($isForwardedHistory) {
                 $encaminhadosOutrosSetores++;
             }
@@ -271,28 +281,36 @@ class ChatApiController extends Controller
                 $empresasSet[mb_strtolower(trim((string) $c->title))] = true;
             }
 
+            $serializedItem = [
+                'id' => (int) $c->id,
+                'protocol' => $c->protocol,
+                'title' => (string) $c->title,
+                'subtitle' => $c->subtitle,
+                'municipio' => $c->municipio,
+                'processo_sei' => $c->processo_sei,
+                'gio_empresa_id' => $c->gio_empresa_id ? (int) $c->gio_empresa_id : null,
+                'current_sector' => (string) ($c->current_sector ?: 'subfisco'),
+                'status' => (string) ($c->status ?: 'triagem_subfisco'),
+                'conclusion_status' => $isClosed ? ($c->conclusion_status ?: 'concluido_sucesso') : null,
+                'is_trashed' => $isTrashed,
+                'has_forwarding' => $hasForwarding,
+                'forwarding_count' => $forwardingCount,
+                'last_forwarding' => $lastForwarding,
+                'forwarded_out_history' => $isForwardedHistory,
+                'read_only_for_viewer' => $ctx->isConversationReadOnly($c),
+                'deleted_at_formatted' => $c->deleted_at?->format('d/m/Y H:i'),
+                'awaiting_reply' => $awaiting,
+                'unread_count' => $unread,
+                'messages_count' => (int) ($c->messages_count ?? 0),
+                'updated_at_formatted' => ($c->deleted_at ?? $c->updated_at)?->format('d/m/Y H:i'),
+                'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
+            ];
+
             if (count($items) < 60) {
-                $items[] = [
-                    'id' => (int) $c->id,
-                    'protocol' => $c->protocol,
-                    'title' => (string) $c->title,
-                    'subtitle' => $c->subtitle,
-                    'municipio' => $c->municipio,
-                    'processo_sei' => $c->processo_sei,
-                    'gio_empresa_id' => $c->gio_empresa_id ? (int) $c->gio_empresa_id : null,
-                    'current_sector' => (string) ($c->current_sector ?: 'subfisco'),
-                    'status' => (string) ($c->status ?: 'triagem_subfisco'),
-                    'conclusion_status' => $isClosed ? ($c->conclusion_status ?: 'concluido_sucesso') : null,
-                    'is_trashed' => $isTrashed,
-                    'forwarded_out_history' => $isForwardedHistory,
-                    'read_only_for_viewer' => $ctx->isConversationReadOnly($c),
-                    'deleted_at_formatted' => $c->deleted_at?->format('d/m/Y H:i'),
-                    'awaiting_reply' => $awaiting,
-                    'unread_count' => $unread,
-                    'messages_count' => (int) ($c->messages_count ?? 0),
-                    'updated_at_formatted' => ($c->deleted_at ?? $c->updated_at)?->format('d/m/Y H:i'),
-                    'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
-                ];
+                $items[] = $serializedItem;
+            }
+            if ($hasForwarding && count($encaminhadasItems) < 60) {
+                $encaminhadasItems[] = $serializedItem;
             }
         }
 
@@ -303,11 +321,18 @@ class ChatApiController extends Controller
             'juridico' => 'Jurídico',
             'protocolo' => 'Protocolo',
         ];
-        // Admin, Auditor, Empresa e SUBFISCO (com histórico de encaminhados) veem os setores de destino;
-        // demais setores veem apenas o próprio setor.
-        $visibleSectors = (!$ctx->canViewAllConversations() && !$ctx->isEmpresa() && !$ctx->canViewForwardedHistory())
-            ? array_intersect_key($sectorLabels, array_flip($ctx->allowedSectors))
-            : $sectorLabels;
+        // Admin, Auditor e Empresa veem o mapa completo; cada setor vê o próprio setor + setores
+        // para os quais encaminhou conversas no histórico.
+        if ($ctx->canViewAllConversations() || $ctx->isEmpresa()) {
+            $visibleSectors = $sectorLabels;
+        } else {
+            $presentSectors = $scoped
+                ->map(fn (Conversation $c) => strtolower(trim((string) ($c->current_sector ?: 'subfisco'))))
+                ->unique()
+                ->all();
+            $allowedKeys = array_values(array_unique([...$ctx->allowedSectors, ...$presentSectors]));
+            $visibleSectors = array_intersect_key($sectorLabels, array_flip($allowedKeys));
+        }
 
         $porSetor = [];
         foreach ($visibleSectors as $sKey => $sLabel) {
@@ -349,12 +374,14 @@ class ChatApiController extends Controller
                 'nao_lidas' => $naoLidas,
                 'concluidos' => $concluidos,
                 'excluidos' => $excluidos,
+                'encaminhadas_total' => $encaminhadosTotal,
                 'encaminhados_outros_setores' => $encaminhadosOutrosSetores,
                 'empresas_distintas' => count($empresasSet),
             ],
             'por_setor' => $porSetor,
             'por_conclusao' => $porConclusao,
             'recentes' => $items,
+            'encaminhadas' => $encaminhadasItems,
         ]);
     }
 
@@ -601,7 +628,7 @@ class ChatApiController extends Controller
         if (!$ctx->canReply() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
                 $ctx->isForwardedOutHistory($conversation)
-                    ? 'Este atendimento foi encaminhado para outro setor e está disponível para a SUBFISCO apenas para consulta no histórico.'
+                    ? 'Este atendimento foi encaminhado para outro setor e está disponível apenas para consulta no histórico.'
                     : ($ctx->isReadOnly()
                         ? 'Acesso somente leitura: seu perfil no GIO não permite enviar mensagens.'
                         : 'Acesso negado: você não tem permissão para enviar mensagens neste atendimento.')
@@ -938,7 +965,7 @@ class ChatApiController extends Controller
         if (!$ctx->canForwardSector() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
                 $ctx->isForwardedOutHistory($conversation)
-                    ? 'Este atendimento já foi encaminhado para outro setor e está disponível para a SUBFISCO apenas para consulta no histórico.'
+                    ? 'Este atendimento já foi encaminhado para outro setor e está disponível apenas para consulta no histórico.'
                     : 'Acesso negado: apenas servidores autorizados do setor responsável podem encaminhar este atendimento.'
             );
         }
@@ -1003,7 +1030,7 @@ class ChatApiController extends Controller
         if (!$ctx->canCloseTicket() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
                 $ctx->isForwardedOutHistory($conversation)
-                    ? 'Este atendimento já foi encaminhado para outro setor e não pode ser concluído pela SUBFISCO.'
+                    ? 'Este atendimento já foi encaminhado para outro setor e não pode ser concluído fora do setor responsável.'
                     : 'Acesso negado: apenas servidores autorizados do setor responsável podem concluir este atendimento.'
             );
         }

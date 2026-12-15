@@ -110,12 +110,15 @@ class GioAccessContext
     }
 
     /**
-     * SUBFISCO pode consultar no histórico (em modo somente leitura) conversas que ela mesma
-     * encaminhou para outros setores SEIOP, sem ter acesso operacional à fila desses setores.
+     * Cada setor (SUBFISCO, Finanças, Projetos, Jurídico, Protocolo) pode consultar no histórico
+     * em modo somente leitura as conversas que o próprio setor encaminhou para outros setores SEIOP,
+     * sem ter acesso operacional à fila ativa de outros setores.
      */
     public function canViewForwardedHistory(): bool
     {
-        return $this->authenticated && $this->isActive && $this->isSubfisco();
+        return $this->authenticated
+            && $this->isActive
+            && ($this->isSubfisco() || ($this->isSetor() && !empty($this->allowedSectors)));
     }
 
     public function isForwardedOutHistory(Conversation $conversation): bool
@@ -135,7 +138,7 @@ class GioAccessContext
                 continue;
             }
             $fromSector = strtolower(trim((string) ($entry['from_sector'] ?? '')));
-            if ($fromSector === 'subfisco') {
+            if ($fromSector !== '' && in_array($fromSector, $this->allowedSectors, true)) {
                 return true;
             }
         }
@@ -300,13 +303,9 @@ class GioAccessContext
 
         $currentSector = strtolower(trim((string) ($conversation->current_sector ?: 'subfisco')));
 
-        if ($this->isSubfisco()) {
+        if ($this->isSubfisco() || $this->isSetor()) {
             return in_array($currentSector, $this->allowedSectors, true)
                 || $this->isForwardedOutHistory($conversation);
-        }
-
-        if ($this->isSetor()) {
-            return in_array($currentSector, $this->allowedSectors, true);
         }
 
         return false;
