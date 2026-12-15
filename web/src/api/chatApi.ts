@@ -208,6 +208,39 @@ export const chatApi = {
     return data;
   },
 
+  async companyRequestPasswordResetToken(payload: {
+    identifier: string;
+  }): Promise<import('@/types').CompanyPasswordResetTokenResponse> {
+    const { data } = await http.post<import('@/types').CompanyPasswordResetTokenResponse>(
+      '/auth/company/forgot-password/request-token',
+      payload
+    );
+    return data;
+  },
+
+  async companyVerifyPasswordResetToken(payload: {
+    identifier: string;
+    token: string;
+  }): Promise<import('@/types').CompanyPasswordResetVerifyResponse> {
+    const { data } = await http.post<import('@/types').CompanyPasswordResetVerifyResponse>(
+      '/auth/company/forgot-password/verify-token',
+      payload
+    );
+    return data;
+  },
+
+  async companyResetPassword(payload: {
+    reset_ticket: string;
+    password: string;
+    password_confirmation: string;
+  }): Promise<import('@/types').CompanyPasswordResetCompleteResponse> {
+    const { data } = await http.post<import('@/types').CompanyPasswordResetCompleteResponse>(
+      '/auth/company/forgot-password/reset',
+      payload
+    );
+    return data;
+  },
+
   async companyLogout(): Promise<void> {
     try {
       await http.post('/auth/company/logout');

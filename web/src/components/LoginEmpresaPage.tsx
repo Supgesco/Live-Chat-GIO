@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { chatApi, extractApiError, saveAuthToken } from '@/api/chatApi';
-import type { CompanyFirstAccessTokenResponse, CompanyLoginResponse } from '@/types';
+import type {
+  CompanyFirstAccessTokenResponse,
+  CompanyLoginResponse,
+  CompanyPasswordResetTokenResponse,
+  CompanyPasswordResetVerifyResponse,
+} from '@/types';
 
 interface LoginEmpresaPageProps {
   noticeMessage?: string | null;
@@ -90,8 +95,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   onToggleDarkMode,
   onAuthenticated,
 }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [showForgotHelp, setShowForgotHelp] = useState(false);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
 
   // Campos de login
   const [identifier, setIdentifier] = useState('');
@@ -113,8 +117,23 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   const [resending, setResending] = useState(false);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
+  // Campos de Esqueceu sua senha (fluxo em 3 etapas: solicitar e-mail -> confirmar token -> alterar senha)
+  const [forgotStep, setForgotStep] = useState<'request' | 'verify' | 'reset'>('request');
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [forgotToken, setForgotToken] = useState('');
+  const [forgotTokenMeta, setForgotTokenMeta] =
+    useState<CompanyPasswordResetTokenResponse | null>(null);
+  const [forgotVerifiedMeta, setForgotVerifiedMeta] =
+    useState<CompanyPasswordResetVerifyResponse | null>(null);
+  const [forgotPassword, setForgotPassword] = useState('');
+  const [forgotPasswordConfirm, setForgotPasswordConfirm] = useState('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotResendCooldown, setForgotResendCooldown] = useState(0);
+  const [forgotResending, setForgotResending] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
 
   useEffect(() => {
@@ -124,6 +143,14 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
     }, 1000);
     return () => window.clearInterval(t);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (forgotResendCooldown <= 0) return;
+    const t = window.setInterval(() => {
+      setForgotResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [forgotResendCooldown]);
 
   const triggerShake = () => {
     setShaking(false);
@@ -139,15 +166,32 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
     }
   };
 
-  const switchMode = (next: 'login' | 'register') => {
+  const switchMode = (next: 'login' | 'register' | 'forgot', keepSuccess = false) => {
     setMode(next);
     setErrorMsg(null);
     setInfoMsg(null);
-    setShowForgotHelp(false);
+    if (!keepSuccess) setSuccessMsg(null);
     if (next === 'login') {
       setRegStep('request');
       setRegToken('');
       setTokenMeta(null);
+      setForgotStep('request');
+      setForgotToken('');
+      setForgotTokenMeta(null);
+      setForgotVerifiedMeta(null);
+      setForgotPassword('');
+      setForgotPasswordConfirm('');
+    }
+    if (next === 'forgot') {
+      setForgotStep('request');
+      setForgotToken('');
+      setForgotTokenMeta(null);
+      setForgotVerifiedMeta(null);
+      setForgotPassword('');
+      setForgotPasswordConfirm('');
+      if (identifier.trim() && !forgotIdentifier.trim()) {
+        setForgotIdentifier(identifier.trim());
+      }
     }
   };
 
@@ -281,6 +325,139 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       onAuthenticated(result);
     } catch (err) {
       setErrorMsg(extractApiError(err, 'Não foi possível validar o código e ativar o acesso.'));
+      triggerShake();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const forgotPasswordCheck = evaluatePasswordPolicy(forgotPassword);
+
+  const handleRequestForgotTokenSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    const rawId = forgotIdentifier.trim();
+    if (!rawId) {
+      setErrorMsg('Informe o CNPJ ou e-mail corporativo já cadastrado.');
+      triggerShake();
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
+    try {
+      const res = await chatApi.companyRequestPasswordResetToken({ identifier: rawId });
+      setForgotTokenMeta(res);
+      setForgotVerifiedMeta(null);
+      setForgotToken('');
+      setForgotPassword('');
+      setForgotPasswordConfirm('');
+      setForgotStep('verify');
+      setForgotResendCooldown(res.resend_cooldown_seconds ?? 60);
+      setInfoMsg(`Código enviado por ${res.sender} para ${res.email_masked}.`);
+    } catch (err) {
+      setErrorMsg(
+        extractApiError(err, 'Não foi possível enviar o código de validação para esta conta.')
+      );
+      triggerShake();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendForgotToken = async () => {
+    if (forgotResending || loading || forgotResendCooldown > 0) return;
+    const rawId = forgotIdentifier.trim();
+    if (!rawId) return;
+
+    setForgotResending(true);
+    setErrorMsg(null);
+    try {
+      const res = await chatApi.companyRequestPasswordResetToken({ identifier: rawId });
+      setForgotTokenMeta(res);
+      setForgotToken('');
+      setForgotResendCooldown(res.resend_cooldown_seconds ?? 60);
+      setInfoMsg(`Novo código enviado por ${res.sender} para ${res.email_masked}.`);
+    } catch (err) {
+      setErrorMsg(extractApiError(err, 'Não foi possível reenviar o código de validação.'));
+      triggerShake();
+    } finally {
+      setForgotResending(false);
+    }
+  };
+
+  const handleVerifyForgotTokenSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    const tokenDigits = forgotToken.replace(/\D/g, '');
+    if (tokenDigits.length !== 6) {
+      setErrorMsg('Informe o código de validação de 6 dígitos recebido no e-mail corporativo.');
+      triggerShake();
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await chatApi.companyVerifyPasswordResetToken({
+        identifier: forgotIdentifier.trim(),
+        token: tokenDigits,
+      });
+      setForgotVerifiedMeta(res);
+      setForgotPassword('');
+      setForgotPasswordConfirm('');
+      setForgotStep('reset');
+      setInfoMsg(null);
+    } catch (err) {
+      setErrorMsg(extractApiError(err, 'Código de validação inválido ou expirado.'));
+      triggerShake();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    if (!forgotVerifiedMeta?.reset_ticket) {
+      setErrorMsg('Confirme o código de validação antes de alterar a senha.');
+      setForgotStep('request');
+      triggerShake();
+      return;
+    }
+
+    if (!forgotPasswordCheck.isValid) {
+      setErrorMsg(PASSWORD_POLICY_MESSAGE);
+      triggerShake();
+      return;
+    }
+
+    if (forgotPassword !== forgotPasswordConfirm) {
+      setErrorMsg('A confirmação de senha não confere.');
+      triggerShake();
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await chatApi.companyResetPassword({
+        reset_ticket: forgotVerifiedMeta.reset_ticket,
+        password: forgotPassword,
+        password_confirmation: forgotPasswordConfirm,
+      });
+      setIdentifier(forgotIdentifier.trim());
+      setPassword('');
+      setSuccessMsg(
+        res.message || 'Senha alterada com sucesso! Utilize sua nova senha para entrar.'
+      );
+      switchMode('login', true);
+    } catch (err) {
+      setErrorMsg(extractApiError(err, 'Não foi possível alterar a senha. Tente novamente.'));
       triggerShake();
     } finally {
       setLoading(false);
@@ -423,18 +600,40 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                 {/* Título do Card */}
                 <div className="mb-5 text-center">
                   <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-                    {mode === 'login' ? 'Acesse sua conta' : 'Primeiro acesso'}
+                    {mode === 'login'
+                      ? 'Acesse sua conta'
+                      : mode === 'register'
+                        ? 'Primeiro acesso'
+                        : forgotStep === 'reset'
+                          ? 'Alterar senha'
+                          : 'Recuperar senha'}
                   </h2>
                   <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                     {mode === 'login'
                       ? 'Entre com o CNPJ ou e-mail corporativo da empresa'
-                      : regStep === 'request'
-                        ? 'Valide seu CNPJ e receba um código de verificação por e-mail'
-                        : 'Digite o código enviado pelo GIO Suporte e defina sua senha'}
+                      : mode === 'register'
+                        ? regStep === 'request'
+                          ? 'Valide seu CNPJ e receba um código de verificação por e-mail'
+                          : 'Digite o código enviado pelo GIO Suporte e defina sua senha'
+                        : forgotStep === 'request'
+                          ? 'Enviaremos um e-mail de validação e token para o e-mail corporativo cadastrado'
+                          : forgotStep === 'verify'
+                            ? 'Confirme o código de 6 dígitos enviado pelo GIO Suporte'
+                            : 'Código confirmado! Defina agora sua nova senha corporativa'}
                   </p>
                 </div>
 
-                {noticeMessage && !errorMsg && (
+                {successMsg && !errorMsg && (
+                  <div
+                    role="status"
+                    className="mb-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+                  >
+                    <i className="bi bi-check-circle-fill mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>{successMsg}</span>
+                  </div>
+                )}
+
+                {noticeMessage && !errorMsg && !successMsg && (
                   <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                     <i className="bi bi-info-circle-fill mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span>{noticeMessage}</span>
@@ -578,28 +777,14 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setShowForgotHelp((prev) => !prev)}
+                        onClick={() => switchMode('forgot')}
                         className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                       >
                         Esqueceu sua senha?
                       </button>
-
-                      {showForgotHelp && (
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-left text-[11.5px] leading-relaxed text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 animate-troca-setor">
-                          <strong className="mb-0.5 block text-slate-800 dark:text-slate-100">
-                            Redefinição de senha corporativa
-                          </strong>
-                          Para redefinir a senha ou solicitar credenciamento, entre em contato com o
-                          suporte oficial em{' '}
-                          <strong className="text-[#005a92] dark:text-sky-400">
-                            giosuporte@obras.rj.gov.br
-                          </strong>{' '}
-                          ou com a <strong>SUBFISCO / SEIOP</strong> informando o CNPJ da empresa.
-                        </div>
-                      )}
                     </div>
                   </form>
-                ) : (
+                ) : mode === 'register' ? (
                   <div className="space-y-3.5">
                     {/* Indicador das 2 etapas do primeiro acesso */}
                     <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-800/60">
@@ -977,6 +1162,435 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                             className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                           >
                             Voltar para o login
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    {/* Indicador das 3 etapas: 1. E-mail -> 2. Token -> 3. Alterar senha */}
+                    <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 text-[10.5px] font-bold dark:border-slate-800 dark:bg-slate-800/60">
+                      <div
+                        className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition ${
+                          forgotStep === 'request'
+                            ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        <i
+                          className={`bi ${
+                            forgotStep !== 'request' ? 'bi-check-circle-fill' : 'bi-1-circle-fill'
+                          }`}
+                        />
+                        <span className="truncate">E-mail</span>
+                      </div>
+                      <div
+                        className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition ${
+                          forgotStep === 'verify'
+                            ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
+                            : forgotStep === 'reset'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        <i
+                          className={`bi ${
+                            forgotStep === 'reset' ? 'bi-check-circle-fill' : 'bi-2-circle-fill'
+                          }`}
+                        />
+                        <span className="truncate">Token</span>
+                      </div>
+                      <div
+                        className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition ${
+                          forgotStep === 'reset'
+                            ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
+                            : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        <i className="bi bi-3-circle-fill" />
+                        <span className="truncate">Nova senha</span>
+                      </div>
+                    </div>
+
+                    {forgotStep === 'request' ? (
+                      <form
+                        className="space-y-3.5 animate-troca-setor"
+                        onSubmit={handleRequestForgotTokenSubmit}
+                        noValidate
+                      >
+                        <div className="group flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5 px-0.5">
+                            <label
+                              htmlFor="empresa-forgot-identifier"
+                              className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                            >
+                              CNPJ ou E-mail corporativo cadastrado
+                            </label>
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <input
+                            id="empresa-forgot-identifier"
+                            type="text"
+                            autoComplete="username"
+                            value={forgotIdentifier}
+                            onChange={(e) => {
+                              setForgotIdentifier(formatIdentifierSmart(e.target.value));
+                              if (errorMsg) setErrorMsg(null);
+                            }}
+                            placeholder="00.000.000/0001-00 ou contato@empresa.com.br"
+                            disabled={loading}
+                            className="gio-input"
+                          />
+                        </div>
+
+                        <div className="flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/75 px-3 py-2.5 text-[11.5px] leading-relaxed text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-200">
+                          <i className="bi bi-envelope-check-fill mt-0.5 shrink-0 text-[#005a92] dark:text-sky-400" />
+                          <span>
+                            Enviaremos um <strong>código de validação de 6 dígitos</strong> por{' '}
+                            <strong className="font-mono text-[11px]">
+                              giosuporte@obras.rj.gov.br
+                            </strong>{' '}
+                            para o e-mail corporativo já cadastrado na conta.
+                          </span>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                        >
+                          {loading ? (
+                            <>
+                              <i className="bi bi-arrow-repeat animate-spin" />
+                              <span>Enviando código…</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-send-check-fill text-xs" />
+                              <span>Enviar código de validação</span>
+                            </>
+                          )}
+                        </button>
+
+                        <div className="pt-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => switchMode('login')}
+                            className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                          >
+                            Voltar para o login
+                          </button>
+                        </div>
+                      </form>
+                    ) : forgotStep === 'verify' ? (
+                      <form
+                        className="space-y-3.5 animate-troca-setor"
+                        onSubmit={handleVerifyForgotTokenSubmit}
+                        noValidate
+                      >
+                        {/* Resumo da empresa + confirmação de envio */}
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/75 p-3 text-[11.5px] text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                                {forgotTokenMeta?.empresa.nome_empresa}
+                              </p>
+                              <p className="font-mono text-[10.5px] text-emerald-800 dark:text-emerald-300">
+                                CNPJ: {forgotTokenMeta?.empresa.cnpj}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForgotStep('request');
+                                setErrorMsg(null);
+                                setInfoMsg(null);
+                              }}
+                              className="shrink-0 text-[10.5px] font-bold text-[#005a92] hover:underline dark:text-sky-300 cursor-pointer"
+                            >
+                              Alterar
+                            </button>
+                          </div>
+                          <p className="mt-1.5 leading-snug text-emerald-900/90 dark:text-emerald-200/90">
+                            {infoMsg ||
+                              `Código enviado por ${
+                                forgotTokenMeta?.sender ?? 'giosuporte@obras.rj.gov.br'
+                              } para ${forgotTokenMeta?.email_masked ?? ''}.`}{' '}
+                            <span className="font-semibold">
+                              (Validade: {forgotTokenMeta?.expires_in_minutes ?? 15} min)
+                            </span>
+                          </p>
+                        </div>
+
+                        {/* Auxílio exclusivo de homologação quando MAIL_MAILER=log */}
+                        {forgotTokenMeta?.dev_token && (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                            <div className="min-w-0">
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                                Homologação (e-mail em log local)
+                              </span>
+                              <span>
+                                Código gerado:{' '}
+                                <strong className="font-mono text-xs tracking-wider">
+                                  {forgotTokenMeta.dev_token}
+                                </strong>
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForgotToken(forgotTokenMeta.dev_token ?? '');
+                                if (errorMsg) setErrorMsg(null);
+                              }}
+                              className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[10.5px] font-bold text-white transition hover:bg-amber-700 cursor-pointer"
+                            >
+                              Preencher
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Código de 6 dígitos */}
+                        <div className="group flex flex-col gap-1">
+                          <div className="flex items-center justify-between px-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <label
+                                htmlFor="empresa-forgot-token"
+                                className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                              >
+                                Código de validação (6 dígitos)
+                              </label>
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={forgotResendCooldown > 0 || forgotResending || loading}
+                              onClick={() => void handleResendForgotToken()}
+                              className="text-[11px] font-semibold text-[#005a92] transition hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-sky-400 cursor-pointer"
+                            >
+                              {forgotResending
+                                ? 'Reenviando…'
+                                : forgotResendCooldown > 0
+                                  ? `Reenviar em ${forgotResendCooldown}s`
+                                  : 'Reenviar código'}
+                            </button>
+                          </div>
+                          <input
+                            id="empresa-forgot-token"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            value={forgotToken}
+                            onChange={(e) => {
+                              setForgotToken(e.target.value.replace(/\D/g, '').slice(0, 6));
+                              if (errorMsg) setErrorMsg(null);
+                            }}
+                            placeholder="000000"
+                            disabled={loading}
+                            className="gio-input text-center font-mono text-base font-extrabold tracking-[0.38em]"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                        >
+                          {loading ? (
+                            <>
+                              <i className="bi bi-arrow-repeat animate-spin" />
+                              <span>Confirmando código…</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-shield-check text-sm" />
+                              <span>Confirmar código</span>
+                            </>
+                          )}
+                        </button>
+
+                        <div className="pt-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => switchMode('login')}
+                            className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                          >
+                            Voltar para o login
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <form
+                        className="space-y-3.5 animate-troca-setor"
+                        onSubmit={handleResetPasswordSubmit}
+                        noValidate
+                      >
+                        {/* Confirmação do token validado antes de alterar a senha */}
+                        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/75 p-3 text-[11.5px] text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200">
+                          <i className="bi bi-patch-check-fill mt-0.5 shrink-0 text-sm text-emerald-600 dark:text-emerald-400" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                              {forgotVerifiedMeta?.empresa.nome_empresa}
+                            </p>
+                            <p className="font-mono text-[10.5px] text-emerald-800 dark:text-emerald-300">
+                              CNPJ: {forgotVerifiedMeta?.empresa.cnpj} ·{' '}
+                              {forgotVerifiedMeta?.email_masked}
+                            </p>
+                            <p className="mt-1 text-[11px] leading-snug text-emerald-900/90 dark:text-emerald-200/90">
+                              Token validado! Defina a nova senha de acesso abaixo.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Nova senha + Confirmar nova senha */}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="group flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5 px-0.5">
+                              <label
+                                htmlFor="empresa-forgot-password"
+                                className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                              >
+                                Nova senha
+                              </label>
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <div className="relative">
+                              <input
+                                id="empresa-forgot-password"
+                                type={showForgotPassword ? 'text' : 'password'}
+                                autoComplete="new-password"
+                                value={forgotPassword}
+                                onChange={(e) => {
+                                  setForgotPassword(e.target.value);
+                                  if (errorMsg) setErrorMsg(null);
+                                }}
+                                onKeyDown={handleCaps}
+                                onKeyUp={handleCaps}
+                                onBlur={() => setCapsLock(false)}
+                                placeholder="Mín. 8 caracteres"
+                                disabled={loading}
+                                className="gio-input pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowForgotPassword((v) => !v)}
+                                aria-label={showForgotPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-orange-500 cursor-pointer"
+                              >
+                                <i
+                                  className={`bi ${showForgotPassword ? 'bi-eye-slash' : 'bi-eye'}`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="group flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5 px-0.5">
+                              <label
+                                htmlFor="empresa-forgot-password-confirm"
+                                className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                              >
+                                Confirmar nova senha
+                              </label>
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <input
+                              id="empresa-forgot-password-confirm"
+                              type={showForgotPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              value={forgotPasswordConfirm}
+                              onChange={(e) => {
+                                setForgotPasswordConfirm(e.target.value);
+                                if (errorMsg) setErrorMsg(null);
+                              }}
+                              placeholder="Repita a senha"
+                              disabled={loading}
+                              className="gio-input"
+                            />
+                          </div>
+                        </div>
+
+                        {capsLock && (
+                          <p className="px-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                            <i className="bi bi-capslock-fill mr-1" />
+                            Caps Lock está ativado
+                          </p>
+                        )}
+
+                        {/* Requisitos obrigatórios da nova senha */}
+                        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] dark:border-slate-800 dark:bg-slate-800/50">
+                          <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Requisitos da nova senha
+                          </p>
+                          <ul className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
+                            {(
+                              [
+                                { ok: forgotPasswordCheck.minLength, label: 'Mín. 8 caracteres' },
+                                { ok: forgotPasswordCheck.hasUppercase, label: '1 letra maiúscula' },
+                                { ok: forgotPasswordCheck.hasLowercase, label: '1 letra minúscula' },
+                                { ok: forgotPasswordCheck.hasNumber, label: '1 número' },
+                              ] as const
+                            ).map((rule) => (
+                              <li
+                                key={rule.label}
+                                className={`flex items-center gap-1.5 font-medium transition-colors ${
+                                  rule.ok
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                                }`}
+                              >
+                                <i
+                                  className={`bi ${
+                                    rule.ok
+                                      ? 'bi-check-circle-fill text-emerald-600 dark:text-emerald-400'
+                                      : 'bi-circle text-slate-300 dark:text-slate-600'
+                                  } text-[11px]`}
+                                  aria-hidden="true"
+                                />
+                                <span>{rule.label}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                        >
+                          {loading ? (
+                            <>
+                              <i className="bi bi-arrow-repeat animate-spin" />
+                              <span>Salvando nova senha…</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-key-fill text-sm" />
+                              <span>Salvar nova senha</span>
+                            </>
+                          )}
+                        </button>
+
+                        <div className="pt-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => switchMode('login')}
+                            className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                          >
+                            Cancelar e voltar para o login
                           </button>
                         </div>
                       </form>

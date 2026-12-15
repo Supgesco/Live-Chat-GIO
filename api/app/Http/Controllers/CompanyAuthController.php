@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Mail\CompanyFirstAccessTokenMail;
+use App\Mail\CompanyPasswordResetTokenMail;
 use App\Models\CompanyAccount;
 use App\Models\CompanyFirstAccessToken;
+use App\Models\CompanyPasswordResetToken;
 use App\Models\CompanySession;
 use App\Services\ContentModerationService;
 use App\Services\GioAccessService;
@@ -24,9 +26,14 @@ use Throwable;
 class CompanyAuthController extends Controller
 {
     public const TOKEN_PREFIX = 'gioemp_';
+    public const RESET_TICKET_PREFIX = 'giorst_';
     public const FIRST_ACCESS_TOKEN_TTL_MINUTES = 15;
     public const FIRST_ACCESS_MAX_ATTEMPTS = 5;
     public const FIRST_ACCESS_RESEND_COOLDOWN_SECONDS = 60;
+    public const PASSWORD_RESET_TOKEN_TTL_MINUTES = 15;
+    public const PASSWORD_RESET_TICKET_TTL_MINUTES = 15;
+    public const PASSWORD_RESET_MAX_ATTEMPTS = 5;
+    public const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
     public const PASSWORD_POLICY_MESSAGE = 'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula e 1 número.';
 
     public function __construct(
@@ -58,14 +65,7 @@ class CompanyAuthController extends Controller
         $emailCandidate = mb_strtolower($rawIdentifier);
         $cnpjDigits = preg_replace('/\D+/', '', $rawIdentifier) ?? '';
 
-        $account = null;
-        if (str_contains($rawIdentifier, '@')) {
-            $account = CompanyAccount::where('email', $emailCandidate)->first();
-        } elseif (strlen($cnpjDigits) === 14) {
-            $account = CompanyAccount::where('cnpj_digits', $cnpjDigits)->first();
-        } else {
-            $account = CompanyAccount::where('email', $emailCandidate)->first();
-        }
+        $account = $this->findAccountByIdentifier($rawIdentifier);
 
         if ($account !== null) {
             if (!$account->is_active) {
@@ -247,23 +247,7 @@ class CompanyAuthController extends Controller
             'email' => 'required|email|max:190',
             'token' => 'required|string|max:16',
             'contact_name' => 'nullable|string|max:150',
-            'password' => [
-                'required',
-                'string',
-                'min:8',
-                'max:100',
-                'confirmed',
-                static function (string $attribute, mixed $value, Closure $fail): void {
-                    $pwd = (string) $value;
-                    $hasUpper = preg_match('/\p{Lu}/u', $pwd) === 1;
-                    $hasLower = preg_match('/\p{Ll}/u', $pwd) === 1;
-                    $hasDigit = preg_match('/\d/', $pwd) === 1;
-
-                    if (!$hasUpper || !$hasLower || !$hasDigit) {
-                        $fail(self::PASSWORD_POLICY_MESSAGE);
-                    }
-                },
-            ],
+            'password' => $this->strongPasswordRules(),
         ], [
             'token.required' => "Informe o código de validação enviado por {$supportEmail}.",
             'password.required' => 'Informe uma senha.',
@@ -388,6 +372,276 @@ class CompanyAuthController extends Controller
             'expires_at' => $session['expires_at'],
             'empresa' => $this->serializeAccount($account),
         ], 201);
+    }
+
+    /**
+     * Etapa 1 de Esqueceu sua senha: localiza a conta corporativa já cadastrada (por CNPJ ou e-mail)
+     * e envia um código numérico de 6 dígitos por `giosuporte@obras.rj.gov.br` para o e-mail já cadastrado.
+     */
+    public function requestPasswordResetToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'identifier' => 'required|string|max:190',
+        ], [
+            'identifier.required' => 'Informe o CNPJ ou e-mail corporativo cadastrado.',
+        ]);
+
+        $rawIdentifier = trim((string) $validated['identifier']);
+        $account = $this->findAccountByIdentifier($rawIdentifier);
+
+        if ($account === null) {
+            return response()->json([
+                'message' => 'Nenhuma conta cadastrada foi localizada para este CNPJ ou e-mail corporativo. Caso seja seu primeiro acesso, utilize "Primeiro acesso".',
+            ], 422);
+        }
+
+        if (!$account->is_active) {
+            return response()->json([
+                'message' => 'O acesso desta empresa está temporariamente inativo. Contate a SUBFISCO.',
+            ], 403);
+        }
+
+        CompanyPasswordResetToken::where('company_account_id', $account->id)
+            ->whereNull('used_at')
+            ->update(['used_at' => now()]);
+
+        $plainCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $cnpjFormatted = GioIntegrationService::formatCnpj($account->cnpj_digits);
+        $supportEmail = (string) config(
+            'mail.gio_support_address',
+            CompanyPasswordResetTokenMail::SENDER_EMAIL
+        );
+
+        $tokenRecord = CompanyPasswordResetToken::create([
+            'company_account_id' => $account->id,
+            'cnpj_digits' => $account->cnpj_digits,
+            'email' => $account->email,
+            'token_hash' => hash('sha256', $plainCode),
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(self::PASSWORD_RESET_TOKEN_TTL_MINUTES),
+            'ip_address' => $request->ip(),
+        ]);
+
+        try {
+            Mail::to($account->email)->send(new CompanyPasswordResetTokenMail(
+                companyName: $account->company_name,
+                cnpjFormatted: $cnpjFormatted,
+                token: $plainCode,
+                expiresInMinutes: self::PASSWORD_RESET_TOKEN_TTL_MINUTES,
+            ));
+        } catch (Throwable $e) {
+            $tokenRecord->delete();
+            Log::error('Falha ao enviar código de redefinição de senha via ' . $supportEmail . ': ' . $e->getMessage());
+
+            return response()->json([
+                'message' => "Não foi possível enviar o e-mail de validação por {$supportEmail} no momento. Tente novamente em instantes.",
+            ], 503);
+        }
+
+        $mailer = (string) config('mail.default', 'log');
+        $exposeDevToken = !app()->isProduction()
+            && (bool) config('app.debug', false)
+            && in_array($mailer, ['log', 'array'], true);
+
+        $payload = [
+            'sent' => true,
+            'sender' => $supportEmail,
+            'email_masked' => $this->maskEmail($account->email),
+            'empresa' => [
+                'id_empresa' => (int) $account->gio_empresa_id,
+                'nome_empresa' => $account->company_name,
+                'cnpj' => $cnpjFormatted,
+            ],
+            'expires_in_minutes' => self::PASSWORD_RESET_TOKEN_TTL_MINUTES,
+            'resend_cooldown_seconds' => self::PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
+            'mail_driver' => $mailer,
+        ];
+
+        if ($exposeDevToken) {
+            $payload['dev_token'] = $plainCode;
+        }
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Etapa 2 de Esqueceu sua senha: valida o token de 6 dígitos recebido no e-mail corporativo
+     * e libera um ticket temporário de uso único para a aba de alteração de senha.
+     */
+    public function verifyPasswordResetToken(Request $request): JsonResponse
+    {
+        $supportEmail = (string) config(
+            'mail.gio_support_address',
+            CompanyPasswordResetTokenMail::SENDER_EMAIL
+        );
+
+        $validated = $request->validate([
+            'identifier' => 'required|string|max:190',
+            'token' => 'required|string|max:16',
+        ], [
+            'identifier.required' => 'Informe o CNPJ ou e-mail corporativo cadastrado.',
+            'token.required' => "Informe o código de validação enviado por {$supportEmail}.",
+        ]);
+
+        $tokenDigits = preg_replace('/\D+/', '', (string) $validated['token']) ?? '';
+        if (strlen($tokenDigits) !== 6) {
+            return response()->json([
+                'message' => 'O código de validação deve conter exatamente 6 dígitos numéricos.',
+            ], 422);
+        }
+
+        $account = $this->findAccountByIdentifier(trim((string) $validated['identifier']));
+        if ($account === null) {
+            return response()->json([
+                'message' => 'Nenhuma conta cadastrada foi localizada para este CNPJ ou e-mail corporativo.',
+            ], 422);
+        }
+
+        if (!$account->is_active) {
+            return response()->json([
+                'message' => 'O acesso desta empresa está temporariamente inativo. Contate a SUBFISCO.',
+            ], 403);
+        }
+
+        $tokenRecord = CompanyPasswordResetToken::where('company_account_id', $account->id)
+            ->whereNull('used_at')
+            ->whereNull('verified_at')
+            ->latest('id')
+            ->first();
+
+        if ($tokenRecord === null) {
+            return response()->json([
+                'message' => "Nenhum código ativo encontrado para esta conta. Solicite o envio por {$supportEmail}.",
+            ], 422);
+        }
+
+        if ($tokenRecord->expires_at->isPast()) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            return response()->json([
+                'message' => 'O código de validação expirou (validade de 15 minutos). Solicite um novo código.',
+            ], 422);
+        }
+
+        if ($tokenRecord->attempts >= self::PASSWORD_RESET_MAX_ATTEMPTS) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            return response()->json([
+                'message' => 'Limite de tentativas excedido para este código. Solicite um novo código de validação.',
+            ], 422);
+        }
+
+        if (!hash_equals($tokenRecord->token_hash, hash('sha256', $tokenDigits))) {
+            $tokenRecord->increment('attempts');
+            $remaining = max(0, self::PASSWORD_RESET_MAX_ATTEMPTS - (int) $tokenRecord->fresh()->attempts);
+
+            if ($remaining === 0) {
+                $tokenRecord->forceFill(['used_at' => now()])->save();
+
+                return response()->json([
+                    'message' => 'Código incorreto e limite de tentativas atingido. Solicite um novo código de validação.',
+                ], 422);
+            }
+
+            return response()->json([
+                'message' => "Código de validação inválido. Confira o e-mail enviado por {$supportEmail} ({$remaining} tentativa(s) restante(s)).",
+            ], 422);
+        }
+
+        $plainTicket = self::RESET_TICKET_PREFIX . bin2hex(random_bytes(24));
+        $tokenRecord->forceFill([
+            'verified_at' => now(),
+            'reset_ticket_hash' => hash('sha256', $plainTicket),
+            'reset_ticket_expires_at' => now()->addMinutes(self::PASSWORD_RESET_TICKET_TTL_MINUTES),
+        ])->save();
+
+        return response()->json([
+            'verified' => true,
+            'reset_ticket' => $plainTicket,
+            'expires_in_minutes' => self::PASSWORD_RESET_TICKET_TTL_MINUTES,
+            'email_masked' => $this->maskEmail($account->email),
+            'empresa' => [
+                'id_empresa' => (int) $account->gio_empresa_id,
+                'nome_empresa' => $account->company_name,
+                'cnpj' => GioIntegrationService::formatCnpj($account->cnpj_digits),
+            ],
+        ]);
+    }
+
+    /**
+     * Etapa 3 de Esqueceu sua senha: recebe o ticket verificado na Etapa 2 e altera a senha
+     * conforme o padrão forte obrigatório, revogando sessões anteriores da empresa.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'reset_ticket' => 'required|string|max:120',
+            'password' => $this->strongPasswordRules(),
+        ], [
+            'reset_ticket.required' => 'Confirme o código de validação enviado por e-mail antes de alterar a senha.',
+            'password.required' => 'Informe a nova senha.',
+            'password.min' => self::PASSWORD_POLICY_MESSAGE,
+            'password.confirmed' => 'A confirmação de senha não confere.',
+        ]);
+
+        $plainTicket = trim((string) $validated['reset_ticket']);
+        if (!str_starts_with($plainTicket, self::RESET_TICKET_PREFIX)) {
+            return response()->json([
+                'message' => 'Sessão de alteração de senha inválida. Solicite um novo código de validação.',
+            ], 422);
+        }
+
+        $tokenRecord = CompanyPasswordResetToken::with('account')
+            ->where('reset_ticket_hash', hash('sha256', $plainTicket))
+            ->whereNotNull('verified_at')
+            ->whereNull('used_at')
+            ->first();
+
+        if ($tokenRecord === null || $tokenRecord->account === null) {
+            return response()->json([
+                'message' => 'Sessão de alteração de senha inválida ou já utilizada. Solicite um novo código de validação.',
+            ], 422);
+        }
+
+        if ($tokenRecord->reset_ticket_expires_at === null || $tokenRecord->reset_ticket_expires_at->isPast()) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            return response()->json([
+                'message' => 'O tempo para alteração de senha expirou. Solicite um novo código de validação.',
+            ], 422);
+        }
+
+        $account = $tokenRecord->account;
+        if (!$account->is_active) {
+            return response()->json([
+                'message' => 'O acesso desta empresa está temporariamente inativo. Contate a SUBFISCO.',
+            ], 403);
+        }
+
+        DB::transaction(function () use ($account, $tokenRecord, $validated) {
+            $account->forceFill([
+                'password' => Hash::make((string) $validated['password']),
+            ])->save();
+
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            CompanyPasswordResetToken::where('company_account_id', $account->id)
+                ->whereNull('used_at')
+                ->update(['used_at' => now()]);
+
+            // Revoga sessões anteriores para garantir segurança após troca de senha
+            CompanySession::where('company_account_id', $account->id)->delete();
+        });
+
+        return response()->json([
+            'reset' => true,
+            'message' => 'Senha alterada com sucesso! Utilize sua nova senha para entrar.',
+            'empresa' => [
+                'id_empresa' => (int) $account->gio_empresa_id,
+                'nome_empresa' => $account->company_name,
+                'cnpj' => GioIntegrationService::formatCnpj($account->cnpj_digits),
+            ],
+        ]);
     }
 
     /**
@@ -524,6 +778,68 @@ class CompanyAuthController extends Controller
             'plain_token' => $plainToken,
             'expires_at' => $expiresAt->toIso8601String(),
         ];
+    }
+
+    protected function findAccountByIdentifier(string $rawIdentifier): ?CompanyAccount
+    {
+        $emailCandidate = mb_strtolower($rawIdentifier);
+        $cnpjDigits = preg_replace('/\D+/', '', $rawIdentifier) ?? '';
+
+        if (str_contains($rawIdentifier, '@')) {
+            return CompanyAccount::where('email', $emailCandidate)->first();
+        }
+
+        if (strlen($cnpjDigits) === 14) {
+            return CompanyAccount::where('cnpj_digits', $cnpjDigits)->first();
+        }
+
+        return CompanyAccount::where('email', $emailCandidate)->first();
+    }
+
+    /**
+     * Regras compartilhadas do padrão obrigatório de senha (mín. 8 chars, 1 maiúscula, 1 minúscula e 1 número).
+     *
+     * @return array<int, string|Closure>
+     */
+    protected function strongPasswordRules(): array
+    {
+        return [
+            'required',
+            'string',
+            'min:8',
+            'max:100',
+            'confirmed',
+            static function (string $attribute, mixed $value, Closure $fail): void {
+                $pwd = (string) $value;
+                $hasUpper = preg_match('/\p{Lu}/u', $pwd) === 1;
+                $hasLower = preg_match('/\p{Ll}/u', $pwd) === 1;
+                $hasDigit = preg_match('/\d/', $pwd) === 1;
+
+                if (!$hasUpper || !$hasLower || !$hasDigit) {
+                    $fail(self::PASSWORD_POLICY_MESSAGE);
+                }
+            },
+        ];
+    }
+
+    protected function maskEmail(string $email): string
+    {
+        $parts = explode('@', trim($email), 2);
+        if (count($parts) !== 2) {
+            return $email;
+        }
+
+        [$local, $domain] = $parts;
+        $len = mb_strlen($local);
+        if ($len <= 2) {
+            return mb_substr($local, 0, 1) . '***@' . $domain;
+        }
+
+        if ($len <= 4) {
+            return mb_substr($local, 0, 1) . '***' . mb_substr($local, -1) . '@' . $domain;
+        }
+
+        return mb_substr($local, 0, 2) . '***' . mb_substr($local, -2) . '@' . $domain;
     }
 
     protected function serializeAccount(CompanyAccount $account): array

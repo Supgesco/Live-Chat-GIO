@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Mail\CompanyFirstAccessTokenMail;
+use App\Mail\CompanyPasswordResetTokenMail;
+use App\Models\CompanyAccount;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
@@ -1857,5 +1859,129 @@ class ChatOnlineFlowTest extends TestCase
             ->assertJsonPath('access.profile', 'empresa')
             ->assertJsonPath('access.empresa.id_empresa', 990001)
             ->assertJsonCount(0, 'conversations');
+    }
+
+    public function test_esqueceu_sua_senha_envia_token_valida_e_altera_senha_revogando_sessoes(): void
+    {
+        Mail::fake();
+
+        CompanyAccount::create([
+            'gio_empresa_id' => 75,
+            'cnpj_digits' => '19304206000133',
+            'company_name' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+            'email' => 'financeiro@marenge.test',
+            'password' => bcrypt('SenhaAntiga1'),
+            'is_active' => true,
+        ]);
+
+        // Faz login inicial para gerar uma sessão ativa que deve ser revogada após a troca de senha
+        $initialLogin = $this->postJson('/api/v1/auth/company/login', [
+            'identifier' => 'financeiro@marenge.test',
+            'password' => 'SenhaAntiga1',
+        ]);
+        $initialLogin->assertStatus(200);
+        $oldSessionToken = (string) $initialLogin->json('token');
+        $this->assertStringStartsWith('gioemp_', $oldSessionToken);
+
+        // 1. Conta inexistente é rejeitada (422) e não dispara e-mail
+        $this->postJson('/api/v1/auth/company/forgot-password/request-token', [
+            'identifier' => 'naoexiste@empresa.test',
+        ])->assertStatus(422);
+        Mail::assertNothingSent();
+
+        // 2. Solicitação por CNPJ envia e-mail oficial de giosuporte@obras.rj.gov.br para o e-mail corporativo já cadastrado
+        $reqRes = $this->postJson('/api/v1/auth/company/forgot-password/request-token', [
+            'identifier' => '19.304.206/0001-33',
+        ]);
+        $reqRes->assertStatus(200)
+            ->assertJsonPath('sent', true)
+            ->assertJsonPath('sender', 'giosuporte@obras.rj.gov.br')
+            ->assertJsonPath('email_masked', 'fi***ro@marenge.test')
+            ->assertJsonPath('empresa.id_empresa', 75);
+
+        $resetToken = '';
+        Mail::assertSent(CompanyPasswordResetTokenMail::class, function (CompanyPasswordResetTokenMail $mail) use (&$resetToken) {
+            $resetToken = $mail->token;
+            $envelope = $mail->envelope();
+            $this->assertSame('giosuporte@obras.rj.gov.br', $envelope->from?->address);
+            $this->assertMatchesRegularExpression('/^\d{6}$/', $mail->token);
+
+            return $mail->hasTo('financeiro@marenge.test');
+        });
+        $this->assertNotSame('', $resetToken);
+
+        // 3. Código incorreto é rejeitado na Etapa 2 (422)
+        $wrongCode = $resetToken === '000000' ? '111111' : '000000';
+        $this->postJson('/api/v1/auth/company/forgot-password/verify-token', [
+            'identifier' => '19.304.206/0001-33',
+            'token' => $wrongCode,
+        ])->assertStatus(422);
+
+        // Alteração direta com ticket inválido é bloqueada (422)
+        $this->postJson('/api/v1/auth/company/forgot-password/reset', [
+            'reset_ticket' => 'giorst_invalido_123456',
+            'password' => 'NovaSenha99',
+            'password_confirmation' => 'NovaSenha99',
+        ])->assertStatus(422);
+
+        // 4. Etapa 2: Código válido confirma o token e emite reset_ticket temporário de uso único
+        $verifyRes = $this->postJson('/api/v1/auth/company/forgot-password/verify-token', [
+            'identifier' => '19.304.206/0001-33',
+            'token' => $resetToken,
+        ]);
+        $verifyRes->assertStatus(200)
+            ->assertJsonPath('verified', true)
+            ->assertJsonPath('empresa.id_empresa', 75);
+        $resetTicket = (string) $verifyRes->json('reset_ticket');
+        $this->assertStringStartsWith('giorst_', $resetTicket);
+
+        // Reuso do mesmo código de 6 dígitos na etapa de verificação é bloqueado (422)
+        $this->postJson('/api/v1/auth/company/forgot-password/verify-token', [
+            'identifier' => '19.304.206/0001-33',
+            'token' => $resetToken,
+        ])->assertStatus(422);
+
+        // 5. Etapa 3: Senhas fora do padrão forte são rejeitadas (422) sem consumir o reset_ticket
+        foreach (['Abc1234', 'novasenha1', 'NOVASENHA1', 'NovaSenhaA'] as $weakPwd) {
+            $this->postJson('/api/v1/auth/company/forgot-password/reset', [
+                'reset_ticket' => $resetTicket,
+                'password' => $weakPwd,
+                'password_confirmation' => $weakPwd,
+            ])->assertStatus(422)
+                ->assertJsonValidationErrors(['password']);
+        }
+
+        // 6. Etapa 3: Senha forte válida conclui a alteração e revoga sessões anteriores
+        $this->postJson('/api/v1/auth/company/forgot-password/reset', [
+            'reset_ticket' => $resetTicket,
+            'password' => 'NovaSenha99',
+            'password_confirmation' => 'NovaSenha99',
+        ])->assertStatus(200)
+            ->assertJsonPath('reset', true)
+            ->assertJsonPath('empresa.id_empresa', 75);
+
+        // Ticket não pode ser reutilizado (422)
+        $this->postJson('/api/v1/auth/company/forgot-password/reset', [
+            'reset_ticket' => $resetTicket,
+            'password' => 'OutraSenha88',
+            'password_confirmation' => 'OutraSenha88',
+        ])->assertStatus(422);
+
+        // Sessão antiga foi revogada (401)
+        $this->withHeader('Authorization', "Bearer {$oldSessionToken}")
+            ->getJson('/api/v1/chat/bootstrap')
+            ->assertStatus(401);
+
+        // Senha antiga falha (401) e nova senha autentica com sucesso (200)
+        $this->postJson('/api/v1/auth/company/login', [
+            'identifier' => 'financeiro@marenge.test',
+            'password' => 'SenhaAntiga1',
+        ])->assertStatus(401);
+
+        $this->postJson('/api/v1/auth/company/login', [
+            'identifier' => 'financeiro@marenge.test',
+            'password' => 'NovaSenha99',
+        ])->assertStatus(200)
+            ->assertJsonPath('empresa.id_empresa', 75);
     }
 }

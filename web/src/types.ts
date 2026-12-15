@@ -431,3 +431,40 @@ export interface CompanyFirstAccessTokenResponse {
   mail_driver?: string;
   dev_token?: string;
 }
+
+export interface CompanyPasswordResetTokenResponse {
+  sent: boolean;
+  sender: string;
+  email_masked: string;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+  };
+  expires_in_minutes: number;
+  resend_cooldown_seconds: number;
+  mail_driver?: string;
+  dev_token?: string;
+}
+
+export interface CompanyPasswordResetVerifyResponse {
+  verified: boolean;
+  reset_ticket: string;
+  expires_in_minutes: number;
+  email_masked: string;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+  };
+}
+
+export interface CompanyPasswordResetCompleteResponse {
+  reset: boolean;
+  message: string;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+  };
+}

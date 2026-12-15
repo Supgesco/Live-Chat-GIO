@@ -18,6 +18,15 @@ Route::prefix('v1')->group(function () {
         Route::post('/register', [CompanyAuthController::class, 'register'])
             ->middleware('throttle:10,1,company_first_access_complete')
             ->name('api.auth.company.register');
+        Route::post('/forgot-password/request-token', [CompanyAuthController::class, 'requestPasswordResetToken'])
+            ->middleware('throttle:6,1,company_forgot_password_request')
+            ->name('api.auth.company.forgot-password.request-token');
+        Route::post('/forgot-password/verify-token', [CompanyAuthController::class, 'verifyPasswordResetToken'])
+            ->middleware('throttle:10,1,company_forgot_password_verify')
+            ->name('api.auth.company.forgot-password.verify-token');
+        Route::post('/forgot-password/reset', [CompanyAuthController::class, 'resetPassword'])
+            ->middleware('throttle:10,1,company_forgot_password_reset')
+            ->name('api.auth.company.forgot-password.reset');
         Route::post('/logout', [CompanyAuthController::class, 'logout'])
             ->name('api.auth.company.logout');
     });

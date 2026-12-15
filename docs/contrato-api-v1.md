@@ -32,6 +32,19 @@ Sem autenticação válida, os endpoints `/api/v1/*` retornam **`401 Unauthorize
   - Valida o código de 6 dígitos (máx. 5 tentativas, expiração 15 min, uso único), grava credencial em `company_accounts` (local) e emite token `gioemp_`.
   - Sucesso: `201 Created` → `{ "token", "expires_at", "empresa" }`
   - Falha: `422 Unprocessable Entity` (código ausente/inválido/expirado/já utilizado ou validação)
+- **`POST /api/v1/auth/company/forgot-password/request-token`** *(Esqueceu sua senha — Etapa 1, throttle 6/min)*:
+  - Body: `{ "identifier": "CNPJ ou e-mail corporativo cadastrado" }`
+  - Localiza a conta em `company_accounts`, grava um código numérico de 6 dígitos (hash SHA-256, validade 15 min, uso único) em `company_password_reset_tokens` e envia e-mail oficial por **`giosuporte@obras.rj.gov.br`** para o e-mail corporativo já cadastrado.
+  - Sucesso: `200 OK` → `{ "sent": true, "sender": "giosuporte@obras.rj.gov.br", "email_masked", "empresa": { "id_empresa", "nome_empresa", "cnpj" }, "expires_in_minutes": 15, "resend_cooldown_seconds": 60 }`
+  - Falha: `422 Unprocessable Entity` (conta não localizada) || `403 Forbidden` (conta inativa) || `503 Service Unavailable`
+- **`POST /api/v1/auth/company/forgot-password/verify-token`** *(Esqueceu sua senha — Etapa 2, throttle 10/min)*:
+  - Body: `{ "identifier": "CNPJ ou e-mail", "token": "6 dígitos" }`
+  - Valida o código (máx. 5 tentativas, expiração 15 min) e emite um `reset_ticket` temporário (`giorst_...`, validade 15 min) liberando a aba de alteração de senha.
+  - Sucesso: `200 OK` → `{ "verified": true, "reset_ticket": "giorst_...", "expires_in_minutes": 15, "email_masked", "empresa" }`
+- **`POST /api/v1/auth/company/forgot-password/reset`** *(Esqueceu sua senha — Etapa 3, throttle 10/min)*:
+  - Body: `{ "reset_ticket": "giorst_...", "password": "mín. 8 caracteres, 1 maiúscula, 1 minúscula e 1 número", "password_confirmation": "igual" }`
+  - Atualiza a senha em `company_accounts`, invalida o ticket e revoga todas as sessões `gioemp_` anteriores da empresa.
+  - Sucesso: `200 OK` → `{ "reset": true, "message", "empresa" }`
 - **`POST /api/v1/auth/company/logout`**:
   - Revoga o token `gioemp_` ativo em `company_sessions` e retorna `200 OK` → `{ "logged_out": true }`.
 
