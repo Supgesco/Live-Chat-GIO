@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Conversation;
+use App\Support\GioAccessContext;
 use Exception;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -337,7 +338,8 @@ class GioIntegrationService
         string $search = '',
         int $page = 1,
         int $perPage = 24,
-        array $filters = []
+        array $filters = [],
+        ?GioAccessContext $ctx = null
     ): array {
         $search = trim($search);
         $page = max(1, $page);
@@ -365,10 +367,16 @@ class GioIntegrationService
         }
 
         try {
-            // Contadores locais de atendimentos por empresa (ativos, concluídos, setores e fases de conclusão)
+            // Contadores locais de atendimentos por empresa (respeitando escopo do perfil autenticado)
             $chatRows = Conversation::query()
                 ->whereNotNull('gio_empresa_id')
-                ->get(['gio_empresa_id', 'status', 'current_sector', 'conclusion_status', 'updated_at']);
+                ->get(['id', 'gio_empresa_id', 'status', 'current_sector', 'conclusion_status', 'forwarding_history', 'updated_at']);
+
+            if ($ctx !== null && !$ctx->canViewAllConversations()) {
+                $chatRows = $chatRows
+                    ->filter(fn (Conversation $c) => $ctx->canViewConversation($c))
+                    ->values();
+            }
 
             $chatMetaById = [];
             foreach ($chatRows as $cr) {
@@ -622,7 +630,7 @@ class GioIntegrationService
      * Retorna indicadores agregados para o Dashboard Interativo da aba "Empresas do GIO"
      * combinando dados somente leitura do PostgreSQL GIO + histórico local de chats.
      */
-    public function getCompaniesDashboardAnalytics(): array
+    public function getCompaniesDashboardAnalytics(?GioAccessContext $ctx = null): array
     {
         $db = $this->checkDatabaseStatus();
         $gioData = $db['connected']
@@ -747,11 +755,17 @@ class GioIntegrationService
             })
             : null;
 
-        // Métricas locais ao vivo de histórico de atendimentos (sempre frescas do SQLite)
+        // Métricas locais ao vivo de histórico de atendimentos (respeitando o escopo do perfil autenticado)
         $allConvs = Conversation::withCount('messages')
             ->with(['messages' => fn ($q) => $q->orderByDesc('id')->limit(5)])
             ->latest('updated_at')
             ->get();
+
+        if ($ctx !== null && !$ctx->canViewAllConversations()) {
+            $allConvs = $allConvs
+                ->filter(fn (Conversation $c) => $ctx->canViewConversation($c))
+                ->values();
+        }
 
         $chatCountByEmpresa = $allConvs
             ->whereNotNull('gio_empresa_id')

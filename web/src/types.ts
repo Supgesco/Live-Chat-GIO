@@ -29,6 +29,7 @@ export type SimProfileKey =
 
 export interface AccessPermissions {
   can_view_all_conversations: boolean;
+  can_view_forwarded_history?: boolean;
   can_view_sector_queue: boolean;
   can_open_for_any_company: boolean;
   can_open_chat: boolean;
@@ -139,6 +140,8 @@ export interface Conversation {
   unread_count?: number;
   awaiting_reply?: boolean;
   is_trashed?: boolean;
+  forwarded_out_history?: boolean;
+  read_only_for_viewer?: boolean;
   can_move_to_trash?: boolean;
   trash_reason?: string | null;
   deleted_at?: string | null;
@@ -164,6 +167,7 @@ export interface SectorCounts {
   aguardando: number;
   nao_lidas: number;
   lixeira: number;
+  encaminhados_historico?: number;
 }
 
 export interface GioStats {
@@ -324,6 +328,8 @@ export interface ChatHistoryItem {
   status: string;
   conclusion_status: ConclusionStatusKey | null;
   is_trashed?: boolean;
+  forwarded_out_history?: boolean;
+  read_only_for_viewer?: boolean;
   deleted_at_formatted?: string | null;
   awaiting_reply: boolean;
   unread_count: number;
@@ -341,6 +347,7 @@ export interface ChatHistoryAnalytics {
     nao_lidas: number;
     concluidos: number;
     excluidos?: number;
+    encaminhados_outros_setores?: number;
     empresas_distintas: number;
   };
   por_setor: Array<{

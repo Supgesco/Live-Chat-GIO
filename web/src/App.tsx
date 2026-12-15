@@ -168,12 +168,14 @@ export default function App() {
     setSearch('');
     setDebouncedSearch('');
     setActiveSector(
-      next.profile === 'financas' ||
-        next.profile === 'projetos' ||
-        next.profile === 'juridico' ||
-        next.profile === 'protocolo'
-        ? next.profile
-        : 'todos'
+      next.profile === 'subfisco' || next.profile === 'consulta'
+        ? 'subfisco'
+        : next.profile === 'financas' ||
+            next.profile === 'projetos' ||
+            next.profile === 'juridico' ||
+            next.profile === 'protocolo'
+          ? next.profile
+          : 'todos'
     );
     if (next.profile === 'empresa') {
       setActiveView('chat');
@@ -234,6 +236,10 @@ export default function App() {
             pendingConversationIdRef.current = null;
             void loadConversationDetail(pendingMatch.id, false, true);
             return pendingMatch;
+          }
+          // Mantém aberta conversa encaminhada em modo histórico somente leitura (SUBFISCO)
+          if (prev?.forwarded_out_history || (pendingId !== null && prev?.id === pendingId)) {
+            return prev;
           }
           const stillExists = prev && data.conversations.some((c) => c.id === prev.id);
           const nextConv = stillExists ? prev : (data.conversations[0] ?? null);
@@ -407,12 +413,16 @@ export default function App() {
       if (data.conversation.is_trashed) {
         setActiveView('chat');
         setListFilter('lixeira');
+      } else if (data.conversation.forwarded_out_history) {
+        setActiveView('chat');
+        setListFilter('ativos');
       } else if (data.conversation.status === 'concluido') {
         setActiveView('concluidos');
       } else {
         setActiveView('chat');
         setListFilter('ativos');
       }
+      pendingConversationIdRef.current = null;
     } catch {
       await loadConversationDetail(conversationId, false, !isTrashedHint);
     }
@@ -473,7 +483,12 @@ export default function App() {
     setMessages((prev) => [...prev, res.audit_message]);
     setCounts(res.counts);
 
-    const listData = await chatApi.listConversations(activeSector, debouncedSearch);
+    const listData = await chatApi.listConversations(
+      querySector,
+      debouncedSearch,
+      statusFilter,
+      activeConclusionFilter
+    );
     setConversations(listData.conversations);
     showToast(`Atendimento encaminhado para ${targetSector.toUpperCase()} com auditoria SEIOP.`);
   };
@@ -726,6 +741,7 @@ export default function App() {
                       >
                         {counts.todos +
                           counts.concluidos +
+                          (counts.encaminhados_historico ?? 0) +
                           (access?.permissions.can_view_trash ? counts.lixeira : 0)}
                       </span>
                     </button>
@@ -780,6 +796,11 @@ export default function App() {
                     isTrashView={isTrashView}
                     hiddenOnMobile={!mobileChatOpen}
                     onBackMobile={() => setMobileChatOpen(false)}
+                    onBackToHistory={() => {
+                      setActiveView('chat');
+                      setChatSubTab('historico');
+                      setMobileChatOpen(false);
+                    }}
                     conversation={activeConversation}
                     messages={messages}
                     loadingMessages={loadingMessages}

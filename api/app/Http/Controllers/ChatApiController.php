@@ -15,6 +15,7 @@ use App\Services\HtmlSanitizerService;
 use App\Support\GioAccessContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -198,21 +199,9 @@ class ChatApiController extends Controller
         ];
 
         if ($mode === 'ativos') {
-            $scoped = $ctx->applyConversationScope(
-                Conversation::withCount('messages')
-                    ->with($relations)
-                    ->where(function ($q) {
-                        $q->whereNull('status')->orWhere('status', '!=', 'concluido');
-                    })
-                    ->latest('updated_at')
-            )->get();
+            $scoped = $this->fetchHistoryScopeConversations($ctx, $relations, 'ativos');
         } elseif ($mode === 'concluidos') {
-            $concluded = $ctx->applyConversationScope(
-                Conversation::withCount('messages')
-                    ->with($relations)
-                    ->where('status', 'concluido')
-                    ->latest('updated_at')
-            )->get();
+            $concluded = $this->fetchHistoryScopeConversations($ctx, $relations, 'concluidos');
 
             $trashed = $ctx->canViewTrash()
                 ? Conversation::onlyTrashed()
@@ -227,11 +216,7 @@ class ChatApiController extends Controller
                 ->sortByDesc(fn (Conversation $c) => ($c->deleted_at ?? $c->updated_at ?? $c->created_at)?->getTimestamp() ?? 0)
                 ->values();
         } else {
-            $regular = $ctx->applyConversationScope(
-                Conversation::withCount('messages')
-                    ->with($relations)
-                    ->latest('updated_at')
-            )->get();
+            $regular = $this->fetchHistoryScopeConversations($ctx, $relations, 'todos');
 
             $trashed = $ctx->canViewTrash()
                 ? Conversation::onlyTrashed()
@@ -253,15 +238,20 @@ class ChatApiController extends Controller
         $ativos = 0;
         $aguardando = 0;
         $naoLidas = 0;
+        $encaminhadosOutrosSetores = 0;
         $empresasSet = [];
 
         $items = [];
         foreach ($scoped as $c) {
             $isTrashed = $c->trashed();
             $isClosed = $c->status === 'concluido';
-            $awaiting = !$isTrashed && $this->isAwaitingReply($c);
-            $unread = !$isTrashed ? $this->computeUnreadCount($c, $ctx) : 0;
+            $isForwardedHistory = !$isTrashed && $ctx->isForwardedOutHistory($c);
+            $awaiting = !$isTrashed && !$isForwardedHistory && $this->isAwaitingReply($c);
+            $unread = (!$isTrashed && !$isForwardedHistory) ? $this->computeUnreadCount($c, $ctx) : 0;
 
+            if ($isForwardedHistory) {
+                $encaminhadosOutrosSetores++;
+            }
             if ($isTrashed) {
                 $excluidos++;
             } elseif ($isClosed) {
@@ -294,6 +284,8 @@ class ChatApiController extends Controller
                     'status' => (string) ($c->status ?: 'triagem_subfisco'),
                     'conclusion_status' => $isClosed ? ($c->conclusion_status ?: 'concluido_sucesso') : null,
                     'is_trashed' => $isTrashed,
+                    'forwarded_out_history' => $isForwardedHistory,
+                    'read_only_for_viewer' => $ctx->isConversationReadOnly($c),
                     'deleted_at_formatted' => $c->deleted_at?->format('d/m/Y H:i'),
                     'awaiting_reply' => $awaiting,
                     'unread_count' => $unread,
@@ -311,7 +303,9 @@ class ChatApiController extends Controller
             'juridico' => 'Jurídico',
             'protocolo' => 'Protocolo',
         ];
-        $visibleSectors = (!$ctx->canViewAllConversations() && !$ctx->isEmpresa())
+        // Admin, Auditor, Empresa e SUBFISCO (com histórico de encaminhados) veem os setores de destino;
+        // demais setores veem apenas o próprio setor.
+        $visibleSectors = (!$ctx->canViewAllConversations() && !$ctx->isEmpresa() && !$ctx->canViewForwardedHistory())
             ? array_intersect_key($sectorLabels, array_flip($ctx->allowedSectors))
             : $sectorLabels;
 
@@ -355,12 +349,55 @@ class ChatApiController extends Controller
                 'nao_lidas' => $naoLidas,
                 'concluidos' => $concluidos,
                 'excluidos' => $excluidos,
+                'encaminhados_outros_setores' => $encaminhadosOutrosSetores,
                 'empresas_distintas' => count($empresasSet),
             ],
             'por_setor' => $porSetor,
             'por_conclusao' => $porConclusao,
             'recentes' => $items,
         ]);
+    }
+
+    /**
+     * Resolve as conversas visíveis no painel de Histórico:
+     * - Demais perfis: exatamente o mesmo escopo de `applyConversationScope`.
+     * - SUBFISCO: conversas na fila `subfisco` + conversas encaminhadas pela SUBFISCO para outros setores (somente leitura).
+     *
+     * @param array<string, mixed> $relations
+     * @return Collection<int, Conversation>
+     */
+    protected function fetchHistoryScopeConversations(
+        GioAccessContext $ctx,
+        array $relations,
+        string $mode
+    ): Collection {
+        $query = Conversation::withCount('messages')
+            ->with($relations)
+            ->latest('updated_at');
+
+        if ($mode === 'ativos') {
+            $query->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', '!=', 'concluido');
+            });
+        } elseif ($mode === 'concluidos') {
+            $query->where('status', 'concluido');
+        }
+
+        if ($ctx->canViewForwardedHistory()) {
+            $query->where(function ($q) use ($ctx) {
+                $q->whereIn('current_sector', $ctx->allowedSectors)
+                    ->orWhere(function ($sub) {
+                        $sub->whereNotNull('forwarding_history')
+                            ->where('forwarding_history', '!=', '[]');
+                    });
+            });
+
+            return $query->get()
+                ->filter(fn (Conversation $c) => $ctx->canViewConversation($c))
+                ->values();
+        }
+
+        return $ctx->applyConversationScope($query)->get();
     }
 
     /**
@@ -390,7 +427,7 @@ class ChatApiController extends Controller
             ->oldest()
             ->get();
 
-        if (!$conversation->trashed() && $request->boolean('mark_read', true)) {
+        if (!$conversation->trashed() && !$ctx->isForwardedOutHistory($conversation) && $request->boolean('mark_read', true)) {
             $maxMsgId = $messages->max('id');
             $this->markConversationRead($conversation, $ctx, $maxMsgId ? (int) $maxMsgId : null);
         }
@@ -561,11 +598,13 @@ class ChatApiController extends Controller
         }
 
         $conversation = Conversation::findOrFail($id);
-        if (!$ctx->canReply() || !$ctx->canViewConversation($conversation)) {
+        if (!$ctx->canReply() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
-                $ctx->isReadOnly()
-                    ? 'Acesso somente leitura: seu perfil no GIO não permite enviar mensagens.'
-                    : 'Acesso negado: você não tem permissão para enviar mensagens neste atendimento.'
+                $ctx->isForwardedOutHistory($conversation)
+                    ? 'Este atendimento foi encaminhado para outro setor e está disponível para a SUBFISCO apenas para consulta no histórico.'
+                    : ($ctx->isReadOnly()
+                        ? 'Acesso somente leitura: seu perfil no GIO não permite enviar mensagens.'
+                        : 'Acesso negado: você não tem permissão para enviar mensagens neste atendimento.')
             );
         }
 
@@ -791,7 +830,7 @@ class ChatApiController extends Controller
         }
 
         $conversation = Conversation::findOrFail($conversationId);
-        if (!$ctx->canReply() || !$ctx->canViewConversation($conversation)) {
+        if (!$ctx->canReply() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
                 'Acesso negado: você não tem permissão para alterar mensagens neste atendimento.'
             );
@@ -896,9 +935,11 @@ class ChatApiController extends Controller
         }
 
         $conversation = Conversation::findOrFail($id);
-        if (!$ctx->canForwardSector() || !$ctx->canViewConversation($conversation)) {
+        if (!$ctx->canForwardSector() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
-                'Acesso negado: apenas servidores autorizados da SEIOP podem encaminhar atendimentos entre setores.'
+                $ctx->isForwardedOutHistory($conversation)
+                    ? 'Este atendimento já foi encaminhado para outro setor e está disponível para a SUBFISCO apenas para consulta no histórico.'
+                    : 'Acesso negado: apenas servidores autorizados do setor responsável podem encaminhar este atendimento.'
             );
         }
 
@@ -959,9 +1000,11 @@ class ChatApiController extends Controller
         }
 
         $conversation = Conversation::findOrFail($id);
-        if (!$ctx->canCloseTicket() || !$ctx->canViewConversation($conversation)) {
+        if (!$ctx->canCloseTicket() || !$ctx->canOperateConversation($conversation)) {
             return $this->forbiddenResponse(
-                'Acesso negado: apenas servidores autorizados podem concluir atendimentos.'
+                $ctx->isForwardedOutHistory($conversation)
+                    ? 'Este atendimento já foi encaminhado para outro setor e não pode ser concluído pela SUBFISCO.'
+                    : 'Acesso negado: apenas servidores autorizados do setor responsável podem concluir este atendimento.'
             );
         }
 
@@ -1196,7 +1239,7 @@ class ChatApiController extends Controller
             'ordenar' => (string) $request->query('ordenar', 'obras_desc'),
         ];
 
-        return response()->json($this->gioService->listCompanies($search, $page, $perPage, $filters));
+        return response()->json($this->gioService->listCompanies($search, $page, $perPage, $filters, $ctx));
     }
 
     /**
@@ -1214,7 +1257,7 @@ class ChatApiController extends Controller
             );
         }
 
-        return response()->json($this->gioService->getCompaniesDashboardAnalytics());
+        return response()->json($this->gioService->getCompaniesDashboardAnalytics($ctx));
     }
 
     /**
@@ -1506,6 +1549,17 @@ class ChatApiController extends Controller
             ])
         )->get();
 
+        $encaminhadosHistorico = 0;
+        if ($ctx->canViewForwardedHistory()) {
+            $encaminhadosHistorico = Conversation::query()
+                ->whereNotIn('current_sector', $ctx->allowedSectors)
+                ->whereNotNull('forwarding_history')
+                ->where('forwarding_history', '!=', '[]')
+                ->get(['id', 'current_sector', 'forwarding_history'])
+                ->filter(fn (Conversation $c) => $ctx->isForwardedOutHistory($c))
+                ->count();
+        }
+
         $counts = [
             'todos' => 0,
             'subfisco' => 0,
@@ -1517,6 +1571,7 @@ class ChatApiController extends Controller
             'aguardando' => 0,
             'nao_lidas' => 0,
             'lixeira' => $ctx->canViewTrash() ? Conversation::onlyTrashed()->count() : 0,
+            'encaminhados_historico' => $encaminhadosHistorico,
         ];
 
         foreach ($scoped as $conv) {
@@ -1772,9 +1827,11 @@ class ChatApiController extends Controller
             'conclusion_status_label' => $conclusionStatusLabel,
             'processo_sei' => $c->processo_sei,
             'forwarding_history' => $this->sanitizeForwardingHistory($c, $ctx),
-            'unread_count' => ($ctx && !$isTrashed) ? $this->computeUnreadCount($c, $ctx) : 0,
-            'awaiting_reply' => !$isTrashed && $this->isAwaitingReply($c),
+            'unread_count' => ($ctx && !$isTrashed && !$ctx->isForwardedOutHistory($c)) ? $this->computeUnreadCount($c, $ctx) : 0,
+            'awaiting_reply' => !$isTrashed && !($ctx?->isForwardedOutHistory($c) ?? false) && $this->isAwaitingReply($c),
             'is_trashed' => $isTrashed,
+            'forwarded_out_history' => $ctx ? $ctx->isForwardedOutHistory($c) : false,
+            'read_only_for_viewer' => $ctx ? $ctx->isConversationReadOnly($c) : false,
             'can_move_to_trash' => $trashEval['eligible'],
             'trash_reason' => $trashEval['reason'],
             'deleted_at' => $c->deleted_at?->toIso8601String(),

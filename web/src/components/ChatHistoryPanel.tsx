@@ -90,6 +90,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
     counts.aguardando,
     counts.nao_lidas,
     counts.lixeira,
+    counts.encaminhados_historico,
   ]);
 
   const clearAll = () => {
@@ -255,7 +256,9 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isEmpresa
                   ? 'Todos os atendimentos da empresa'
-                  : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
+                  : (kpis?.encaminhados_outros_setores ?? 0) > 0
+                    ? `${kpis?.empresas_distintas ?? 0} empresa(s) · ${kpis?.encaminhados_outros_setores} encaminhado(s)`
+                    : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
               </span>
             </div>
             <div className="mt-2.5 flex min-h-[28px] items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
@@ -980,6 +983,13 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                               </span>
                             )}
 
+                            {rec.forwarded_out_history && !isTrashed && (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                <i className="bi bi-arrow-up-right-circle" />
+                                Encaminhado · Somente leitura
+                              </span>
+                            )}
+
                             <span className="text-[10px] text-slate-400">
                               {rec.messages_count} msg(s)
                             </span>
@@ -991,7 +1001,8 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                             {rec.updated_at_formatted}
                           </span>
                           <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-bold text-[#005a92] dark:text-sky-400">
-                            Abrir chat <i className="bi bi-arrow-right" />
+                            {rec.forwarded_out_history ? 'Ver histórico' : 'Abrir chat'}{' '}
+                            <i className="bi bi-arrow-right" />
                           </span>
                         </div>
                       </button>

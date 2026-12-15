@@ -58,11 +58,13 @@ class ChatOnlineFlowTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJsonPath('access.profile', 'subfisco');
-        $response->assertJsonPath('access.permissions.can_view_all_conversations', true);
+        $response->assertJsonPath('access.allowed_sectors', ['subfisco']);
+        $response->assertJsonPath('access.permissions.can_view_all_conversations', false);
+        $response->assertJsonPath('access.permissions.can_view_forwarded_history', true);
         $response->assertJsonStructure([
             'access' => ['authenticated', 'source', 'profile', 'role_label', 'permissions'],
             'conversations',
-            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos', 'aguardando', 'nao_lidas', 'lixeira'],
+            'counts' => ['todos', 'subfisco', 'financas', 'projetos', 'juridico', 'protocolo', 'concluidos', 'aguardando', 'nao_lidas', 'lixeira', 'encaminhados_historico'],
             'sectors' => ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'],
             'gio' => ['database', 'api', 'stats', 'is_integrated'],
             'ecosystem_apps' => [
@@ -1553,13 +1555,16 @@ class ChatOnlineFlowTest extends TestCase
             'conclusion_status' => 'concluido_sucesso',
         ]);
 
-        // 2. Admin, SUBFISCO e Auditor acessam o dashboard consolidado
-        foreach ([$headersSubfisco, $headersAuditor] as $allowedHeaders) {
-            $this->withHeaders($allowedHeaders)
-                ->getJson('/api/v1/gio/companies/dashboard')
-                ->assertStatus(200)
-                ->assertJsonPath('kpis.chats_total', 2);
-        }
+        // 2. Auditor e Admin veem todos os chats no dashboard; SUBFISCO vê apenas chats do seu setor ou encaminhados por ela
+        $this->withHeaders($headersAuditor)
+            ->getJson('/api/v1/gio/companies/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('kpis.chats_total', 2);
+
+        $this->withHeaders($headersSubfisco)
+            ->getJson('/api/v1/gio/companies/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('kpis.chats_total', 1);
 
         $dash = $this->withHeaders($headersAdmin)->getJson('/api/v1/gio/companies/dashboard');
         $dash->assertStatus(200)
@@ -1983,5 +1988,151 @@ class ChatOnlineFlowTest extends TestCase
             'password' => 'Nova@Senha99',
         ])->assertStatus(200)
             ->assertJsonPath('empresa.id_empresa', 75);
+    }
+
+    public function test_isolamento_bidirecional_subfisco_e_outros_setores_com_historico_de_encaminhados(): void
+    {
+        $headersSubfisco = ['X-GIO-Sim-Profile' => 'subfisco'];
+        $headersFinancas = ['X-GIO-Sim-Profile' => 'financas'];
+        $headersProjetos = ['X-GIO-Sim-Profile' => 'projetos'];
+
+        // 1. Conversa ativa na SUBFISCO
+        $convSubfisco = Conversation::create([
+            'type' => 'obra',
+            'title' => 'MARENGE ENGENHARIA',
+            'subtitle' => 'Triagem SUBFISCO',
+            'gio_empresa_id' => 75,
+            'protocol' => 'EMP-2026-99101',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+            'forwarding_history' => [],
+        ]);
+
+        // 2. Conversa pertencente diretamente a Finanças (NUNCA encaminhada pela SUBFISCO)
+        $convFinancasDireta = Conversation::create([
+            'type' => 'obra',
+            'title' => 'ENEX CONSTRUÇÕES LTDA',
+            'subtitle' => 'Empenho exclusivo Finanças',
+            'gio_empresa_id' => 52,
+            'protocol' => 'EMP-2026-99102',
+            'current_sector' => 'financas',
+            'status' => 'encaminhado',
+            'forwarding_history' => [],
+        ]);
+
+        // 3. Conversa aberta na SUBFISCO e encaminhada pela SUBFISCO para Finanças
+        $convEncaminhada = Conversation::create([
+            'type' => 'obra',
+            'title' => 'CONSTRUTORA AXIAL LTDA',
+            'subtitle' => 'Medição 08',
+            'gio_empresa_id' => 33,
+            'protocol' => 'EMP-2026-99103',
+            'current_sector' => 'subfisco',
+            'status' => 'triagem_subfisco',
+            'forwarding_history' => [],
+        ]);
+
+        $this->withHeaders($headersSubfisco)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/forward", [
+                'target_sector' => 'financas',
+                'reason' => 'Conferência financeira no SIAFE.',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('conversation.current_sector', 'financas')
+            ->assertJsonPath('conversation.forwarded_out_history', true)
+            ->assertJsonPath('conversation.read_only_for_viewer', true);
+
+        // SUBFISCO: na fila ativa (Conversas) vê APENAS o chat da SUBFISCO (nem o direto de Finanças nem o encaminhado)
+        $subBoot = $this->withHeaders($headersSubfisco)->getJson('/api/v1/chat/bootstrap');
+        $subBoot->assertStatus(200)
+            ->assertJsonPath('access.allowed_sectors', ['subfisco'])
+            ->assertJsonPath('access.permissions.can_view_all_conversations', false)
+            ->assertJsonPath('access.permissions.can_view_forwarded_history', true)
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('conversations.0.id', $convSubfisco->id)
+            ->assertJsonPath('counts.todos', 1)
+            ->assertJsonPath('counts.subfisco', 1)
+            ->assertJsonPath('counts.financas', 0)
+            ->assertJsonPath('counts.encaminhados_historico', 1);
+
+        // SUBFISCO tentando filtrar ?setor=financas na fila ativa recebe lista vazia
+        $this->withHeaders($headersSubfisco)
+            ->getJson('/api/v1/chat/conversations?setor=financas')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'conversations');
+
+        // SUBFISCO NÃO acessa conversa de Finanças que não foi encaminhada pela SUBFISCO (403)
+        $this->withHeaders($headersSubfisco)
+            ->getJson("/api/v1/chat/conversations/{$convFinancasDireta->id}")
+            ->assertStatus(403);
+
+        // SUBFISCO vê no Histórico de Atendimentos a sua conversa + a encaminhada para Finanças (somente leitura)
+        $subHistory = $this->withHeaders($headersSubfisco)->getJson('/api/v1/chat/history-analytics?mode=todos');
+        $subHistory->assertStatus(200)
+            ->assertJsonPath('kpis.total', 2)
+            ->assertJsonPath('kpis.encaminhados_outros_setores', 1);
+        $historyIds = collect($subHistory->json('recentes'))->pluck('id')->all();
+        $this->assertContains($convSubfisco->id, $historyIds);
+        $this->assertContains($convEncaminhada->id, $historyIds);
+        $this->assertNotContains($convFinancasDireta->id, $historyIds);
+
+        $forwardedEntry = collect($subHistory->json('recentes'))->firstWhere('id', $convEncaminhada->id);
+        $this->assertTrue($forwardedEntry['forwarded_out_history']);
+        $this->assertTrue($forwardedEntry['read_only_for_viewer']);
+
+        // SUBFISCO pode abrir a conversa encaminhada para consultar o histórico (200 somente leitura)...
+        $this->withHeaders($headersSubfisco)
+            ->getJson("/api/v1/chat/conversations/{$convEncaminhada->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('conversation.forwarded_out_history', true)
+            ->assertJsonPath('conversation.read_only_for_viewer', true);
+
+        // ...mas NÃO pode responder, encaminhar novamente nem concluir (403)
+        $this->withHeaders($headersSubfisco)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/messages", [
+                'content' => 'Tentativa indevida após encaminhamento.',
+            ])
+            ->assertStatus(403);
+        $this->withHeaders($headersSubfisco)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/forward", [
+                'target_sector' => 'projetos',
+                'reason' => 'Tentativa de reencaminhar fora do setor.',
+            ])
+            ->assertStatus(403);
+        $this->withHeaders($headersSubfisco)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/close", [
+                'resolution_notes' => 'Tentativa de concluir fora do setor.',
+            ])
+            ->assertStatus(403);
+
+        // VICE-VERSA — Finanças vê apenas os 2 chats de Finanças e NÃO acessa o chat da SUBFISCO (403)
+        $finBoot = $this->withHeaders($headersFinancas)->getJson('/api/v1/chat/bootstrap');
+        $finBoot->assertStatus(200)
+            ->assertJsonCount(2, 'conversations')
+            ->assertJsonPath('counts.subfisco', 0)
+            ->assertJsonPath('counts.financas', 2);
+
+        $this->withHeaders($headersFinancas)
+            ->getJson("/api/v1/chat/conversations/{$convSubfisco->id}")
+            ->assertStatus(403);
+
+        // Finanças pode operar normalmente na conversa recebida da SUBFISCO
+        $this->withHeaders($headersFinancas)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/messages", [
+                'content' => 'Recebido no setor de Finanças para análise.',
+            ])
+            ->assertStatus(201);
+
+        // Projetos não acessa nenhuma conversa de SUBFISCO nem de Finanças (403)
+        $this->withHeaders($headersProjetos)
+            ->getJson('/api/v1/chat/bootstrap')
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'conversations');
+        $this->withHeaders($headersProjetos)
+            ->getJson("/api/v1/chat/conversations/{$convSubfisco->id}")
+            ->assertStatus(403);
+        $this->withHeaders($headersProjetos)
+            ->getJson("/api/v1/chat/conversations/{$convEncaminhada->id}")
+            ->assertStatus(403);
     }
 }

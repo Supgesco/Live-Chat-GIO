@@ -12,6 +12,7 @@ interface ChatCanvasProps {
   isTrashView?: boolean;
   hiddenOnMobile?: boolean;
   onBackMobile?: () => void;
+  onBackToHistory?: () => void;
   conversation: Conversation | null;
   messages: ChatMessage[];
   loadingMessages: boolean;
@@ -39,6 +40,7 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   isTrashView = false,
   hiddenOnMobile = false,
   onBackMobile,
+  onBackToHistory,
   conversation,
   messages,
   loadingMessages,
@@ -58,10 +60,12 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
   onRestoreConversation,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
-  const canForward = access?.permissions.can_forward_sector ?? false;
-  const canClose = access?.permissions.can_close_ticket ?? false;
+  const isForwardedHistory = Boolean(conversation?.forwarded_out_history);
+  const isReadOnlyForConversation = Boolean(conversation?.read_only_for_viewer);
+  const canForward = (access?.permissions.can_forward_sector ?? false) && !isReadOnlyForConversation;
+  const canClose = (access?.permissions.can_close_ticket ?? false) && !isReadOnlyForConversation;
   const canOpenChat = access?.permissions.can_open_chat ?? false;
-  const canReply = access?.permissions.can_reply ?? false;
+  const canReply = (access?.permissions.can_reply ?? false) && !isReadOnlyForConversation;
   const canDeleteInactive = access?.permissions.can_delete_inactive_conversation ?? false;
 
   const [content, setContent] = useState('');
@@ -456,6 +460,12 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                 <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
                   <i className="bi bi-trash3-fill" />
                   Na Lixeira
+                </span>
+              )}
+              {!isTrashed && isForwardedHistory && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <i className="bi bi-arrow-up-right-circle-fill" />
+                  Encaminhado · Somente leitura
                 </span>
               )}
               {!isTrashed && isClosed && conclusionStyle && (
@@ -854,6 +864,30 @@ export const ChatCanvas: React.FC<ChatCanvasProps> = ({
                   <span>Restaurar conversa</span>
                 </button>
               </div>
+            )}
+          </div>
+        </div>
+      ) : isForwardedHistory ? (
+        <div className="border-t border-indigo-200/80 bg-indigo-50/75 px-4 py-3 dark:border-indigo-900/60 dark:bg-indigo-950/35 sm:px-5 sm:py-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+              <i className="bi bi-eye-fill mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+              <span>
+                <strong>Histórico de Encaminhamento (Somente Leitura)</strong> — este atendimento foi
+                encaminhado pela SUBFISCO para <strong>{sector.nome}</strong> e está sob
+                responsabilidade desse setor. Você pode consultar o histórico completo, sem enviar
+                mensagens ou alterar o setor.
+              </span>
+            </div>
+            {onBackToHistory && (
+              <button
+                type="button"
+                onClick={onBackToHistory}
+                className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/70 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-900/60 sm:self-center cursor-pointer"
+              >
+                <i className="bi bi-arrow-left" />
+                <span>Voltar ao Histórico</span>
+              </button>
             )}
           </div>
         </div>

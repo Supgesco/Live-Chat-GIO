@@ -106,7 +106,41 @@ class GioAccessContext
 
     public function canViewAllConversations(): bool
     {
-        return $this->isAdmin() || $this->isAuditor() || $this->isSubfisco();
+        return $this->isAdmin() || $this->isAuditor();
+    }
+
+    /**
+     * SUBFISCO pode consultar no histórico (em modo somente leitura) conversas que ela mesma
+     * encaminhou para outros setores SEIOP, sem ter acesso operacional à fila desses setores.
+     */
+    public function canViewForwardedHistory(): bool
+    {
+        return $this->authenticated && $this->isActive && $this->isSubfisco();
+    }
+
+    public function isForwardedOutHistory(Conversation $conversation): bool
+    {
+        if (!$this->canViewForwardedHistory()) {
+            return false;
+        }
+
+        $currentSector = strtolower(trim((string) ($conversation->current_sector ?: 'subfisco')));
+        if (in_array($currentSector, $this->allowedSectors, true)) {
+            return false;
+        }
+
+        $history = is_array($conversation->forwarding_history) ? $conversation->forwarding_history : [];
+        foreach ($history as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $fromSector = strtolower(trim((string) ($entry['from_sector'] ?? '')));
+            if ($fromSector === 'subfisco') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function canOpenForAnyCompany(): bool
@@ -252,7 +286,7 @@ class GioAccessContext
             return false;
         }
 
-        if ($this->isAdmin() || $this->isAuditor() || $this->isSubfisco()) {
+        if ($this->isAdmin() || $this->isAuditor()) {
             return true;
         }
 
@@ -264,15 +298,62 @@ class GioAccessContext
                 && (int) $conversation->gio_empresa_id === $this->empresaId;
         }
 
+        $currentSector = strtolower(trim((string) ($conversation->current_sector ?: 'subfisco')));
+
+        if ($this->isSubfisco()) {
+            return in_array($currentSector, $this->allowedSectors, true)
+                || $this->isForwardedOutHistory($conversation);
+        }
+
         if ($this->isSetor()) {
-            return in_array((string) $conversation->current_sector, $this->allowedSectors, true);
+            return in_array($currentSector, $this->allowedSectors, true);
         }
 
         return false;
     }
 
     /**
-     * Aplica o filtro obrigatório de isolamento diretamente na query SQL.
+     * Verifica se o usuário tem permissão operacional (responder, editar, encaminhar ou concluir)
+     * sobre esta conversa específica. Conversas encaminhadas pela SUBFISCO para outros setores
+     * permanecem estritamente somente leitura para a SUBFISCO.
+     */
+    public function canOperateConversation(Conversation $conversation): bool
+    {
+        if (!$this->authenticated || !$this->isActive) {
+            return false;
+        }
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isEmpresa()) {
+            return $this->empresaId !== null
+                && $conversation->gio_empresa_id !== null
+                && (int) $conversation->gio_empresa_id === $this->empresaId;
+        }
+
+        if ($this->isReadOnly()) {
+            return false;
+        }
+
+        $currentSector = strtolower(trim((string) ($conversation->current_sector ?: 'subfisco')));
+
+        if ($this->isSubfisco() || $this->isSetor()) {
+            return in_array($currentSector, $this->allowedSectors, true);
+        }
+
+        return false;
+    }
+
+    public function isConversationReadOnly(Conversation $conversation): bool
+    {
+        return !$this->canOperateConversation($conversation);
+    }
+
+    /**
+     * Aplica o filtro obrigatório de isolamento da fila ativa diretamente na query SQL.
+     * SUBFISCO vê apenas a fila `subfisco`, e cada setor vê apenas o próprio setor.
      */
     public function applyConversationScope(Builder $query): Builder
     {
@@ -280,7 +361,7 @@ class GioAccessContext
             return $query->whereRaw('1 = 0');
         }
 
-        if ($this->isAdmin() || $this->isAuditor() || $this->isSubfisco()) {
+        if ($this->isAdmin() || $this->isAuditor()) {
             return $query;
         }
 
@@ -291,7 +372,7 @@ class GioAccessContext
             return $query->where('gio_empresa_id', $this->empresaId);
         }
 
-        if ($this->isSetor()) {
+        if ($this->isSubfisco() || $this->isSetor()) {
             if (empty($this->allowedSectors)) {
                 return $query->whereRaw('1 = 0');
             }
@@ -327,6 +408,7 @@ class GioAccessContext
             'simulation_enabled' => $this->simulationEnabled,
             'permissions' => [
                 'can_view_all_conversations' => $this->canViewAllConversations(),
+                'can_view_forwarded_history' => $this->canViewForwardedHistory(),
                 'can_view_sector_queue' => $this->isStaff(),
                 'can_open_for_any_company' => $this->canOpenForAnyCompany(),
                 'can_open_chat' => $this->canOpenChat(),

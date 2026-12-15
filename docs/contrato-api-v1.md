@@ -70,15 +70,17 @@ Lista conversas filtradas pelo escopo do usuário autenticado.
 - **Falha:** `401 Unauthorized`
 
 ### 1.2.1 `GET /api/v1/chat/history-analytics`
-Retorna os indicadores e a linha do tempo do painel de histórico de chats, aplicando estritamente o isolamento de empresa e setor do usuário autenticado (`applyConversationScope`).
+Retorna os indicadores e a linha do tempo do painel **Histórico de Atendimentos** (unificado na aba **Atendimento Online**), aplicando estritamente o isolamento de empresa e setor do usuário autenticado:
+- **SUBFISCO** não acessa filas nem conversas diretas de outros setores (`allowed_sectors = ["subfisco"]`), mas visualiza neste histórico — em modo **somente leitura** (`forwarded_out_history: true`, `read_only_for_viewer: true`) — as conversas que a própria SUBFISCO encaminhou para outros setores SEIOP.
+- **Demais setores (Finanças, Projetos, Jurídico, Protocolo)** visualizam estritamente o próprio setor (sem acesso à SUBFISCO nem aos outros setores).
 
 - **Query params (opcionais):**
-  - `mode`: `ativos` (apenas atendimentos em andamento da aba **Atendimento Online**, excluindo concluídos e lixeira) | `concluidos` (chats concluídos/arquivados + excluídos na lixeira para Admin, usado na aba **Chats Concluídos**) | `todos` (padrão)
-- **Sucesso:** `200 OK` → `{ "mode", "kpis": { "total", "ativos", "aguardando", "nao_lidas", "concluidos", "excluidos", "empresas_distintas" }, "por_setor": [...], "por_conclusao": [...], "recentes": [...] }`
+  - `mode`: `ativos` | `concluidos` | `todos` (padrão — unifica em andamento, concluídos e, para Admin, excluídos na lixeira)
+- **Sucesso:** `200 OK` → `{ "mode", "kpis": { "total", "ativos", "aguardando", "nao_lidas", "concluidos", "excluidos", "encaminhados_outros_setores", "empresas_distintas" }, "por_setor": [...], "por_conclusao": [...], "recentes": [...] }`
 - **Falha:** `401 Unauthorized`
 
 ### 1.3 `GET /api/v1/chat/conversations/{id}`
-Retorna detalhes de uma conversa e todas as suas mensagens (em ordem cronológica) com anexos.
+Retorna detalhes de uma conversa e todas as suas mensagens (em ordem cronológica) com anexos. Para conversas encaminhadas pela SUBFISCO para outro setor, a SUBFISCO pode consultar em modo **somente leitura** (`forwarded_out_history: true`, `read_only_for_viewer: true`), sendo bloqueada (`403 Forbidden`) em ações de escrita (`messages`, `forward`, `close`).
 
 - **Query params:** `mark_read` (`1` ou `0`, default `1`; se `1` e não estiver na lixeira, marca mensagens como lidas para o usuário atual).
 - **Sucesso:** `200 OK` → `{ "conversation": {...}, "messages": [...], "counts": {...} }`
