@@ -31,11 +31,11 @@ const SECTOR_ITEMS: Array<{
   icon: string;
 }> = [
   { key: 'todos', label: 'Todos os Setores', icon: 'bi-inboxes-fill' },
-  { key: 'subfisco', label: 'SUBFISCO (Entrada)', icon: 'bi-shield-check' },
   { key: 'financas', label: 'Finanças (SUBFIN)', icon: 'bi-cash-stack' },
-  { key: 'projetos', label: 'Projetos (SUBPROJ)', icon: 'bi-rulers' },
   { key: 'juridico', label: 'Jurídico (ASJUR)', icon: 'bi-file-earmark-text-fill' },
+  { key: 'projetos', label: 'Projetos (SUBPROJ)', icon: 'bi-rulers' },
   { key: 'protocolo', label: 'Protocolo', icon: 'bi-clipboard-check-fill' },
+  { key: 'subfisco', label: 'SUBFISCO (Entrada)', icon: 'bi-shield-check' },
 ];
 
 /**

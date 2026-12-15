@@ -15,18 +15,18 @@ interface ModalEncaminharProps {
 const TARGET_OPTIONS: Array<{ value: SectorKey; label: string; helper: string }> = [
   {
     value: 'financas',
-    label: 'Setor de Finanças (SUBFIN / GioFin)',
+    label: 'Finanças (SUBFIN / GioFin)',
     helper: 'Pagamentos, liquidação de medições, empenho e SIAFE',
   },
   {
-    value: 'projetos',
-    label: 'Setor de Projetos e Prazos (SUBPROJ)',
-    helper: 'Cronogramas, revisões de projeto executivo e aditivos de prazo',
+    value: 'juridico',
+    label: 'Jurídico e Convênios (ASJUR)',
+    helper: 'Minutas contratuais, reajustes, TAC e pareceres',
   },
   {
-    value: 'juridico',
-    label: 'Assessoria Jurídica e Convênios (ASJUR)',
-    helper: 'Minutas contratuais, reajustes, TAC e pareceres',
+    value: 'projetos',
+    label: 'Projetos e Prazos (SUBPROJ)',
+    helper: 'Cronogramas, revisões de projeto executivo e aditivos de prazo',
   },
   {
     value: 'protocolo',
@@ -35,7 +35,7 @@ const TARGET_OPTIONS: Array<{ value: SectorKey; label: string; helper: string }>
   },
   {
     value: 'subfisco',
-    label: 'Retornar à SUBFISCO (Fiscalização)',
+    label: 'SUBFISCO (Fiscalização)',
     helper: 'Reanálise técnica ou vistoria em campo',
   },
 ];

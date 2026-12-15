@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class GioIntegrationService
 {
@@ -352,7 +353,7 @@ class GioIntegrationService
         $comChat = trim((string) ($filters['com_chat'] ?? 'todos'));
         $setorChat = mb_strtolower(trim((string) ($filters['setor_chat'] ?? 'todos')));
         $conclusaoChat = mb_strtolower(trim((string) ($filters['conclusao_chat'] ?? 'todos')));
-        $ordenar = trim((string) ($filters['ordenar'] ?? 'obras_desc'));
+        $ordenar = trim((string) ($filters['ordenar'] ?? 'nome_asc'));
 
         $db = $this->checkDatabaseStatus();
         if (!$db['connected']) {
@@ -572,23 +573,28 @@ class GioIntegrationService
                 return true;
             })->values();
 
-            // Ordenação selecionada
+            // Ordenação selecionada (padrão: ordem alfabética A–Z por razão social)
             $sorted = $filtered->sort(function (array $a, array $b) use ($ordenar): int {
+                $cmpName = strnatcasecmp(
+                    $this->normalizeForSearch((string) $a['nome_empresa']),
+                    $this->normalizeForSearch((string) $b['nome_empresa'])
+                );
+
                 return match ($ordenar) {
+                    'obras_desc' => ($b['total_obras'] <=> $a['total_obras'])
+                        ?: ($b['total_contratos'] <=> $a['total_contratos'])
+                        ?: $cmpName,
                     'contratos_desc' => ($b['total_contratos'] <=> $a['total_contratos'])
                         ?: ($b['total_obras'] <=> $a['total_obras'])
-                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                        ?: $cmpName,
                     'chats_desc' => ($b['atendimentos_count'] <=> $a['atendimentos_count'])
                         ?: ($b['atendimentos_ativos'] <=> $a['atendimentos_ativos'])
                         ?: ($b['total_obras'] <=> $a['total_obras'])
-                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                        ?: $cmpName,
                     'valor_desc' => ($b['valor_estimado_total'] <=> $a['valor_estimado_total'])
                         ?: ($b['total_obras'] <=> $a['total_obras'])
-                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
-                    'nome_asc' => strcasecmp($a['nome_empresa'], $b['nome_empresa']),
-                    default => ($b['total_obras'] <=> $a['total_obras'])
-                        ?: ($b['total_contratos'] <=> $a['total_contratos'])
-                        ?: strcasecmp($a['nome_empresa'], $b['nome_empresa']),
+                        ?: $cmpName,
+                    default => $cmpName,
                 };
             })->values();
 
@@ -792,11 +798,11 @@ class GioIntegrationService
             ->count();
 
         $sectorLabels = [
-            'subfisco' => 'SUBFISCO',
             'financas' => 'Finanças',
-            'projetos' => 'Projetos',
             'juridico' => 'Jurídico',
+            'projetos' => 'Projetos',
             'protocolo' => 'Protocolo',
+            'subfisco' => 'SUBFISCO',
         ];
         $porSetor = [];
         foreach ($sectorLabels as $sKey => $sLabel) {
@@ -1162,5 +1168,10 @@ class GioIntegrationService
         }
 
         return [];
+    }
+
+    protected function normalizeForSearch(string $value): string
+    {
+        return Str::ascii(mb_strtolower(trim($value)));
     }
 }

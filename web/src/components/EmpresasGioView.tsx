@@ -20,7 +20,7 @@ const DEFAULT_FILTERS: GioCompanyFilters = {
   fase: 'todos',
   com_obras: 'todos',
   com_contratos: 'todos',
-  ordenar: 'obras_desc',
+  ordenar: 'nome_asc',
 };
 
 function formatCompactMoney(val?: number): string | null {

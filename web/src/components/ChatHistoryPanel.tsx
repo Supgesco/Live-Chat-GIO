@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { chatApi } from '@/api/chatApi';
 import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
-import { getSectorStyle } from '@/constants/sectors';
+import { getSectorStyle, SECTOR_ORDER } from '@/constants/sectors';
 import type {
   ChatHistoryAnalytics,
   ConclusionStatusKey,
@@ -175,12 +175,11 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   }, [data?.encaminhadas, data?.recentes]);
 
   const forwardedTargetSectorOptions = useMemo(() => {
-    const allOrder: SectorKey[] = ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'];
     const ownSectors = access?.allowed_sectors ?? [];
     const targetKeys =
       ownSectors.length > 0 && !(access?.permissions.can_view_all_conversations ?? false)
-        ? allOrder.filter((s) => !ownSectors.includes(s))
-        : allOrder;
+        ? SECTOR_ORDER.filter((s) => !ownSectors.includes(s))
+        : SECTOR_ORDER;
 
     return targetKeys.map((key) => {
       const style = getSectorStyle(key);

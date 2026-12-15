@@ -318,6 +318,7 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
 
               {(
                 [
+                  { value: 'nome_asc', label: 'Razão Social (A–Z)', icon: 'bi-sort-alpha-down' },
                   { value: 'obras_desc', label: 'Mais obras vinculadas', icon: 'bi-cone-striped' },
                   {
                     value: 'contratos_desc',
@@ -325,10 +326,9 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                     icon: 'bi-file-earmark-check',
                   },
                   { value: 'valor_desc', label: 'Maior valor estimado', icon: 'bi-cash-stack' },
-                  { value: 'nome_asc', label: 'Razão Social (A–Z)', icon: 'bi-sort-alpha-down' },
                 ] as const
               ).map((opt) => {
-                const active = (filters.ordenar ?? 'obras_desc') === opt.value;
+                const active = (filters.ordenar ?? 'nome_asc') === opt.value;
                 return (
                   <button
                     key={opt.value}
@@ -1184,7 +1184,7 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                     aria-pressed={isValorHighlightActive}
                     onClick={() => {
                       if (isValorHighlightActive) {
-                        onPatchFilters({ ordenar: 'obras_desc', com_obras: 'todos' });
+                        onPatchFilters({ ordenar: 'nome_asc', com_obras: 'todos' });
                       } else {
                         onPatchFilters({ com_obras: 'com', ordenar: 'valor_desc' });
                       }

@@ -25,23 +25,11 @@ class ChatApiController extends Controller
     public const INACTIVE_CONVERSATION_DAYS = 7;
 
     public const SECTORS = [
-        'subfisco' => [
-            'id' => 'subfisco',
-            'nome' => 'SUBFISCO',
-            'sigla' => 'SUBFISCO',
-            'descricao' => 'Porta de entrada obrigatória de empresas. Triagem de fiscalização e canteiro.',
-        ],
         'financas' => [
             'id' => 'financas',
             'nome' => 'Setor de Finanças',
             'sigla' => 'SUBFIN / GioFin',
             'descricao' => 'Análise de saldo, faturamento de medições, pagamentos, liquidação e SIAFE.',
-        ],
-        'projetos' => [
-            'id' => 'projetos',
-            'nome' => 'Projetos e Prazos',
-            'sigla' => 'SUBPROJ',
-            'descricao' => 'Projetos executivos, termos aditivos de prazo e compatibilização técnica.',
         ],
         'juridico' => [
             'id' => 'juridico',
@@ -49,11 +37,23 @@ class ChatApiController extends Controller
             'sigla' => 'ASJUR',
             'descricao' => 'Minutas contratuais, reajustes, TAC e pareceres jurídicos.',
         ],
+        'projetos' => [
+            'id' => 'projetos',
+            'nome' => 'Projetos e Prazos',
+            'sigla' => 'SUBPROJ',
+            'descricao' => 'Projetos executivos, termos aditivos de prazo e compatibilização técnica.',
+        ],
         'protocolo' => [
             'id' => 'protocolo',
             'nome' => 'Protocolo e Cadastro',
             'sigla' => 'PROTOCOLO',
             'descricao' => 'Credenciamento, certidões e processos SEI.',
+        ],
+        'subfisco' => [
+            'id' => 'subfisco',
+            'nome' => 'SUBFISCO',
+            'sigla' => 'SUBFISCO',
+            'descricao' => 'Porta de entrada obrigatória de empresas. Triagem de fiscalização e canteiro.',
         ],
     ];
 
@@ -260,11 +260,11 @@ class ChatApiController extends Controller
         }
 
         $sectorLabels = [
-            'subfisco' => 'SUBFISCO',
             'financas' => 'Finanças',
-            'projetos' => 'Projetos',
             'juridico' => 'Jurídico',
+            'projetos' => 'Projetos',
             'protocolo' => 'Protocolo',
+            'subfisco' => 'SUBFISCO',
         ];
         // Histórico Geral exibe apenas o(s) setor(es) do usuário logado (Admin/Auditor/Empresa veem todos)
         $visibleSectors = ($ctx->canViewAllConversations() || $ctx->isEmpresa())
@@ -1277,7 +1277,7 @@ class ChatApiController extends Controller
             'com_chat' => (string) $request->query('com_chat', 'todos'),
             'setor_chat' => (string) $request->query('setor_chat', 'todos'),
             'conclusao_chat' => (string) $request->query('conclusao_chat', 'todos'),
-            'ordenar' => (string) $request->query('ordenar', 'obras_desc'),
+            'ordenar' => (string) $request->query('ordenar', 'nome_asc'),
         ];
 
         return response()->json($this->gioService->listCompanies($search, $page, $perPage, $filters, $ctx));
