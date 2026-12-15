@@ -47,6 +47,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
   const [sectorFilter, setSectorFilter] = useState<'todos' | SectorKey>('todos');
   const [conclusionFilter, setConclusionFilter] = useState<'todos' | ConclusionStatusKey>('todos');
   const [forwardedFilter, setForwardedFilter] = useState<ForwardedSectionFilter>('todas');
+  const [forwardedTargetSector, setForwardedTargetSector] = useState<'todos' | SectorKey>('todos');
   const [forwardedQuery, setForwardedQuery] = useState('');
   const [query, setQuery] = useState('');
   const [openMenu, setOpenMenu] = useState<HistoryKpiMenu>(null);
@@ -167,6 +168,34 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
     });
   }, [data?.recentes, statusFilter, sectorFilter, conclusionFilter, query]);
 
+  const forwardedOutAll = useMemo(() => {
+    const raw =
+      data?.encaminhadas ?? (data?.recentes ?? []).filter((item) => Boolean(item.has_forwarding));
+    return raw.filter((item) => Boolean(item.forwarded_out_history));
+  }, [data?.encaminhadas, data?.recentes]);
+
+  const forwardedTargetSectorOptions = useMemo(() => {
+    const allOrder: SectorKey[] = ['subfisco', 'financas', 'projetos', 'juridico', 'protocolo'];
+    const ownSectors = access?.allowed_sectors ?? [];
+    const targetKeys =
+      ownSectors.length > 0 && !(access?.permissions.can_view_all_conversations ?? false)
+        ? allOrder.filter((s) => !ownSectors.includes(s))
+        : allOrder;
+
+    return targetKeys.map((key) => {
+      const style = getSectorStyle(key);
+      const count = forwardedOutAll.filter((item) => item.current_sector === key).length;
+      return {
+        key,
+        label: style.sigla,
+        fullLabel: style.nome,
+        dotColor: style.dotColor,
+        badgeClass: style.badgeClass,
+        count,
+      };
+    });
+  }, [access?.allowed_sectors, access?.permissions.can_view_all_conversations, forwardedOutAll]);
+
   const forwardedItems = useMemo(() => {
     const raw =
       data?.encaminhadas ?? (data?.recentes ?? []).filter((item) => Boolean(item.has_forwarding));
@@ -178,7 +207,12 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
 
     return raw.filter((item) => {
       const isClosed = item.status === 'concluido';
-      if (forwardedFilter === 'enviadas' && !item.forwarded_out_history) return false;
+      if (forwardedFilter === 'enviadas') {
+        if (!item.forwarded_out_history) return false;
+        if (forwardedTargetSector !== 'todos' && item.current_sector !== forwardedTargetSector) {
+          return false;
+        }
+      }
       if (forwardedFilter === 'ativas' && (isClosed || item.is_trashed)) return false;
       if (forwardedFilter === 'concluidas' && (!isClosed || item.is_trashed)) return false;
       if (q) {
@@ -199,7 +233,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
       }
       return true;
     });
-  }, [data?.encaminhadas, data?.recentes, forwardedFilter, forwardedQuery]);
+  }, [data?.encaminhadas, data?.recentes, forwardedFilter, forwardedTargetSector, forwardedQuery]);
 
   const totalForwarded =
     data?.kpis?.encaminhadas_total ??
@@ -331,7 +365,12 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                     <button
                       key={opt.key}
                       type="button"
-                      onClick={() => setForwardedFilter(opt.key)}
+                      onClick={() => {
+                        setForwardedFilter(opt.key);
+                        if (opt.key !== 'enviadas') {
+                          setForwardedTargetSector('todos');
+                        }
+                      }}
                       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${
                         active
                           ? 'border-indigo-500 bg-indigo-600 text-white shadow-2xs dark:border-indigo-400 dark:bg-indigo-500'
@@ -357,17 +396,81 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
             </div>
           </div>
 
+          {/* Filtro por setor de destino quando "Enviadas a outros setores" está ativo */}
+          {forwardedFilter === 'enviadas' && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 px-3 py-2.5 dark:border-indigo-900/60 dark:bg-indigo-950/25 animate-troca-setor">
+              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                <i className="bi bi-funnel-fill text-[10px]" />
+                <span>Setor destino:</span>
+              </span>
+
+              <button
+                type="button"
+                aria-pressed={forwardedTargetSector === 'todos'}
+                onClick={() => setForwardedTargetSector('todos')}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${
+                  forwardedTargetSector === 'todos'
+                    ? 'border-[#005a92] bg-[#005a92] text-white shadow-2xs dark:border-sky-500 dark:bg-sky-600'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-[#005a92]/40 hover:text-[#005a92] dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-sky-500/50 dark:hover:text-sky-300'
+                }`}
+              >
+                <span>Todos os setores</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 font-mono text-[9.5px] ${
+                    forwardedTargetSector === 'todos'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-300'
+                  }`}
+                >
+                  {forwardedOutAll.length}
+                </span>
+              </button>
+
+              {forwardedTargetSectorOptions.map((secOpt) => {
+                const isSelected = forwardedTargetSector === secOpt.key;
+                const isDimmed = forwardedTargetSector !== 'todos' && !isSelected;
+                return (
+                  <button
+                    key={secOpt.key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    title={`Filtrar enviadas para ${secOpt.fullLabel} (${secOpt.count})`}
+                    onClick={() =>
+                      setForwardedTargetSector((prev) => (prev === secOpt.key ? 'todos' : secOpt.key))
+                    }
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition-[opacity,box-shadow,filter] duration-150 cursor-pointer ${secOpt.badgeClass} ${
+                      isSelected
+                        ? 'ring-2 ring-inset ring-current/45 shadow-2xs'
+                        : isDimmed
+                          ? 'opacity-55 hover:opacity-100'
+                          : 'hover:brightness-95 dark:hover:brightness-110'
+                    }`}
+                  >
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${secOpt.dotColor}`} />
+                    <span>{secOpt.label}</span>
+                    <span className="rounded-full bg-black/5 px-1.5 py-0.2 font-mono text-[9.5px] font-extrabold tabular-nums dark:bg-white/10">
+                      {secOpt.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {loading && !data ? (
             <div className="h-40 animate-pulse rounded-xl bg-slate-100 dark:bg-gray-800/70" />
           ) : forwardedItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-12 text-center text-xs text-slate-400 dark:border-gray-800 dark:bg-gray-800/30">
               <i className="bi bi-arrow-left-right mb-2 text-2xl opacity-50" />
               <p>Nenhuma conversa encaminhada encontrada para o filtro selecionado.</p>
-              {(forwardedFilter !== 'todas' || forwardedQuery.trim() !== '') && (
+              {(forwardedFilter !== 'todas' ||
+                forwardedTargetSector !== 'todos' ||
+                forwardedQuery.trim() !== '') && (
                 <button
                   type="button"
                   onClick={() => {
                     setForwardedFilter('todas');
+                    setForwardedTargetSector('todos');
                     setForwardedQuery('');
                   }}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#005a92] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#075f9a] cursor-pointer"
