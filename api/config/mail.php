@@ -111,8 +111,11 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => env('MAIL_FROM_ADDRESS', 'giosuporte@obras.rj.gov.br'),
+        'name' => env('MAIL_FROM_NAME', 'GIO Suporte — SEIOP'),
     ],
+
+    'gio_support_address' => env('GIO_SUPPORT_EMAIL', env('MAIL_FROM_ADDRESS', 'giosuporte@obras.rj.gov.br')),
+    'gio_support_name' => env('GIO_SUPPORT_EMAIL_NAME', 'GIO Suporte — SEIOP'),
 
 ];

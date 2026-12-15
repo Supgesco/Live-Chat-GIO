@@ -183,14 +183,28 @@ export const chatApi = {
     return data;
   },
 
-  async companyRegister(payload: {
+  async companyRequestFirstAccessToken(payload: {
     cnpj: string;
     email: string;
-    contact_name?: string;
+  }): Promise<import('@/types').CompanyFirstAccessTokenResponse> {
+    const { data } = await http.post<import('@/types').CompanyFirstAccessTokenResponse>(
+      '/auth/company/first-access/request-token',
+      payload
+    );
+    return data;
+  },
+
+  async companyCompleteFirstAccess(payload: {
+    cnpj: string;
+    email: string;
+    token: string;
     password: string;
     password_confirmation: string;
   }): Promise<CompanyLoginResponse> {
-    const { data } = await http.post<CompanyLoginResponse>('/auth/company/register', payload);
+    const { data } = await http.post<CompanyLoginResponse>(
+      '/auth/company/first-access/complete',
+      payload
+    );
     return data;
   },
 

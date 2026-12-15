@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\CompanyFirstAccessTokenMail;
 use App\Models\CompanyAccount;
+use App\Models\CompanyFirstAccessToken;
 use App\Models\CompanySession;
 use App\Services\ContentModerationService;
 use App\Services\GioAccessService;
@@ -15,10 +17,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class CompanyAuthController extends Controller
 {
     public const TOKEN_PREFIX = 'gioemp_';
+    public const FIRST_ACCESS_TOKEN_TTL_MINUTES = 15;
+    public const FIRST_ACCESS_MAX_ATTEMPTS = 5;
+    public const FIRST_ACCESS_RESEND_COOLDOWN_SECONDS = 60;
 
     public function __construct(
         protected GioIntegrationService $gioService,
@@ -87,19 +94,15 @@ class CompanyAuthController extends Controller
     }
 
     /**
-     * Primeiro acesso da empresa: valida o CNPJ no cadastro oficial de empresas do GIO (somente leitura)
-     * e cria a credencial local no GIO Empresas.
+     * Etapa 1 do Primeiro Acesso: valida o CNPJ no cadastro oficial de empresas do GIO (somente leitura)
+     * e envia um código numérico de 6 dígitos por e-mail a partir de `giosuporte@obras.rj.gov.br`.
      */
-    public function register(Request $request): JsonResponse
+    public function requestFirstAccessToken(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'cnpj' => 'required|string|max:30',
             'email' => 'required|email|max:190',
-            'contact_name' => 'nullable|string|max:150',
-            'password' => 'required|string|min:6|max:100|confirmed',
         ], [
-            'password.min' => 'A senha deve conter pelo menos 6 caracteres.',
-            'password.confirmed' => 'A confirmação de senha não confere.',
             'email.email' => 'Informe um endereço de e-mail corporativo válido.',
         ]);
 
@@ -111,13 +114,6 @@ class CompanyAuthController extends Controller
         }
 
         $email = mb_strtolower(trim((string) $validated['email']));
-        $contactName = trim((string) ($validated['contact_name'] ?? '')) ?: null;
-
-        if ($this->moderation->hasOffensiveContent($contactName)) {
-            return response()->json([
-                'message' => ContentModerationService::BLOCKED_MESSAGE,
-            ], 422);
-        }
 
         if (CompanyAccount::where('cnpj_digits', $cnpjDigits)->exists()) {
             return response()->json([
@@ -151,16 +147,205 @@ class CompanyAuthController extends Controller
             ], 422);
         }
 
-        $account = CompanyAccount::create([
+        // Invalida códigos anteriores ainda não utilizados para o mesmo CNPJ ou e-mail
+        CompanyFirstAccessToken::whereNull('used_at')
+            ->where(function ($q) use ($cnpjDigits, $email) {
+                $q->where('cnpj_digits', $cnpjDigits)->orWhere('email', $email);
+            })
+            ->update(['used_at' => now()]);
+
+        $plainCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $cnpjFormatted = GioIntegrationService::formatCnpj($cnpjDigits);
+        $supportEmail = (string) config(
+            'mail.gio_support_address',
+            CompanyFirstAccessTokenMail::SENDER_EMAIL
+        );
+
+        $tokenRecord = CompanyFirstAccessToken::create([
             'gio_empresa_id' => $gioCompany['id_empresa'],
             'cnpj_digits' => $cnpjDigits,
             'company_name' => $gioCompany['nome_empresa'],
             'email' => $email,
-            'contact_name' => $contactName,
-            'password' => Hash::make((string) $validated['password']),
-            'is_active' => true,
-            'last_login_at' => now(),
+            'token_hash' => hash('sha256', $plainCode),
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(self::FIRST_ACCESS_TOKEN_TTL_MINUTES),
+            'ip_address' => $request->ip(),
         ]);
+
+        try {
+            Mail::to($email)->send(new CompanyFirstAccessTokenMail(
+                companyName: $gioCompany['nome_empresa'],
+                cnpjFormatted: $cnpjFormatted,
+                token: $plainCode,
+                expiresInMinutes: self::FIRST_ACCESS_TOKEN_TTL_MINUTES,
+            ));
+        } catch (Throwable $e) {
+            $tokenRecord->delete();
+            Log::error('Falha ao enviar código de validação de primeiro acesso via ' . $supportEmail . ': ' . $e->getMessage());
+
+            return response()->json([
+                'message' => "Não foi possível enviar o e-mail de validação por {$supportEmail} no momento. Tente novamente em instantes.",
+            ], 503);
+        }
+
+        $mailer = (string) config('mail.default', 'log');
+        $exposeDevToken = !app()->isProduction()
+            && (bool) config('app.debug', false)
+            && in_array($mailer, ['log', 'array'], true);
+
+        $payload = [
+            'sent' => true,
+            'sender' => $supportEmail,
+            'email' => $email,
+            'empresa' => [
+                'id_empresa' => (int) $gioCompany['id_empresa'],
+                'nome_empresa' => $gioCompany['nome_empresa'],
+                'cnpj' => $cnpjFormatted,
+            ],
+            'expires_in_minutes' => self::FIRST_ACCESS_TOKEN_TTL_MINUTES,
+            'resend_cooldown_seconds' => self::FIRST_ACCESS_RESEND_COOLDOWN_SECONDS,
+            'mail_driver' => $mailer,
+        ];
+
+        if ($exposeDevToken) {
+            $payload['dev_token'] = $plainCode;
+        }
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Etapa 2 do Primeiro Acesso (e rota `/register`): exige o código de 6 dígitos enviado por
+     * `giosuporte@obras.rj.gov.br`, valida expiração/tentativas, cria a credencial local e autentica a empresa.
+     */
+    public function register(Request $request): JsonResponse
+    {
+        $supportEmail = (string) config(
+            'mail.gio_support_address',
+            CompanyFirstAccessTokenMail::SENDER_EMAIL
+        );
+
+        $validated = $request->validate([
+            'cnpj' => 'required|string|max:30',
+            'email' => 'required|email|max:190',
+            'token' => 'required|string|max:16',
+            'contact_name' => 'nullable|string|max:150',
+            'password' => 'required|string|min:6|max:100|confirmed',
+        ], [
+            'token.required' => "Informe o código de validação enviado por {$supportEmail}.",
+            'password.min' => 'A senha deve conter pelo menos 6 caracteres.',
+            'password.confirmed' => 'A confirmação de senha não confere.',
+            'email.email' => 'Informe um endereço de e-mail corporativo válido.',
+        ]);
+
+        $cnpjDigits = preg_replace('/\D+/', '', (string) $validated['cnpj']) ?? '';
+        if (strlen($cnpjDigits) !== 14) {
+            return response()->json([
+                'message' => 'Informe um CNPJ válido com 14 dígitos.',
+            ], 422);
+        }
+
+        $tokenDigits = preg_replace('/\D+/', '', (string) $validated['token']) ?? '';
+        if (strlen($tokenDigits) !== 6) {
+            return response()->json([
+                'message' => 'O código de validação deve conter exatamente 6 dígitos numéricos.',
+            ], 422);
+        }
+
+        $email = mb_strtolower(trim((string) $validated['email']));
+        $contactName = trim((string) ($validated['contact_name'] ?? '')) ?: null;
+
+        if ($this->moderation->hasOffensiveContent($contactName)) {
+            return response()->json([
+                'message' => ContentModerationService::BLOCKED_MESSAGE,
+            ], 422);
+        }
+
+        if (CompanyAccount::where('cnpj_digits', $cnpjDigits)->exists()) {
+            return response()->json([
+                'message' => 'Esta empresa já possui acesso ativado. Utilize o CNPJ ou e-mail cadastrado para entrar.',
+            ], 422);
+        }
+
+        if (CompanyAccount::where('email', $email)->exists()) {
+            return response()->json([
+                'message' => 'Este e-mail corporativo já está vinculado a outra conta de empresa.',
+            ], 422);
+        }
+
+        $tokenRecord = CompanyFirstAccessToken::where('cnpj_digits', $cnpjDigits)
+            ->where('email', $email)
+            ->whereNull('used_at')
+            ->latest('id')
+            ->first();
+
+        if ($tokenRecord === null) {
+            return response()->json([
+                'message' => "Nenhum código ativo encontrado para este CNPJ e e-mail. Solicite o envio por {$supportEmail}.",
+            ], 422);
+        }
+
+        if ($tokenRecord->expires_at->isPast()) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            return response()->json([
+                'message' => 'O código de validação expirou (validade de 15 minutos). Solicite um novo código.',
+            ], 422);
+        }
+
+        if ($tokenRecord->attempts >= self::FIRST_ACCESS_MAX_ATTEMPTS) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            return response()->json([
+                'message' => 'Limite de tentativas excedido para este código. Solicite um novo código de validação.',
+            ], 422);
+        }
+
+        if (!hash_equals($tokenRecord->token_hash, hash('sha256', $tokenDigits))) {
+            $tokenRecord->increment('attempts');
+            $remaining = max(0, self::FIRST_ACCESS_MAX_ATTEMPTS - (int) $tokenRecord->fresh()->attempts);
+
+            if ($remaining === 0) {
+                $tokenRecord->forceFill(['used_at' => now()])->save();
+
+                return response()->json([
+                    'message' => 'Código incorreto e limite de tentativas atingido. Solicite um novo código de validação.',
+                ], 422);
+            }
+
+            return response()->json([
+                'message' => "Código de validação inválido. Confira o e-mail enviado por {$supportEmail} ({$remaining} tentativa(s) restante(s)).",
+            ], 422);
+        }
+
+        if (CompanyAccount::where('gio_empresa_id', $tokenRecord->gio_empresa_id)->exists()) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            return response()->json([
+                'message' => 'Esta empresa já possui acesso ativado. Utilize o CNPJ ou e-mail cadastrado para entrar.',
+            ], 422);
+        }
+
+        $account = DB::transaction(function () use ($tokenRecord, $cnpjDigits, $email, $contactName, $validated) {
+            $tokenRecord->forceFill(['used_at' => now()])->save();
+
+            CompanyFirstAccessToken::whereNull('used_at')
+                ->where(function ($q) use ($cnpjDigits, $email) {
+                    $q->where('cnpj_digits', $cnpjDigits)->orWhere('email', $email);
+                })
+                ->update(['used_at' => now()]);
+
+            return CompanyAccount::create([
+                'gio_empresa_id' => $tokenRecord->gio_empresa_id,
+                'cnpj_digits' => $cnpjDigits,
+                'company_name' => $tokenRecord->company_name,
+                'email' => $email,
+                'contact_name' => $contactName,
+                'password' => Hash::make((string) $validated['password']),
+                'is_active' => true,
+                'last_login_at' => now(),
+            ]);
+        });
 
         $session = $this->issueSession($account, $request, true);
 

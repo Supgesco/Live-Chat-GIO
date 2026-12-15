@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { chatApi, extractApiError, saveAuthToken } from '@/api/chatApi';
-import type { CompanyLoginResponse } from '@/types';
+import type { CompanyFirstAccessTokenResponse, CompanyLoginResponse } from '@/types';
 
 interface LoginEmpresaPageProps {
   noticeMessage?: string | null;
@@ -74,16 +74,30 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
 
-  // Campos de primeiro acesso
+  // Campos de primeiro acesso (fluxo em 2 etapas com código enviado por giosuporte@obras.rj.gov.br)
+  const [regStep, setRegStep] = useState<'request' | 'verify'>('request');
   const [regCnpj, setRegCnpj] = useState('');
   const [regEmail, setRegEmail] = useState('');
+  const [regToken, setRegToken] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
+  const [tokenMeta, setTokenMeta] = useState<CompanyFirstAccessTokenResponse | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [resendCooldown]);
 
   const triggerShake = () => {
     setShaking(false);
@@ -102,7 +116,13 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setErrorMsg(null);
+    setInfoMsg(null);
     setShowForgotHelp(false);
+    if (next === 'login') {
+      setRegStep('request');
+      setRegToken('');
+      setTokenMeta(null);
+    }
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -129,7 +149,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
     }
   };
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
+  const handleRequestTokenSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
 
@@ -141,6 +161,70 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
     }
     if (!regEmail.trim() || !regEmail.includes('@')) {
       setErrorMsg('Informe um endereço de e-mail corporativo válido.');
+      triggerShake();
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
+    try {
+      const res = await chatApi.companyRequestFirstAccessToken({
+        cnpj: digits,
+        email: regEmail.trim(),
+      });
+      setTokenMeta(res);
+      setRegToken('');
+      setRegPassword('');
+      setRegPasswordConfirm('');
+      setRegStep('verify');
+      setResendCooldown(res.resend_cooldown_seconds ?? 60);
+      setInfoMsg(
+        `Código de validação enviado por ${res.sender} para ${res.email}.`
+      );
+    } catch (err) {
+      setErrorMsg(
+        extractApiError(err, 'Não foi possível enviar o código de validação para este e-mail.')
+      );
+      triggerShake();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendToken = async () => {
+    if (resending || loading || resendCooldown > 0) return;
+    const digits = regCnpj.replace(/\D/g, '');
+    if (digits.length !== 14 || !regEmail.trim()) return;
+
+    setResending(true);
+    setErrorMsg(null);
+    try {
+      const res = await chatApi.companyRequestFirstAccessToken({
+        cnpj: digits,
+        email: regEmail.trim(),
+      });
+      setTokenMeta(res);
+      setRegToken('');
+      setResendCooldown(res.resend_cooldown_seconds ?? 60);
+      setInfoMsg(`Novo código enviado por ${res.sender} para ${res.email}.`);
+    } catch (err) {
+      setErrorMsg(extractApiError(err, 'Não foi possível reenviar o código de validação.'));
+      triggerShake();
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleCompleteFirstAccessSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    const digits = regCnpj.replace(/\D/g, '');
+    const tokenDigits = regToken.replace(/\D/g, '');
+
+    if (tokenDigits.length !== 6) {
+      setErrorMsg('Informe o código de validação de 6 dígitos recebido no e-mail.');
       triggerShake();
       return;
     }
@@ -158,16 +242,17 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const result = await chatApi.companyRegister({
+      const result = await chatApi.companyCompleteFirstAccess({
         cnpj: digits,
         email: regEmail.trim(),
+        token: tokenDigits,
         password: regPassword,
         password_confirmation: regPasswordConfirm,
       });
       saveAuthToken(result.token, true);
       onAuthenticated(result);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Não foi possível ativar o acesso da empresa.'));
+      setErrorMsg(extractApiError(err, 'Não foi possível validar o código e ativar o acesso.'));
       triggerShake();
     } finally {
       setLoading(false);
@@ -308,14 +393,16 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                 </div>
 
                 {/* Título do Card */}
-                <div className="mb-6 text-center">
+                <div className="mb-5 text-center">
                   <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
                     {mode === 'login' ? 'Acesse sua conta' : 'Primeiro acesso'}
                   </h2>
                   <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                     {mode === 'login'
                       ? 'Entre com o CNPJ ou e-mail corporativo da empresa'
-                      : 'Valide o CNPJ cadastrado na SEIOP e crie sua senha'}
+                      : regStep === 'request'
+                        ? 'Valide seu CNPJ e receba um código de verificação por e-mail'
+                        : 'Digite o código enviado pelo GIO Suporte e defina sua senha'}
                   </p>
                 </div>
 
@@ -474,155 +561,363 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           <strong className="mb-0.5 block text-slate-800 dark:text-slate-100">
                             Redefinição de senha corporativa
                           </strong>
-                          Para redefinir a senha ou solicitar credenciamento, entre em contato com a
-                          equipe da <strong>SUBFISCO / SEIOP</strong> informando o CNPJ da empresa
-                          contratada.
+                          Para redefinir a senha ou solicitar credenciamento, entre em contato com o
+                          suporte oficial em{' '}
+                          <strong className="text-[#005a92] dark:text-sky-400">
+                            giosuporte@obras.rj.gov.br
+                          </strong>{' '}
+                          ou com a <strong>SUBFISCO / SEIOP</strong> informando o CNPJ da empresa.
                         </div>
                       )}
                     </div>
                   </form>
                 ) : (
-                  <form className="space-y-3.5" onSubmit={handleRegisterSubmit} noValidate>
-                    {/* CNPJ */}
-                    <div className="group flex flex-col gap-1">
-                      <div className="flex items-center gap-1.5 px-0.5">
-                        <label
-                          htmlFor="empresa-reg-cnpj"
-                          className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
-                        >
-                          CNPJ da Empresa
-                        </label>
-                        <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
+                  <div className="space-y-3.5">
+                    {/* Indicador das 2 etapas do primeiro acesso */}
+                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-800/60">
+                      <div
+                        className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 transition ${
+                          regStep === 'request'
+                            ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        <i
+                          className={`bi ${
+                            regStep === 'verify' ? 'bi-check-circle-fill' : 'bi-1-circle-fill'
+                          }`}
+                        />
+                        <span>Validar e-mail</span>
                       </div>
-                      <input
-                        id="empresa-reg-cnpj"
-                        type="text"
-                        inputMode="numeric"
-                        value={regCnpj}
-                        onChange={(e) => {
-                          setRegCnpj(formatCnpjInput(e.target.value));
-                          if (errorMsg) setErrorMsg(null);
-                        }}
-                        placeholder="00.000.000/0001-00"
-                        disabled={loading}
-                        className="gio-input font-mono"
-                      />
+                      <div
+                        className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 transition ${
+                          regStep === 'verify'
+                            ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
+                            : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        <i className="bi bi-2-circle-fill" />
+                        <span>Código e senha</span>
+                      </div>
                     </div>
 
-                    {/* E-mail corporativo */}
-                    <div className="group flex flex-col gap-1">
-                      <div className="flex items-center gap-1.5 px-0.5">
-                        <label
-                          htmlFor="empresa-reg-email"
-                          className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
-                        >
-                          E-mail corporativo
-                        </label>
-                        <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
-                      </div>
-                      <input
-                        id="empresa-reg-email"
-                        type="email"
-                        autoComplete="email"
-                        value={regEmail}
-                        onChange={(e) => {
-                          setRegEmail(e.target.value);
-                          if (errorMsg) setErrorMsg(null);
-                        }}
-                        placeholder="contato@empresa.com.br"
-                        disabled={loading}
-                        className="gio-input"
-                      />
-                    </div>
-
-                    {/* Senha + Confirmar */}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="group flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 px-0.5">
-                          <label
-                            htmlFor="empresa-reg-password"
-                            className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
-                          >
-                            Criar senha
-                          </label>
-                          <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
-                        </div>
-                        <div className="relative">
+                    {regStep === 'request' ? (
+                      <form
+                        className="space-y-3.5 animate-troca-setor"
+                        onSubmit={handleRequestTokenSubmit}
+                        noValidate
+                      >
+                        {/* CNPJ */}
+                        <div className="group flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5 px-0.5">
+                            <label
+                              htmlFor="empresa-reg-cnpj"
+                              className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                            >
+                              CNPJ da Empresa
+                            </label>
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                              aria-hidden="true"
+                            />
+                          </div>
                           <input
-                            id="empresa-reg-password"
-                            type={showRegPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            value={regPassword}
+                            id="empresa-reg-cnpj"
+                            type="text"
+                            inputMode="numeric"
+                            value={regCnpj}
                             onChange={(e) => {
-                              setRegPassword(e.target.value);
+                              setRegCnpj(formatCnpjInput(e.target.value));
                               if (errorMsg) setErrorMsg(null);
                             }}
-                            placeholder="Mín. 6 caracteres"
+                            placeholder="00.000.000/0001-00"
                             disabled={loading}
-                            className="gio-input pr-10"
+                            className="gio-input font-mono"
                           />
+                        </div>
+
+                        {/* E-mail corporativo */}
+                        <div className="group flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5 px-0.5">
+                            <label
+                              htmlFor="empresa-reg-email"
+                              className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                            >
+                              E-mail corporativo
+                            </label>
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <input
+                            id="empresa-reg-email"
+                            type="email"
+                            autoComplete="email"
+                            value={regEmail}
+                            onChange={(e) => {
+                              setRegEmail(e.target.value);
+                              if (errorMsg) setErrorMsg(null);
+                            }}
+                            placeholder="contato@empresa.com.br"
+                            disabled={loading}
+                            className="gio-input"
+                          />
+                        </div>
+
+                        <div className="flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/75 px-3 py-2.5 text-[11.5px] leading-relaxed text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-200">
+                          <i className="bi bi-envelope-check-fill mt-0.5 shrink-0 text-[#005a92] dark:text-sky-400" />
+                          <span>
+                            Enviaremos um <strong>código de validação de 6 dígitos</strong> a partir
+                            de{' '}
+                            <strong className="font-mono text-[11px]">
+                              giosuporte@obras.rj.gov.br
+                            </strong>{' '}
+                            para confirmar o e-mail antes da criação da senha.
+                          </span>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                        >
+                          {loading ? (
+                            <>
+                              <i className="bi bi-arrow-repeat animate-spin" />
+                              <span>Enviando código…</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-send-check-fill text-xs" />
+                              <span>Enviar código de validação</span>
+                            </>
+                          )}
+                        </button>
+
+                        <div className="pt-1 text-center">
                           <button
                             type="button"
-                            onClick={() => setShowRegPassword((v) => !v)}
-                            aria-label={showRegPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-orange-500 cursor-pointer"
+                            onClick={() => switchMode('login')}
+                            className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
                           >
-                            <i className={`bi ${showRegPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                            Já possui cadastro? Voltar para o login
                           </button>
                         </div>
-                      </div>
-
-                      <div className="group flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 px-0.5">
-                          <label
-                            htmlFor="empresa-reg-password-confirm"
-                            className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
-                          >
-                            Confirmar senha
-                          </label>
-                          <span className="h-1.5 w-1.5 rounded-full bg-orange-500/80" aria-hidden="true" />
-                        </div>
-                        <input
-                          id="empresa-reg-password-confirm"
-                          type={showRegPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          value={regPasswordConfirm}
-                          onChange={(e) => {
-                            setRegPasswordConfirm(e.target.value);
-                            if (errorMsg) setErrorMsg(null);
-                          }}
-                          placeholder="Repita a senha"
-                          disabled={loading}
-                          className="gio-input"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                    >
-                      {loading ? (
-                        <>
-                          <i className="bi bi-arrow-repeat animate-spin" />
-                          <span>Validando CNPJ…</span>
-                        </>
-                      ) : (
-                        <span>Ativar acesso e entrar</span>
-                      )}
-                    </button>
-
-                    <div className="pt-1 text-center">
-                      <button
-                        type="button"
-                        onClick={() => switchMode('login')}
-                        className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                      </form>
+                    ) : (
+                      <form
+                        className="space-y-3.5 animate-troca-setor"
+                        onSubmit={handleCompleteFirstAccessSubmit}
+                        noValidate
                       >
-                        Já possui cadastro? Voltar para o login
-                      </button>
-                    </div>
-                  </form>
+                        {/* Resumo da empresa validada + e-mail remetente giosuporte@obras.rj.gov.br */}
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/75 p-3 text-[11.5px] text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                                {tokenMeta?.empresa.nome_empresa}
+                              </p>
+                              <p className="font-mono text-[10.5px] text-emerald-800 dark:text-emerald-300">
+                                CNPJ: {tokenMeta?.empresa.cnpj ?? regCnpj}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRegStep('request');
+                                setErrorMsg(null);
+                                setInfoMsg(null);
+                              }}
+                              className="shrink-0 text-[10.5px] font-bold text-[#005a92] hover:underline dark:text-sky-300 cursor-pointer"
+                            >
+                              Alterar
+                            </button>
+                          </div>
+                          <p className="mt-1.5 leading-snug text-emerald-900/90 dark:text-emerald-200/90">
+                            {infoMsg ||
+                              `Código enviado por ${
+                                tokenMeta?.sender ?? 'giosuporte@obras.rj.gov.br'
+                              } para ${tokenMeta?.email ?? regEmail}.`}{' '}
+                            <span className="font-semibold">
+                              (Validade: {tokenMeta?.expires_in_minutes ?? 15} min)
+                            </span>
+                          </p>
+                        </div>
+
+                        {/* Aviso exclusivo de homologação quando MAIL_MAILER=log (nunca exibido com SMTP/produção) */}
+                        {tokenMeta?.dev_token && (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                            <div className="min-w-0">
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                                Homologação (e-mail em log local)
+                              </span>
+                              <span>
+                                Código gerado:{' '}
+                                <strong className="font-mono text-xs tracking-wider">
+                                  {tokenMeta.dev_token}
+                                </strong>
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRegToken(tokenMeta.dev_token ?? '');
+                                if (errorMsg) setErrorMsg(null);
+                              }}
+                              className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[10.5px] font-bold text-white transition hover:bg-amber-700 cursor-pointer"
+                            >
+                              Preencher
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Código de 6 dígitos */}
+                        <div className="group flex flex-col gap-1">
+                          <div className="flex items-center justify-between px-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <label
+                                htmlFor="empresa-reg-token"
+                                className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                              >
+                                Código de validação (6 dígitos)
+                              </label>
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={resendCooldown > 0 || resending || loading}
+                              onClick={() => void handleResendToken()}
+                              className="text-[11px] font-semibold text-[#005a92] transition hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-sky-400 cursor-pointer"
+                            >
+                              {resending
+                                ? 'Reenviando…'
+                                : resendCooldown > 0
+                                  ? `Reenviar em ${resendCooldown}s`
+                                  : 'Reenviar código'}
+                            </button>
+                          </div>
+                          <input
+                            id="empresa-reg-token"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            value={regToken}
+                            onChange={(e) => {
+                              setRegToken(e.target.value.replace(/\D/g, '').slice(0, 6));
+                              if (errorMsg) setErrorMsg(null);
+                            }}
+                            placeholder="000000"
+                            disabled={loading}
+                            className="gio-input text-center font-mono text-base font-extrabold tracking-[0.38em]"
+                          />
+                        </div>
+
+                        {/* Criar senha + Confirmar */}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="group flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5 px-0.5">
+                              <label
+                                htmlFor="empresa-reg-password"
+                                className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                              >
+                                Criar senha
+                              </label>
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <div className="relative">
+                              <input
+                                id="empresa-reg-password"
+                                type={showRegPassword ? 'text' : 'password'}
+                                autoComplete="new-password"
+                                value={regPassword}
+                                onChange={(e) => {
+                                  setRegPassword(e.target.value);
+                                  if (errorMsg) setErrorMsg(null);
+                                }}
+                                placeholder="Mín. 6 caracteres"
+                                disabled={loading}
+                                className="gio-input pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowRegPassword((v) => !v)}
+                                aria-label={showRegPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-orange-500 cursor-pointer"
+                              >
+                                <i
+                                  className={`bi ${showRegPassword ? 'bi-eye-slash' : 'bi-eye'}`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="group flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5 px-0.5">
+                              <label
+                                htmlFor="empresa-reg-password-confirm"
+                                className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300"
+                              >
+                                Confirmar senha
+                              </label>
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-orange-500/80"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <input
+                              id="empresa-reg-password-confirm"
+                              type={showRegPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              value={regPasswordConfirm}
+                              onChange={(e) => {
+                                setRegPasswordConfirm(e.target.value);
+                                if (errorMsg) setErrorMsg(null);
+                              }}
+                              placeholder="Repita a senha"
+                              disabled={loading}
+                              className="gio-input"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                        >
+                          {loading ? (
+                            <>
+                              <i className="bi bi-arrow-repeat animate-spin" />
+                              <span>Validando código…</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-shield-check text-sm" />
+                              <span>Validar código e ativar acesso</span>
+                            </>
+                          )}
+                        </button>
+
+                        <div className="pt-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => switchMode('login')}
+                            className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                          >
+                            Voltar para o login
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
                 )}
               </section>
             </div>

@@ -7,10 +7,16 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::prefix('auth/company')->group(function () {
         Route::post('/login', [CompanyAuthController::class, 'login'])
-            ->middleware('throttle:12,1')
+            ->middleware('throttle:12,1,company_login')
             ->name('api.auth.company.login');
+        Route::post('/first-access/request-token', [CompanyAuthController::class, 'requestFirstAccessToken'])
+            ->middleware('throttle:6,1,company_first_access_request')
+            ->name('api.auth.company.first-access.request-token');
+        Route::post('/first-access/complete', [CompanyAuthController::class, 'register'])
+            ->middleware('throttle:10,1,company_first_access_complete')
+            ->name('api.auth.company.first-access.complete');
         Route::post('/register', [CompanyAuthController::class, 'register'])
-            ->middleware('throttle:6,1')
+            ->middleware('throttle:10,1,company_first_access_complete')
             ->name('api.auth.company.register');
         Route::post('/logout', [CompanyAuthController::class, 'logout'])
             ->name('api.auth.company.logout');

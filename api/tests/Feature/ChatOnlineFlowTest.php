@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Mail\CompanyFirstAccessTokenMail;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ChatOnlineFlowTest extends TestCase
@@ -1352,6 +1354,8 @@ class ChatOnlineFlowTest extends TestCase
 
     public function test_login_e_primeiro_acesso_de_empresas_com_token_proprio_isolado_e_logout(): void
     {
+        Mail::fake();
+
         // Cria conversas de duas empresas diferentes para validar isolamento total da sessão de login
         $convMareng = Conversation::create([
             'type' => 'obra',
@@ -1374,19 +1378,58 @@ class ChatOnlineFlowTest extends TestCase
             'status' => 'triagem_subfisco',
         ]);
 
-        // 1. CNPJ não cadastrado no GIO é rejeitado no primeiro acesso (422)
+        // 1. Criação direta de senha SEM código de validação por e-mail é bloqueada (422)
         $this->postJson('/api/v1/auth/company/register', [
-            'cnpj' => '00.000.000/0001-99',
-            'email' => 'inexistente@empresa.test',
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'contato@marenge.test',
             'password' => 'segredo123',
             'password_confirmation' => 'segredo123',
         ])->assertStatus(422);
 
-        // 2. Primeiro acesso com CNPJ real da MARENGE (id_empresa = 75) cria conta local e emite token gioemp_
-        $regRes = $this->postJson('/api/v1/auth/company/register', [
+        // 2. CNPJ não cadastrado no GIO é rejeitado na etapa 1 e não dispara e-mail (422)
+        $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '00.000.000/0001-99',
+            'email' => 'inexistente@empresa.test',
+        ])->assertStatus(422);
+        Mail::assertNothingSent();
+
+        // 3. Etapa 1: CNPJ real da MARENGE (id_empresa = 75) envia código de 6 dígitos por giosuporte@obras.rj.gov.br
+        $reqRes = $this->postJson('/api/v1/auth/company/first-access/request-token', [
             'cnpj' => '19.304.206/0001-33',
             'email' => 'contato@marenge.test',
-            'contact_name' => 'Eng. Residente',
+        ]);
+        $reqRes->assertStatus(200)
+            ->assertJsonPath('sent', true)
+            ->assertJsonPath('sender', 'giosuporte@obras.rj.gov.br')
+            ->assertJsonPath('email', 'contato@marenge.test')
+            ->assertJsonPath('empresa.id_empresa', 75);
+
+        $sentToken = '';
+        Mail::assertSent(CompanyFirstAccessTokenMail::class, function (CompanyFirstAccessTokenMail $mail) use (&$sentToken) {
+            $sentToken = $mail->token;
+            $envelope = $mail->envelope();
+            $this->assertSame('giosuporte@obras.rj.gov.br', $envelope->from?->address);
+            $this->assertMatchesRegularExpression('/^\d{6}$/', $mail->token);
+
+            return $mail->hasTo('contato@marenge.test');
+        });
+        $this->assertNotSame('', $sentToken);
+
+        // 4. Código incorreto é rejeitado (422) sem ativar conta
+        $wrongCode = $sentToken === '000000' ? '111111' : '000000';
+        $this->postJson('/api/v1/auth/company/first-access/complete', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'contato@marenge.test',
+            'token' => $wrongCode,
+            'password' => 'segredo123',
+            'password_confirmation' => 'segredo123',
+        ])->assertStatus(422);
+
+        // 5. Etapa 2: Código válido cria conta local e emite token gioemp_
+        $regRes = $this->postJson('/api/v1/auth/company/first-access/complete', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'contato@marenge.test',
+            'token' => $sentToken,
             'password' => 'segredo123',
             'password_confirmation' => 'segredo123',
         ]);
@@ -1395,12 +1438,18 @@ class ChatOnlineFlowTest extends TestCase
         $token1 = (string) $regRes->json('token');
         $this->assertStringStartsWith('gioemp_', $token1);
 
-        // Cadastro duplicado do mesmo CNPJ é bloqueado (422)
-        $this->postJson('/api/v1/auth/company/register', [
+        // Reuso do código ou nova solicitação para o mesmo CNPJ já ativado é bloqueado (422)
+        $this->postJson('/api/v1/auth/company/first-access/complete', [
             'cnpj' => '19.304.206/0001-33',
-            'email' => 'outro@marenge.test',
+            'email' => 'contato@marenge.test',
+            'token' => $sentToken,
             'password' => 'segredo123',
             'password_confirmation' => 'segredo123',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'outro@marenge.test',
         ])->assertStatus(422);
 
         // 3. Bootstrap autenticado com Bearer gioemp_ resolve perfil empresa isolado e sem acesso ao Portal GIO

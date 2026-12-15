@@ -22,11 +22,16 @@ Sem autenticação válida, os endpoints `/api/v1/*` retornam **`401 Unauthorize
   - Body: `{ "identifier": "CNPJ ou e-mail", "password": "string", "remember": true|false }`
   - Sucesso: `200 OK` → `{ "token": "gioemp_...", "expires_at": "...", "empresa": { "id_empresa", "nome_empresa", "cnpj", "email", "contact_name" } }`
   - Falha: `401 Unauthorized` (credenciais inválidas) || `403 Forbidden` (conta inativa) || `422 Unprocessable Entity`
-- **`POST /api/v1/auth/company/register`** *(Primeiro acesso — throttle 6/min)*:
-  - Body: `{ "cnpj": "14 dígitos", "email": "string", "contact_name": "opcional", "password": "mín. 6", "password_confirmation": "igual" }`
-  - Valida o CNPJ em modo somente leitura na tabela `empresa` do GIO (`db_sgo_homo`), grava credencial em `company_accounts` (local) e emite token `gioemp_`.
-  - Sucesso: `201 Created` → `{ "token", "expires_at", "empresa" }`
+- **`POST /api/v1/auth/company/first-access/request-token`** *(Primeiro acesso — Etapa 1, throttle 6/min)*:
+  - Body: `{ "cnpj": "14 dígitos", "email": "string" }`
+  - Valida o CNPJ em modo somente leitura na tabela `empresa` do GIO (`db_sgo_homo`), grava um código numérico de 6 dígitos (hash SHA-256, validade 15 min, uso único) em `company_first_access_tokens` e dispara e-mail oficial pelo remetente **`giosuporte@obras.rj.gov.br`**.
+  - Sucesso: `200 OK` → `{ "sent": true, "sender": "giosuporte@obras.rj.gov.br", "email", "empresa": { "id_empresa", "nome_empresa", "cnpj" }, "expires_in_minutes": 15, "resend_cooldown_seconds": 60 }`
   - Falha: `422 Unprocessable Entity` (CNPJ não cadastrado / já ativado / validação) || `503 Service Unavailable`
+- **`POST /api/v1/auth/company/first-access/complete`** *(e alias `POST /api/v1/auth/company/register` — Etapa 2, throttle 8/min)*:
+  - Body: `{ "cnpj": "14 dígitos", "email": "string", "token": "6 dígitos", "password": "mín. 6", "password_confirmation": "igual" }`
+  - Valida o código de 6 dígitos (máx. 5 tentativas, expiração 15 min, uso único), grava credencial em `company_accounts` (local) e emite token `gioemp_`.
+  - Sucesso: `201 Created` → `{ "token", "expires_at", "empresa" }`
+  - Falha: `422 Unprocessable Entity` (código ausente/inválido/expirado/já utilizado ou validação)
 - **`POST /api/v1/auth/company/logout`**:
   - Revoga o token `gioemp_` ativo em `company_sessions` e retorna `200 OK` → `{ "logged_out": true }`.
 

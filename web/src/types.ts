@@ -409,3 +409,18 @@ export interface CompanyLoginResponse {
     contact_name: string | null;
   };
 }
+
+export interface CompanyFirstAccessTokenResponse {
+  sent: boolean;
+  sender: string;
+  email: string;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+  };
+  expires_in_minutes: number;
+  resend_cooldown_seconds: number;
+  mail_driver?: string;
+  dev_token?: string;
+}
