@@ -17,7 +17,7 @@ type HistoryStatusFilter =
   | 'nao_lidas'
   | 'concluidos'
   | 'excluidos';
-type ForwardedSectionFilter = 'todas' | 'enviadas' | 'ativas' | 'concluidas';
+type ForwardedSectionFilter = 'todas' | 'enviadas' | 'ativas';
 type HistoryKpiMenu = 'total' | 'andamento' | 'concluidos' | 'excluidos' | null;
 
 interface ChatHistoryPanelProps {
@@ -214,7 +214,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
         }
       }
       if (forwardedFilter === 'ativas' && (isClosed || item.is_trashed)) return false;
-      if (forwardedFilter === 'concluidas' && (!isClosed || item.is_trashed)) return false;
       if (q) {
         const hay = [
           item.title,
@@ -357,7 +356,6 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                       ? [{ key: 'enviadas', label: 'Enviadas a outros setores', count: totalForwardedOut }]
                       : []),
                     { key: 'ativas', label: 'Em andamento', count: null },
-                    { key: 'concluidas', label: 'Concluídas', count: null },
                   ] as Array<{ key: ForwardedSectionFilter; label: string; count: number | null }>
                 ).map((opt) => {
                   const active = forwardedFilter === opt.key;
