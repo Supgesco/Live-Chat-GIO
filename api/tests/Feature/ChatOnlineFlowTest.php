@@ -6,13 +6,19 @@ namespace Tests\Feature;
 
 use App\Mail\CompanyFirstAccessTokenMail;
 use App\Mail\CompanyPasswordResetTokenMail;
+use App\Mail\CompanyWelcomeMail;
 use App\Models\CompanyAccount;
 use App\Models\Conversation;
+use App\Models\EmailQueueItem;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Services\ZimbraSoapMailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\TestCase;
 
 class ChatOnlineFlowTest extends TestCase
@@ -2134,5 +2140,199 @@ class ChatOnlineFlowTest extends TestCase
         $this->withHeaders($headersProjetos)
             ->getJson("/api/v1/chat/conversations/{$convEncaminhada->id}")
             ->assertStatus(403);
+
+        // Simetria: Finanças encaminha a conversa para Projetos -> sai da fila ativa de Finanças,
+        // aparece em "encaminhadas" no histórico de Finanças (somente leitura) e passa a ser operada por Projetos
+        $this->withHeaders($headersFinancas)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/forward", [
+                'target_sector' => 'projetos',
+                'reason' => 'Validação de cronograma na SUBPROJ.',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('conversation.current_sector', 'projetos')
+            ->assertJsonPath('conversation.forwarded_out_history', true)
+            ->assertJsonPath('conversation.read_only_for_viewer', true);
+
+        $finHist = $this->withHeaders($headersFinancas)->getJson('/api/v1/chat/history-analytics?mode=todos');
+        $finHist->assertStatus(200)
+            ->assertJsonPath('kpis.encaminhadas_total', 1)
+            ->assertJsonPath('kpis.encaminhados_outros_setores', 1)
+            ->assertJsonCount(1, 'encaminhadas')
+            ->assertJsonPath('encaminhadas.0.id', $convEncaminhada->id)
+            ->assertJsonPath('encaminhadas.0.forwarded_out_history', true)
+            ->assertJsonPath('encaminhadas.0.read_only_for_viewer', true);
+
+        // Finanças não pode mais responder após encaminhar para Projetos (403)
+        $this->withHeaders($headersFinancas)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/messages", [
+                'content' => 'Tentativa de Finanças após encaminhar para Projetos.',
+            ])
+            ->assertStatus(403);
+
+        // Projetos agora vê e opera na conversa recebida (mas continua bloqueado na conversa da SUBFISCO)
+        $this->withHeaders($headersProjetos)
+            ->postJson("/api/v1/chat/conversations/{$convEncaminhada->id}/messages", [
+                'content' => 'Cronograma validado pela equipe de Projetos.',
+            ])
+            ->assertStatus(201);
+        $this->withHeaders($headersProjetos)
+            ->getJson("/api/v1/chat/conversations/{$convSubfisco->id}")
+            ->assertStatus(403);
+    }
+
+    public function test_zimbra_soap_envio_boas_vindas_e_fila_de_reenvio_nao_bloqueante(): void
+    {
+        Cache::flush();
+
+        config()->set('services.zimbra', [
+            'soap_url' => 'https://mail.obras.rj.gov.br/service/soap',
+            'user' => 'giosuporte@obras.rj.gov.br',
+            'password' => 'segredo-zimbra-teste',
+            'ca_bundle' => '',
+            'timeout' => 15,
+            'token_ttl_seconds' => 1800,
+            'app_login_url' => 'https://empresas.obras.rj.gov.br/login',
+        ]);
+
+        // 1. Zimbra SOAP AuthRequest + SendMsgRequest com sucesso e reuso do authToken em cache
+        //    + 2. SOAP Fault de senha errada
+        //    + 3. Zimbra fora do ar na criação da conta
+        //    + 4. Reenvio com sucesso via `gio:process-email-queue`
+        Http::fake([
+            'https://mail.obras.rj.gov.br/service/soap' => Http::sequence()
+                // Passo 1: 1 AuthRequest + 2 SendMsgRequest (token reutilizado do cache)
+                ->push([
+                    'Body' => [
+                        'AuthResponse' => [
+                            'authToken' => [['_content' => 'ZIMBRA_TOKEN_ABC123']],
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    'Body' => [
+                        'SendMsgResponse' => ['m' => [['id' => '1001']]],
+                    ],
+                ], 200)
+                ->push([
+                    'Body' => [
+                        'SendMsgResponse' => ['m' => [['id' => '1002']]],
+                    ],
+                ], 200)
+                // Passo 2: SOAP Fault de senha incorreta
+                ->push([
+                    'Body' => [
+                        'Fault' => [
+                            'Reason' => ['Text' => 'authentication failed for [giosuporte@obras.rj.gov.br]'],
+                            'Detail' => ['Error' => ['Code' => 'account.AUTH_FAILED']],
+                        ],
+                    ],
+                ], 500)
+                // Passo 3: Zimbra indisponível durante ativação de conta (não bloqueia 201)
+                ->push([
+                    'Body' => [
+                        'Fault' => [
+                            'Reason' => ['Text' => 'service temporarily unavailable'],
+                        ],
+                    ],
+                ], 503)
+                // Passo 4: Zimbra retorna ao ar -> AuthRequest + SendMsgRequest no reprocessamento da fila
+                ->push([
+                    'Body' => [
+                        'AuthResponse' => [
+                            'authToken' => [['_content' => 'ZIMBRA_RETRY_TOKEN']],
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    'Body' => [
+                        'SendMsgResponse' => ['m' => [['id' => '2001']]],
+                    ],
+                ], 200),
+        ]);
+
+        /** @var ZimbraSoapMailer $zimbra */
+        $zimbra = app(ZimbraSoapMailer::class);
+        $zimbra->sendMessage(
+            to: ['destino@empresa.test'],
+            subject: 'Teste Zimbra SOAP',
+            textBody: 'Texto simples',
+            htmlBody: '<p>Texto <strong>HTML</strong></p>',
+        );
+        $zimbra->sendMessage(
+            to: ['destino2@empresa.test'],
+            subject: 'Segundo envio reutilizando token',
+            textBody: 'Texto 2',
+        );
+
+        // 3 requisições no total: 1 AuthRequest + 2 SendMsgRequest (token reutilizado do cache)
+        Http::assertSentCount(3);
+
+        // 2. SOAP Fault de senha errada levanta RuntimeException com a mensagem do Fault
+        Cache::flush();
+
+        try {
+            $zimbra->authenticate(true);
+            $this->fail('Era esperada RuntimeException para SOAP Fault.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('authentication failed', $e->getMessage());
+            $this->assertStringContainsString('account.AUTH_FAILED', $e->getMessage());
+        }
+
+        // 3. Falha no Zimbra ao enviar boas-vindas NÃO impede criação da conta (201) e grava em fila_emails para reenvio
+        Cache::flush();
+        config()->set('services.gio.test_company', [
+            'enabled' => true,
+            'id' => 990002,
+            'cnpj' => '22222222000122',
+            'email' => 'zimbra.teste@empresa.test',
+            'name' => 'EMPRESA ZIMBRA TESTE LTDA',
+        ]);
+
+        config()->set('app.debug', true);
+        config()->set('mail.default', 'array');
+
+        $req = $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '22.222.222/0001-22',
+            'email' => 'zimbra.teste@empresa.test',
+        ]);
+        $req->assertStatus(200);
+        $sentToken = (string) $req->json('dev_token');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $sentToken);
+
+        // Ativa o mailer real 'zimbra' apontando para o passo 3 da sequência (Zimbra fora do ar)
+        config()->set('mail.default', 'zimbra');
+        Mail::purge('zimbra');
+
+        $complete = $this->postJson('/api/v1/auth/company/first-access/complete', [
+            'cnpj' => '22.222.222/0001-22',
+            'email' => 'zimbra.teste@empresa.test',
+            'token' => $sentToken,
+            'password' => 'Zimbra@2026',
+            'password_confirmation' => 'Zimbra@2026',
+        ]);
+        // Mesmo com o Zimbra fora do ar, o cadastro retorna 201 Created!
+        $complete->assertStatus(201)
+            ->assertJsonPath('empresa.id_empresa', 990002);
+
+        $queued = EmailQueueItem::where('destinatario', 'zimbra.teste@empresa.test')->first();
+        $this->assertNotNull($queued);
+        $this->assertSame('boas_vindas_empresa', $queued->tipo);
+        $this->assertSame(EmailQueueItem::STATUS_PENDENTE, $queued->status);
+        $this->assertSame(1, $queued->tentativas);
+        $this->assertStringContainsString('service temporarily unavailable', (string) $queued->ultimo_erro);
+        $this->assertStringNotContainsString('Zimbra@2026', (string) $queued->texto);
+        $this->assertStringNotContainsString('Zimbra@2026', (string) $queued->html);
+
+        // 4. Quando o Zimbra volta ao ar, o comando `gio:process-email-queue` reenvia com sucesso e marca como `enviado`
+        $queued->forceFill(['proxima_tentativa_em' => now()->subMinute()])->save();
+        Cache::flush();
+
+        $this->artisan('gio:process-email-queue')->assertExitCode(0);
+
+        $queued->refresh();
+        $this->assertSame(EmailQueueItem::STATUS_ENVIADO, $queued->status);
+        $this->assertSame(2, $queued->tentativas);
+        $this->assertNull($queued->ultimo_erro);
+        $this->assertNotNull($queued->enviado_em);
     }
 }

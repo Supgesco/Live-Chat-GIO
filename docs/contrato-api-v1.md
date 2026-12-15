@@ -29,7 +29,7 @@ Sem autenticação válida, os endpoints `/api/v1/*` retornam **`401 Unauthorize
   - Falha: `422 Unprocessable Entity` (CNPJ não cadastrado / já ativado / validação) || `503 Service Unavailable`
 - **`POST /api/v1/auth/company/first-access/complete`** *(e alias `POST /api/v1/auth/company/register` — Etapa 2, throttle 10/min)*:
   - Body: `{ "cnpj": "14 dígitos", "email": "string", "token": "6 dígitos", "password": "mín. 8 caracteres, 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial", "password_confirmation": "igual" }`
-  - Valida o código de 6 dígitos (máx. 5 tentativas, expiração 15 min, uso único), grava credencial em `company_accounts` (local) e emite token `gioemp_`.
+  - Valida o código de 6 dígitos (máx. 5 tentativas, expiração 15 min, uso único), grava credencial em `company_accounts` (local), dispara e-mail de boas-vindas de forma **não-bloqueante** com persistência/reenvio em `fila_emails` (compatível com **Zimbra SOAP API** via `MAIL_MAILER=zimbra`) e emite token `gioemp_`.
   - Sucesso: `201 Created` → `{ "token", "expires_at", "empresa" }`
   - Falha: `422 Unprocessable Entity` (código ausente/inválido/expirado/já utilizado ou validação)
 - **`POST /api/v1/auth/company/forgot-password/request-token`** *(Esqueceu sua senha — Etapa 1, throttle 6/min)*:
@@ -70,17 +70,16 @@ Lista conversas filtradas pelo escopo do usuário autenticado.
 - **Falha:** `401 Unauthorized`
 
 ### 1.2.1 `GET /api/v1/chat/history-analytics`
-Retorna os indicadores e a linha do tempo do painel **Histórico de Atendimentos** (unificado na aba **Atendimento Online**), aplicando estritamente o isolamento de empresa e setor do usuário autenticado:
-- **SUBFISCO** não acessa filas nem conversas diretas de outros setores (`allowed_sectors = ["subfisco"]`), mas visualiza neste histórico — em modo **somente leitura** (`forwarded_out_history: true`, `read_only_for_viewer: true`) — as conversas que a própria SUBFISCO encaminhou para outros setores SEIOP.
-- **Demais setores (Finanças, Projetos, Jurídico, Protocolo)** visualizam estritamente o próprio setor (sem acesso à SUBFISCO nem aos outros setores).
+Retorna os indicadores, a lista dedicada de **Conversas Encaminhadas** (`encaminhadas`) e a linha do tempo do painel **Histórico de Atendimentos** (unificado na aba **Atendimento Online**), aplicando estritamente o isolamento de empresa e setor do usuário autenticado:
+- **Cada setor** (`SUBFISCO`, `Finanças`, `Projetos`, `Jurídico`, `Protocolo`) visualiza na fila ativa apenas o próprio setor e, no histórico, apenas seus chats (em andamento, concluídos/encerrados) **+** conversas que o próprio setor encaminhou para outros setores em modo **somente leitura** (`forwarded_out_history: true`, `read_only_for_viewer: true`).
 
 - **Query params (opcionais):**
   - `mode`: `ativos` | `concluidos` | `todos` (padrão — unifica em andamento, concluídos e, para Admin, excluídos na lixeira)
-- **Sucesso:** `200 OK` → `{ "mode", "kpis": { "total", "ativos", "aguardando", "nao_lidas", "concluidos", "excluidos", "encaminhados_outros_setores", "empresas_distintas" }, "por_setor": [...], "por_conclusao": [...], "recentes": [...] }`
+- **Sucesso:** `200 OK` → `{ "mode", "kpis": { "total", "ativos", "aguardando", "nao_lidas", "concluidos", "excluidos", "encaminhadas_total", "encaminhados_outros_setores", "empresas_distintas" }, "por_setor": [...], "por_conclusao": [...], "recentes": [...], "encaminhadas": [...] }`
 - **Falha:** `401 Unauthorized`
 
 ### 1.3 `GET /api/v1/chat/conversations/{id}`
-Retorna detalhes de uma conversa e todas as suas mensagens (em ordem cronológica) com anexos. Para conversas encaminhadas pela SUBFISCO para outro setor, a SUBFISCO pode consultar em modo **somente leitura** (`forwarded_out_history: true`, `read_only_for_viewer: true`), sendo bloqueada (`403 Forbidden`) em ações de escrita (`messages`, `forward`, `close`).
+Retorna detalhes de uma conversa e todas as suas mensagens (em ordem cronológica) com anexos. Para conversas encaminhadas pelo próprio setor para outro setor, a consulta é permitida em modo **somente leitura** (`forwarded_out_history: true`, `read_only_for_viewer: true`), sendo bloqueada (`403 Forbidden`) em ações de escrita (`messages`, `forward`, `close`).
 
 - **Query params:** `mark_read` (`1` ou `0`, default `1`; se `1` e não estiver na lixeira, marca mensagens como lidas para o usuário atual).
 - **Sucesso:** `200 OK` → `{ "conversation": {...}, "messages": [...], "counts": {...} }`

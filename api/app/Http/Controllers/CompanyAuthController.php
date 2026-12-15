@@ -11,6 +11,7 @@ use App\Models\CompanyFirstAccessToken;
 use App\Models\CompanyPasswordResetToken;
 use App\Models\CompanySession;
 use App\Services\ContentModerationService;
+use App\Services\EmailDeliveryService;
 use App\Services\GioAccessService;
 use App\Services\GioIntegrationService;
 use Closure;
@@ -40,6 +41,7 @@ class CompanyAuthController extends Controller
         protected GioIntegrationService $gioService,
         protected GioAccessService $accessService,
         protected ContentModerationService $moderation,
+        protected EmailDeliveryService $emailDelivery,
     ) {
     }
 
@@ -364,6 +366,9 @@ class CompanyAuthController extends Controller
                 'last_login_at' => now(),
             ]);
         });
+
+        // Só depois do commit no banco: envia boas-vindas de forma não-bloqueante (com fila_emails)
+        $this->emailDelivery->dispatchWelcomeEmail($account);
 
         $session = $this->issueSession($account, $request, true);
 

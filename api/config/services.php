@@ -49,4 +49,14 @@ return [
         ],
     ],
 
+    'zimbra' => [
+        'soap_url' => env('ZIMBRA_SOAP_URL', ''),
+        'user' => env('ZIMBRA_USER', env('MAIL_FROM_ADDRESS', 'giosuporte@obras.rj.gov.br')),
+        'password' => env('ZIMBRA_PASSWORD', ''),
+        'ca_bundle' => env('ZIMBRA_CA_BUNDLE', ''),
+        'timeout' => (int) env('ZIMBRA_TIMEOUT', 30),
+        'token_ttl_seconds' => (int) env('ZIMBRA_TOKEN_TTL_SECONDS', 1800),
+        'app_login_url' => env('APP_LOGIN_URL', rtrim((string) env('APP_URL', 'http://localhost:5174'), '/') . '/login'),
+    ],
+
 ];
