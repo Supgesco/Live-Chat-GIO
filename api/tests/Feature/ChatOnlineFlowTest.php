@@ -1750,6 +1750,46 @@ class ChatOnlineFlowTest extends TestCase
         foreach ($empHist->json('recentes', []) as $item) {
             $this->assertSame(75, $item['gio_empresa_id']);
         }
+
+        // 4. Histórico dividido por modo: cria um chat excluído (lixeira) para validar separação ativos vs concluídos/excluídos
+        $convExcluida = Conversation::create([
+            'type' => 'direta',
+            'title' => 'CONSTRUTORA AXIAL LTDA',
+            'subtitle' => 'Chat na lixeira',
+            'gio_empresa_id' => 33,
+            'protocol' => 'EMP-2026-96004',
+            'current_sector' => 'subfisco',
+            'status' => 'concluido',
+            'conclusion_status' => 'cancelado',
+        ]);
+        $convExcluida->delete();
+
+        // 4a. mode=ativos (Aba Atendimento Online): traz SOMENTE os 2 chats ativos (zero concluídos e zero excluídos)
+        $ativosHist = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/history-analytics?mode=ativos');
+        $ativosHist->assertStatus(200)
+            ->assertJsonPath('mode', 'ativos')
+            ->assertJsonPath('kpis.total', 2)
+            ->assertJsonPath('kpis.ativos', 2)
+            ->assertJsonPath('kpis.concluidos', 0)
+            ->assertJsonPath('kpis.excluidos', 0)
+            ->assertJsonCount(2, 'recentes')
+            ->assertJsonCount(0, 'por_conclusao');
+
+        // 4b. mode=concluidos (Aba Chats Concluídos): Admin vê 1 concluído + 1 excluído (lixeira); Finanças vê apenas concluído (sem lixeira)
+        $conclAdmin = $this->withHeaders($headersAdmin)->getJson('/api/v1/chat/history-analytics?mode=concluidos');
+        $conclAdmin->assertStatus(200)
+            ->assertJsonPath('mode', 'concluidos')
+            ->assertJsonPath('kpis.total', 2)
+            ->assertJsonPath('kpis.concluidos', 1)
+            ->assertJsonPath('kpis.excluidos', 1)
+            ->assertJsonCount(2, 'recentes');
+
+        $conclFin = $this->withHeaders($headersFinancas)->getJson('/api/v1/chat/history-analytics?mode=concluidos');
+        $conclFin->assertStatus(200)
+            ->assertJsonPath('kpis.total', 1)
+            ->assertJsonPath('kpis.concluidos', 1)
+            ->assertJsonPath('kpis.excluidos', 0)
+            ->assertJsonCount(1, 'recentes');
     }
 
     public function test_empresa_de_teste_configurada_em_homologacao_conclui_primeiro_acesso_com_codigo_e_isolamento(): void

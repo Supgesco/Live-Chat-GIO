@@ -373,13 +373,20 @@ export default function App() {
     void loadConversationDetail(conv.id, false, !conv.is_trashed);
   };
 
-  const handleOpenConversationById = async (conversationId: number, isClosedHint?: boolean) => {
+  const handleOpenConversationById = async (
+    conversationId: number,
+    isClosedHint?: boolean,
+    isTrashedHint?: boolean
+  ) => {
     pendingConversationIdRef.current = conversationId;
     setChatSubTab('conversas');
     setSearch('');
     setDebouncedSearch('');
     setConclusionFilter('todos');
-    if (isClosedHint) {
+    if (isTrashedHint) {
+      setActiveView('chat');
+      setListFilter('lixeira');
+    } else if (isClosedHint) {
       setActiveView('concluidos');
       setListFilter('ativos');
     } else {
@@ -391,20 +398,23 @@ export default function App() {
     }
     setMobileChatOpen(true);
     try {
-      const data = await chatApi.getConversation(conversationId, true);
+      const data = await chatApi.getConversation(conversationId, !isTrashedHint);
       setActiveConversation(data.conversation);
       setMessages(data.messages);
       if (data.counts) {
         setCounts(data.counts);
       }
-      if (data.conversation.status === 'concluido') {
+      if (data.conversation.is_trashed) {
+        setActiveView('chat');
+        setListFilter('lixeira');
+      } else if (data.conversation.status === 'concluido') {
         setActiveView('concluidos');
       } else {
         setActiveView('chat');
         setListFilter('ativos');
       }
     } catch {
-      await loadConversationDetail(conversationId, false, true);
+      await loadConversationDetail(conversationId, false, !isTrashedHint);
     }
   };
 
@@ -705,7 +715,9 @@ export default function App() {
                     ].join(' ')}
                   >
                     <i className="bi bi-clock-history text-xs" />
-                    <span>Histórico de Chats</span>
+                    <span>
+                      {isConcludedView ? 'Histórico de Concluídos' : 'Histórico de Atendimentos'}
+                    </span>
                     <span
                       className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-extrabold ${
                         chatSubTab === 'historico'
@@ -713,23 +725,31 @@ export default function App() {
                           : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'
                       }`}
                     >
-                      {counts.todos + counts.concluidos}
+                      {isConcludedView
+                        ? counts.concluidos +
+                          (access?.permissions.can_view_trash ? counts.lixeira : 0)
+                        : counts.todos}
                     </span>
                   </button>
                 </div>
 
                 {chatSubTab === 'historico' && (
                   <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 md:inline">
-                    Clique direto nos cards de indicadores, setores ou fases de conclusão para filtrar o histórico.
+                    {isConcludedView
+                      ? 'Histórico exclusivo de chats concluídos, arquivados e excluídos.'
+                      : 'Histórico exclusivo de atendimentos gerais em andamento (sem conversas concluídas).'}
                   </span>
                 )}
               </div>
 
               {chatSubTab === 'historico' ? (
                 <ChatHistoryPanel
+                  mode={isConcludedView ? 'concluidos' : 'ativos'}
                   access={access}
                   counts={counts}
-                  onOpenConversation={(id) => void handleOpenConversationById(id)}
+                  onOpenConversation={(id, isClosed, isTrashed) =>
+                    void handleOpenConversationById(id, isClosed, isTrashed)
+                  }
                 />
               ) : (
                 <div className="cartao-gio flex h-[calc(100dvh-110px)] w-full overflow-hidden rounded-none border-x-0 border-t-0 sm:h-[calc(100dvh-184px)] sm:min-h-[490px] sm:rounded-2xl sm:border lg:h-[calc(100dvh-194px)]">

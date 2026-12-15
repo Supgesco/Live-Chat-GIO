@@ -176,7 +176,8 @@ class ChatApiController extends Controller
     }
 
     /**
-     * Painel analítico do Histórico de Chats na aba de Atendimento,
+     * Painel analítico do Histórico de Chats nas abas de Atendimento Online (`mode=ativos`)
+     * e Chats Concluídos (`mode=concluidos`, incluindo arquivados e excluídos/lixeira para Admin),
      * respeitando rigorosamente o isolamento de empresa e setor do usuário autenticado.
      */
     public function chatHistoryAnalytics(Request $request): JsonResponse
@@ -186,17 +187,56 @@ class ChatApiController extends Controller
             return $this->unauthorizedResponse();
         }
 
-        $scoped = $ctx->applyConversationScope(
-            Conversation::withCount('messages')
-                ->with([
-                    'messages' => fn ($q) => $q->select('id', 'conversation_id', 'user_id')->orderByDesc('id'),
-                    'participants:id,conversation_id,user_id,last_read_message_id',
-                ])
-                ->latest('updated_at')
-        )->get();
+        $mode = mb_strtolower(trim((string) $request->query('mode', 'todos')));
+        if (!in_array($mode, ['ativos', 'concluidos', 'todos'], true)) {
+            $mode = 'todos';
+        }
+
+        $relations = [
+            'messages' => fn ($q) => $q->select('id', 'conversation_id', 'user_id')->orderByDesc('id'),
+            'participants:id,conversation_id,user_id,last_read_message_id',
+        ];
+
+        if ($mode === 'ativos') {
+            $scoped = $ctx->applyConversationScope(
+                Conversation::withCount('messages')
+                    ->with($relations)
+                    ->where(function ($q) {
+                        $q->whereNull('status')->orWhere('status', '!=', 'concluido');
+                    })
+                    ->latest('updated_at')
+            )->get();
+        } elseif ($mode === 'concluidos') {
+            $concluded = $ctx->applyConversationScope(
+                Conversation::withCount('messages')
+                    ->with($relations)
+                    ->where('status', 'concluido')
+                    ->latest('updated_at')
+            )->get();
+
+            $trashed = $ctx->canViewTrash()
+                ? Conversation::onlyTrashed()
+                    ->withCount('messages')
+                    ->with($relations)
+                    ->latest('deleted_at')
+                    ->get()
+                : collect();
+
+            $scoped = $concluded
+                ->concat($trashed)
+                ->sortByDesc(fn (Conversation $c) => ($c->deleted_at ?? $c->updated_at ?? $c->created_at)?->getTimestamp() ?? 0)
+                ->values();
+        } else {
+            $scoped = $ctx->applyConversationScope(
+                Conversation::withCount('messages')
+                    ->with($relations)
+                    ->latest('updated_at')
+            )->get();
+        }
 
         $total = $scoped->count();
         $concluidos = 0;
+        $excluidos = 0;
         $ativos = 0;
         $aguardando = 0;
         $naoLidas = 0;
@@ -204,11 +244,14 @@ class ChatApiController extends Controller
 
         $items = [];
         foreach ($scoped as $c) {
+            $isTrashed = $c->trashed();
             $isClosed = $c->status === 'concluido';
-            $awaiting = $this->isAwaitingReply($c);
-            $unread = $this->computeUnreadCount($c, $ctx);
+            $awaiting = !$isTrashed && $this->isAwaitingReply($c);
+            $unread = !$isTrashed ? $this->computeUnreadCount($c, $ctx) : 0;
 
-            if ($isClosed) {
+            if ($isTrashed) {
+                $excluidos++;
+            } elseif ($isClosed) {
                 $concluidos++;
             } else {
                 $ativos++;
@@ -237,10 +280,12 @@ class ChatApiController extends Controller
                     'current_sector' => (string) ($c->current_sector ?: 'subfisco'),
                     'status' => (string) ($c->status ?: 'triagem_subfisco'),
                     'conclusion_status' => $isClosed ? ($c->conclusion_status ?: 'concluido_sucesso') : null,
+                    'is_trashed' => $isTrashed,
+                    'deleted_at_formatted' => $c->deleted_at?->format('d/m/Y H:i'),
                     'awaiting_reply' => $awaiting,
                     'unread_count' => $unread,
                     'messages_count' => (int) ($c->messages_count ?? 0),
-                    'updated_at_formatted' => $c->updated_at?->format('d/m/Y H:i'),
+                    'updated_at_formatted' => ($c->deleted_at ?? $c->updated_at)?->format('d/m/Y H:i'),
                     'created_at_formatted' => $c->created_at?->format('d/m/Y H:i'),
                 ];
             }
@@ -260,37 +305,43 @@ class ChatApiController extends Controller
         $porSetor = [];
         foreach ($visibleSectors as $sKey => $sLabel) {
             $subset = $scoped->filter(fn (Conversation $c) => ($c->current_sector ?: 'subfisco') === $sKey);
-            $cCount = $subset->where('status', 'concluido')->count();
+            $trashedCount = $subset->filter(fn (Conversation $c) => $c->trashed())->count();
+            $cCount = $subset->filter(fn (Conversation $c) => !$c->trashed() && $c->status === 'concluido')->count();
             $porSetor[] = [
                 'setor' => $sKey,
                 'label' => $sLabel,
                 'total' => $subset->count(),
-                'ativos' => $subset->count() - $cCount,
+                'ativos' => $subset->count() - $cCount - $trashedCount,
                 'concluidos' => $cCount,
+                'excluidos' => $trashedCount,
             ];
         }
 
-        $concluidasList = $scoped->where('status', 'concluido');
         $porConclusao = [];
-        foreach (self::CONCLUSION_STATUSES as $cKey => $meta) {
-            $cnt = $concluidasList->filter(function (Conversation $c) use ($cKey): bool {
-                $val = $c->conclusion_status ?: 'concluido_sucesso';
-                return $val === $cKey;
-            })->count();
-            $porConclusao[] = [
-                'key' => $cKey,
-                'label' => $meta['label'],
-                'total' => $cnt,
-            ];
+        if ($mode !== 'ativos') {
+            $concluidasList = $scoped->filter(fn (Conversation $c) => !$c->trashed() && $c->status === 'concluido');
+            foreach (self::CONCLUSION_STATUSES as $cKey => $meta) {
+                $cnt = $concluidasList->filter(function (Conversation $c) use ($cKey): bool {
+                    $val = $c->conclusion_status ?: 'concluido_sucesso';
+                    return $val === $cKey;
+                })->count();
+                $porConclusao[] = [
+                    'key' => $cKey,
+                    'label' => $meta['label'],
+                    'total' => $cnt,
+                ];
+            }
         }
 
         return response()->json([
+            'mode' => $mode,
             'kpis' => [
                 'total' => $total,
                 'ativos' => $ativos,
                 'aguardando' => $aguardando,
                 'nao_lidas' => $naoLidas,
                 'concluidos' => $concluidos,
+                'excluidos' => $excluidos,
                 'empresas_distintas' => count($empresasSet),
             ],
             'por_setor' => $porSetor,

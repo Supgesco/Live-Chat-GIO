@@ -310,6 +310,8 @@ export interface GioCompaniesDashboard {
   };
 }
 
+export type ChatHistoryMode = 'ativos' | 'concluidos';
+
 export interface ChatHistoryItem {
   id: number;
   protocol: string | null;
@@ -321,6 +323,8 @@ export interface ChatHistoryItem {
   current_sector: SectorKey;
   status: string;
   conclusion_status: ConclusionStatusKey | null;
+  is_trashed?: boolean;
+  deleted_at_formatted?: string | null;
   awaiting_reply: boolean;
   unread_count: number;
   messages_count: number;
@@ -329,12 +333,14 @@ export interface ChatHistoryItem {
 }
 
 export interface ChatHistoryAnalytics {
+  mode?: ChatHistoryMode | 'todos';
   kpis: {
     total: number;
     ativos: number;
     aguardando: number;
     nao_lidas: number;
     concluidos: number;
+    excluidos?: number;
     empresas_distintas: number;
   };
   por_setor: Array<{
@@ -343,6 +349,7 @@ export interface ChatHistoryAnalytics {
     total: number;
     ativos: number;
     concluidos: number;
+    excluidos?: number;
   }>;
   por_conclusao: Array<{
     key: ConclusionStatusKey;

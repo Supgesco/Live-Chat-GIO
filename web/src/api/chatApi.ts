@@ -260,9 +260,12 @@ export const chatApi = {
     return data;
   },
 
-  async getChatHistoryAnalytics(): Promise<import('@/types').ChatHistoryAnalytics> {
+  async getChatHistoryAnalytics(
+    mode: import('@/types').ChatHistoryMode = 'ativos'
+  ): Promise<import('@/types').ChatHistoryAnalytics> {
     const { data } = await http.get<import('@/types').ChatHistoryAnalytics>(
-      '/chat/history-analytics'
+      '/chat/history-analytics',
+      { params: { mode } }
     );
     return data;
   },
