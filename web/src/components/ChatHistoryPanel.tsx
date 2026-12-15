@@ -258,21 +258,21 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                   : `${kpis?.empresas_distintas ?? 0} empresa(s) no histórico`}
               </span>
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+            <div className="mt-2.5 flex min-h-[28px] items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
               {!hasAnyFilter ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                  <i className="bi bi-check-circle-fill text-[9px]" />
-                  Todos visíveis
+                <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-check-circle-fill shrink-0 text-[9px]" />
+                  <span className="truncate">Todos visíveis</span>
                 </span>
               ) : sectorFilter !== 'todos' ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
-                  <i className="bi bi-funnel-fill text-[9px]" />
-                  {getSectorStyle(sectorFilter).sigla}
+                <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#005a92]/10 px-2 py-0.5 text-[10px] font-bold text-[#005a92] dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">{getSectorStyle(sectorFilter).sigla}</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
-                  <i className="bi bi-sliders2 text-[9.5px]" />
-                  Filtrar por setor
+                <span className="inline-flex items-center gap-1 whitespace-nowrap py-0.5 text-[10px] font-semibold text-slate-400 group-hover:text-[#005a92] dark:group-hover:text-sky-300">
+                  <i className="bi bi-sliders2 shrink-0 text-[9.5px]" />
+                  <span>Filtrar por setor</span>
                 </span>
               )}
               <i
@@ -383,20 +383,22 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 {aguardando} aguardando · {naoLidas} não lida{naoLidas === 1 ? '' : 's'}
               </span>
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+            <div className="mt-2.5 flex min-h-[28px] items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
               {isAndamentoActive ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
-                  <i className="bi bi-funnel-fill text-[9px]" />
-                  {statusFilter === 'aguardando'
-                    ? 'Aguardando'
-                    : statusFilter === 'nao_lidas'
-                      ? 'Não lidas'
-                      : 'Em andamento'}
+                <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">
+                    {statusFilter === 'aguardando'
+                      ? 'Aguardando'
+                      : statusFilter === 'nao_lidas'
+                        ? 'Não lidas'
+                        : 'Em andamento'}
+                  </span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
-                  <i className="bi bi-funnel text-[9px]" />
-                  Filtrar ativos
+                <span className="inline-flex items-center gap-1 whitespace-nowrap py-0.5 text-[10px] font-semibold text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-300">
+                  <i className="bi bi-funnel shrink-0 text-[9px]" />
+                  <span>Filtrar ativos</span>
                 </span>
               )}
               <i
@@ -502,23 +504,23 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                 {pct(concluidos, totalChats)}% encerrados no histórico
               </span>
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+            <div className="mt-2.5 flex min-h-[28px] items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
               {conclusionFilter !== 'todos' ? (
-                <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <span className="inline-flex min-w-0 max-w-[calc(100%-22px)] items-center gap-1 overflow-hidden whitespace-nowrap rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                   <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
                   <span className="truncate">
                     {getConclusionStatusStyle(conclusionFilter).shortLabel}
                   </span>
                 </span>
               ) : statusFilter === 'concluidos' ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                  <i className="bi bi-funnel-fill text-[9px]" />
-                  Concluídos
+                <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                  <span className="truncate">Concluídos</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
-                  <i className="bi bi-funnel text-[9px]" />
-                  Filtrar concluídos
+                <span className="inline-flex items-center gap-1 whitespace-nowrap py-0.5 text-[10px] font-semibold text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-300">
+                  <i className="bi bi-funnel shrink-0 text-[9px]" />
+                  <span>Filtrar concluídos</span>
                 </span>
               )}
               <i
@@ -625,16 +627,16 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                   Preservados para auditoria e restauração
                 </span>
               </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
+              <div className="mt-2.5 flex min-h-[28px] items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-gray-800">
                 {statusFilter === 'excluidos' ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
-                    <i className="bi bi-funnel-fill text-[9px]" />
-                    Lixeira
+                  <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
+                    <i className="bi bi-funnel-fill shrink-0 text-[9px]" />
+                    <span className="truncate">Lixeira</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 group-hover:text-rose-600 dark:group-hover:text-rose-300">
-                    <i className="bi bi-funnel text-[9px]" />
-                    Filtrar lixeira
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap py-0.5 text-[10px] font-semibold text-slate-400 group-hover:text-rose-600 dark:group-hover:text-rose-300">
+                    <i className="bi bi-funnel shrink-0 text-[9px]" />
+                    <span>Filtrar lixeira</span>
                   </span>
                 )}
                 <i
@@ -762,27 +764,31 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
-                <div className="mb-2.5 flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <div className="mb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="min-w-0 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
                       Resumo por Fase de Conclusão
                     </h3>
-                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                      Clique em uma fase para filtrar os atendimentos concluídos
-                    </p>
-                  </div>
-                  {conclusionFilter !== 'todos' && (
                     <button
                       type="button"
                       onClick={() => setConclusionFilter('todos')}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700 transition hover:bg-slate-300 dark:bg-gray-700 dark:text-slate-200 dark:hover:bg-gray-600 cursor-pointer"
+                      tabIndex={conclusionFilter !== 'todos' ? 0 : -1}
+                      aria-hidden={conclusionFilter === 'todos'}
+                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700 transition-opacity duration-150 hover:bg-slate-300 dark:bg-gray-700 dark:text-slate-200 dark:hover:bg-gray-600 ${
+                        conclusionFilter !== 'todos'
+                          ? 'opacity-100 cursor-pointer'
+                          : 'pointer-events-none select-none opacity-0'
+                      }`}
                     >
                       <span>Limpar</span>
                       <i className="bi bi-x text-xs leading-none" />
                     </button>
-                  )}
+                  </div>
+                  <p className="mt-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">
+                    Clique em uma fase para filtrar os concluídos
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   {(data?.por_conclusao ?? []).map((c) => {
                     const cs = getConclusionStatusStyle(c.key);
                     const isSelected = conclusionFilter === c.key;
@@ -798,20 +804,21 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                             ? `Remover filtro "${cs.label}"`
                             : `Filtrar por "${cs.label}" (${c.total})`
                         }
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${cs.badgeClass} ${
+                        className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition-[opacity,box-shadow,filter] duration-150 cursor-pointer ${cs.badgeClass} ${
                           isSelected
-                            ? 'ring-2 ring-[#005a92] ring-offset-1 shadow-xs dark:ring-sky-400 dark:ring-offset-gray-900'
+                            ? 'ring-2 ring-inset ring-current/45 shadow-xs'
                             : isDimmed
-                              ? 'opacity-60 hover:opacity-100'
-                              : 'hover:shadow-xs hover:brightness-95 dark:hover:brightness-110'
+                              ? 'opacity-55 hover:opacity-100'
+                              : 'hover:brightness-95 dark:hover:brightness-110'
                         }`}
                       >
-                        <i className={`bi ${cs.icon}`} />
-                        <span>{cs.shortLabel}:</span>
-                        <span className="font-mono">{c.total}</span>
-                        {isSelected && (
-                          <i className="bi bi-funnel-fill ml-0.5 text-[9px] opacity-85" />
-                        )}
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <i className={`bi ${cs.icon} shrink-0 text-xs`} aria-hidden="true" />
+                          <span className="truncate">{cs.shortLabel}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-black/5 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums dark:bg-white/10">
+                          {c.total}
+                        </span>
                       </button>
                     );
                   })}
@@ -869,7 +876,7 @@ export const ChatHistoryPanel: React.FC<ChatHistoryPanelProps> = ({
                       key={chip.key}
                       type="button"
                       onClick={chip.onRemove}
-                      className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#005a92] transition hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#005a92] transition hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 cursor-pointer"
                     >
                       <span>{chip.label}</span>
                       <i className="bi bi-x text-xs" />
