@@ -1751,4 +1751,59 @@ class ChatOnlineFlowTest extends TestCase
             $this->assertSame(75, $item['gio_empresa_id']);
         }
     }
+
+    public function test_empresa_de_teste_configurada_em_homologacao_conclui_primeiro_acesso_com_codigo_e_isolamento(): void
+    {
+        Mail::fake();
+
+        config()->set('services.gio.test_company', [
+            'enabled' => true,
+            'id' => 990001,
+            'cnpj' => '11111111000111',
+            'email' => 'homolog.teste@empresa.test',
+            'name' => 'EMPRESA TESTE HOMOLOGACAO LTDA',
+        ]);
+
+        // 1. E-mail diferente do autorizado para o CNPJ de teste é rejeitado (422)
+        $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '11.111.111/0001-11',
+            'email' => 'outro@empresa.test',
+        ])->assertStatus(422);
+        Mail::assertNothingSent();
+
+        // 2. CNPJ e e-mail de teste autorizados recebem código de 6 dígitos de giosuporte@obras.rj.gov.br
+        $reqRes = $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '11.111.111/0001-11',
+            'email' => 'homolog.teste@empresa.test',
+        ]);
+        $reqRes->assertStatus(200)
+            ->assertJsonPath('sent', true)
+            ->assertJsonPath('sender', 'giosuporte@obras.rj.gov.br')
+            ->assertJsonPath('empresa.id_empresa', 990001);
+
+        $sentToken = '';
+        Mail::assertSent(CompanyFirstAccessTokenMail::class, function (CompanyFirstAccessTokenMail $mail) use (&$sentToken) {
+            $sentToken = $mail->token;
+            return $mail->hasTo('homolog.teste@empresa.test');
+        });
+
+        // 3. Conclui primeiro acesso com o código e cria sessão isolada
+        $complete = $this->postJson('/api/v1/auth/company/first-access/complete', [
+            'cnpj' => '11.111.111/0001-11',
+            'email' => 'homolog.teste@empresa.test',
+            'token' => $sentToken,
+            'password' => 'teste123',
+            'password_confirmation' => 'teste123',
+        ]);
+        $complete->assertStatus(201)
+            ->assertJsonPath('empresa.id_empresa', 990001);
+
+        $token = (string) $complete->json('token');
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/v1/chat/bootstrap')
+            ->assertStatus(200)
+            ->assertJsonPath('access.profile', 'empresa')
+            ->assertJsonPath('access.empresa.id_empresa', 990001)
+            ->assertJsonCount(0, 'conversations');
+    }
 }

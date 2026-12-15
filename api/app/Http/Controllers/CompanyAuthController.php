@@ -127,18 +127,30 @@ class CompanyAuthController extends Controller
             ], 422);
         }
 
-        $dbStatus = $this->gioService->checkDatabaseStatus();
-        if (!$dbStatus['connected']) {
+        $testCompanyMatch = $this->matchConfiguredTestCompany($cnpjDigits, $email);
+        if ($testCompanyMatch === 'email_mismatch') {
             return response()->json([
-                'message' => 'Base de empresas do GIO temporariamente indisponível para validar o CNPJ. Tente novamente em instantes.',
-            ], 503);
+                'message' => 'E-mail não autorizado para o CNPJ de teste configurado neste ambiente.',
+            ], 422);
         }
 
-        $gioCompany = $this->gioService->findCompanyByCnpj($cnpjDigits);
-        if ($gioCompany === null) {
-            return response()->json([
-                'message' => 'CNPJ não localizado no cadastro oficial de empresas da SEIOP. Solicite o credenciamento junto à SUBFISCO.',
-            ], 422);
+        $gioCompany = null;
+        if (is_array($testCompanyMatch)) {
+            $gioCompany = $testCompanyMatch;
+        } else {
+            $dbStatus = $this->gioService->checkDatabaseStatus();
+            if (!$dbStatus['connected']) {
+                return response()->json([
+                    'message' => 'Base de empresas do GIO temporariamente indisponível para validar o CNPJ. Tente novamente em instantes.',
+                ], 503);
+            }
+
+            $gioCompany = $this->gioService->findCompanyByCnpj($cnpjDigits);
+            if ($gioCompany === null) {
+                return response()->json([
+                    'message' => 'CNPJ não localizado no cadastro oficial de empresas da SEIOP. Solicite o credenciamento junto à SUBFISCO.',
+                ], 422);
+            }
         }
 
         if (CompanyAccount::where('gio_empresa_id', $gioCompany['id_empresa'])->exists()) {
@@ -369,6 +381,40 @@ class CompanyAuthController extends Controller
         return response()->json([
             'logged_out' => true,
         ]);
+    }
+
+    /**
+     * Resolve empresa de teste configurada no `.env` (exclusivamente fora de produção),
+     * permitindo validar o fluxo completo de primeiro acesso sem gravar nada em `db_sgo_homo`.
+     *
+     * @return array{id_empresa: int, nome_empresa: string, cnpj: string, cnpj_digits: string}|'email_mismatch'|null
+     */
+    protected function matchConfiguredTestCompany(string $cnpjDigits, string $email): array|string|null
+    {
+        if (app()->isProduction() || !config('services.gio.test_company.enabled', false)) {
+            return null;
+        }
+
+        $cfgCnpj = preg_replace('/\D+/', '', (string) config('services.gio.test_company.cnpj', '')) ?? '';
+        if (strlen($cfgCnpj) !== 14 || $cnpjDigits !== $cfgCnpj) {
+            return null;
+        }
+
+        $cfgEmail = mb_strtolower(trim((string) config('services.gio.test_company.email', '')));
+        if ($cfgEmail !== '' && $email !== $cfgEmail) {
+            return 'email_mismatch';
+        }
+
+        $cfgId = (int) config('services.gio.test_company.id', 990001);
+        $cfgName = trim((string) config('services.gio.test_company.name', 'EMPRESA TESTE HOMOLOGACAO LTDA'))
+            ?: 'EMPRESA TESTE HOMOLOGACAO LTDA';
+
+        return [
+            'id_empresa' => $cfgId > 0 ? $cfgId : 990001,
+            'nome_empresa' => $cfgName,
+            'cnpj' => GioIntegrationService::formatCnpj($cfgCnpj),
+            'cnpj_digits' => $cfgCnpj,
+        ];
     }
 
     /**
