@@ -594,6 +594,10 @@ class GioIntegrationService
                     'valor_desc' => ($b['valor_estimado_total'] <=> $a['valor_estimado_total'])
                         ?: ($b['total_obras'] <=> $a['total_obras'])
                         ?: $cmpName,
+                    'valor_asc' => (($a['valor_estimado_total'] <= 0 ? 1 : 0) <=> ($b['valor_estimado_total'] <= 0 ? 1 : 0))
+                        ?: ($a['valor_estimado_total'] <=> $b['valor_estimado_total'])
+                        ?: ($a['total_obras'] <=> $b['total_obras'])
+                        ?: $cmpName,
                     default => $cmpName,
                 };
             })->values();
@@ -925,7 +929,8 @@ class GioIntegrationService
                     'm.cidade as municipio',
                     'f.fase_processo as fase',
                 ])
-                ->orderByDesc('p.id_obra')
+                ->orderByRaw("LOWER(TRIM(COALESCE(NULLIF(p.nome, ''), p.objeto, ''))) ASC")
+                ->orderBy('p.id_obra')
                 ->limit(50)
                 ->get();
 
@@ -1034,7 +1039,9 @@ class GioIntegrationService
                     'm.cidade as municipio',
                     'f.fase_processo as fase',
                 ])
-                ->orderByDesc('p.id_obra')
+                ->orderByRaw("LOWER(TRIM(COALESCE(e.nome_empresa, ''))) ASC")
+                ->orderByRaw("LOWER(TRIM(COALESCE(NULLIF(p.nome, ''), p.objeto, ''))) ASC")
+                ->orderBy('p.id_obra')
                 ->offset(($page - 1) * $perPage)
                 ->limit($perPage)
                 ->get();

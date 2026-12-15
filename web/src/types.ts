@@ -241,7 +241,7 @@ export interface GioCompanyFilters {
   com_chat?: 'todos' | 'com' | 'ativos' | 'concluidos' | 'sem';
   setor_chat?: 'todos' | SectorKey;
   conclusao_chat?: 'todos' | ConclusionStatusKey;
-  ordenar?: 'obras_desc' | 'contratos_desc' | 'chats_desc' | 'valor_desc' | 'nome_asc';
+  ordenar?: 'obras_desc' | 'contratos_desc' | 'chats_desc' | 'valor_desc' | 'valor_asc' | 'nome_asc';
 }
 
 export interface GioCompaniesDashboard {

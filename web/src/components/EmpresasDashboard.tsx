@@ -325,7 +325,8 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                     label: 'Mais contratos',
                     icon: 'bi-file-earmark-check',
                   },
-                  { value: 'valor_desc', label: 'Maior valor estimado', icon: 'bi-cash-stack' },
+                  { value: 'valor_desc', label: 'Maior valor estimado', icon: 'bi-sort-numeric-down-alt' },
+                  { value: 'valor_asc', label: 'Menor valor estimado', icon: 'bi-sort-numeric-down' },
                 ] as const
               ).map((opt) => {
                 const active = (filters.ordenar ?? 'nome_asc') === opt.value;
@@ -1179,38 +1180,68 @@ export const EmpresasDashboard: React.FC<EmpresasDashboardProps> = ({
                     Cobertura da Carteira Contratual
                   </h3>
 
-                  <button
-                    type="button"
-                    aria-pressed={isValorHighlightActive}
-                    onClick={() => {
-                      if (isValorHighlightActive) {
-                        onPatchFilters({ ordenar: 'nome_asc', com_obras: 'todos' });
-                      } else {
-                        onPatchFilters({ com_obras: 'com', ordenar: 'valor_desc' });
-                      }
-                    }}
-                    title="Clique para filtrar empresas com obras e ordenar pelo maior valor estimado"
-                    className={`block w-full rounded-xl bg-gradient-to-br from-[#005a92] to-[#083b66] p-4 text-left text-white shadow-sm transition hover:brightness-110 cursor-pointer ${
-                      isValorHighlightActive
+                  <div
+                    className={`rounded-xl bg-gradient-to-br from-[#005a92] to-[#083b66] p-4 text-left text-white shadow-sm transition ${
+                      isValorHighlightActive || filters.ordenar === 'valor_asc'
                         ? 'ring-2 ring-sky-300 ring-offset-2 dark:ring-offset-gray-900'
                         : ''
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-sky-200">
                         Valor Estimado em Obras Contratadas
                       </span>
-                      <span className="rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold text-white">
-                        {isValorHighlightActive ? 'Maior valor ✓' : 'Ordenar por valor'}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={isValorHighlightActive}
+                          onClick={() => {
+                            if (isValorHighlightActive) {
+                              onPatchFilters({ ordenar: 'nome_asc', com_obras: 'todos' });
+                            } else {
+                              onPatchFilters({ com_obras: 'com', ordenar: 'valor_desc' });
+                            }
+                          }}
+                          title="Ordenar do maior para o menor valor estimado"
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+                            isValorHighlightActive
+                              ? 'bg-white text-[#083b66] shadow-2xs'
+                              : 'bg-white/15 text-white hover:bg-white/25'
+                          }`}
+                        >
+                          <i className="bi bi-arrow-down-short text-xs leading-none" />
+                          <span>Maior valor</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={filters.ordenar === 'valor_asc'}
+                          onClick={() => {
+                            if (filters.ordenar === 'valor_asc') {
+                              onPatchFilters({ ordenar: 'nome_asc', com_obras: 'todos' });
+                            } else {
+                              onPatchFilters({ com_obras: 'com', ordenar: 'valor_asc' });
+                            }
+                          }}
+                          title="Ordenar do menor para o maior valor estimado"
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[9.5px] font-bold transition cursor-pointer ${
+                            filters.ordenar === 'valor_asc'
+                              ? 'bg-white text-[#083b66] shadow-2xs'
+                              : 'bg-white/15 text-white hover:bg-white/25'
+                          }`}
+                        >
+                          <i className="bi bi-arrow-up-short text-xs leading-none" />
+                          <span>Menor valor</span>
+                        </button>
+                      </div>
                     </div>
                     <p className="mt-1 text-2xl font-extrabold tabular-nums">
                       {formatCompactBrl(kpis?.valor_estimado_total ?? 0)}
                     </p>
                     <p className="mt-1 text-[11px] text-sky-100/85">
-                      Clique para filtrar e ordenar o diretório do maior para o menor volume contratado.
+                      Escolha <strong>Maior valor</strong> ou <strong>Menor valor</strong> para
+                      ordenar o diretório pelo volume contratado.
                     </p>
-                  </button>
+                  </div>
 
                   {[
                     {
