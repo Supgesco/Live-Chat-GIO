@@ -283,75 +283,197 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         </div>
       )}
 
-      {/* Bandeirinhas elaboradas de Carnaval no topo da barra (pattern sem distorção/recorte, atrás das letras z-[5] < z-10) */}
+      {/* Decoração de topo de Carnaval estilo colares de contas douradas, plumas e máscara veneziana (atrás das letras z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'carnaval' && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg className="h-full w-full opacity-82" aria-hidden="true">
+          <svg className="h-full w-full opacity-90" aria-hidden="true">
             <defs>
-              <pattern id="gio-carnaval-top" width="240" height="56" patternUnits="userSpaceOnUse">
-                {/* Cordão dourado em arcos suaves */}
+              <radialGradient id="gio-carn-gold-bead" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stopColor="#fef9c3" />
+                <stop offset="45%" stopColor="#fbbf24" />
+                <stop offset="100%" stopColor="#b45309" />
+              </radialGradient>
+              <linearGradient id="gio-carn-mask-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#7e22ce" />
+                <stop offset="55%" stopColor="#4c1d95" />
+                <stop offset="100%" stopColor="#86198f" />
+              </linearGradient>
+              <linearGradient id="gio-carn-gold-trim" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#fde047" />
+                <stop offset="50%" stopColor="#f59e0b" />
+                <stop offset="100%" stopColor="#fef08a" />
+              </linearGradient>
+              <radialGradient id="gio-carn-gem-pink" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stopColor="#f9a8d4" />
+                <stop offset="55%" stopColor="#ec4899" />
+                <stop offset="100%" stopColor="#9d174d" />
+              </radialGradient>
+              <radialGradient id="gio-carn-gem-cyan" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stopColor="#bae6fd" />
+                <stop offset="55%" stopColor="#0ea5e9" />
+                <stop offset="100%" stopColor="#0369a1" />
+              </radialGradient>
+
+              <pattern id="gio-carnaval-top" width="320" height="58" patternUnits="userSpaceOnUse">
+                {/* Círculos bokeh translúcidos suaves */}
+                <circle cx="42" cy="36" r="15" fill="#d946ef" fillOpacity="0.14" />
+                <circle cx="272" cy="24" r="13" fill="#8b5cf6" fillOpacity="0.16" />
+                <circle cx="160" cy="40" r="18" fill="#ec4899" fillOpacity="0.12" />
+
+                {/* Fio de colar de contas douradas — Arco esquerdo (x: 0..120) */}
                 <path
-                  d="M0 3 Q 60 9, 120 3 T 240 3"
+                  d="M0 4 Q 60 36, 120 4"
                   fill="none"
                   stroke="#fde047"
-                  strokeWidth="1.6"
-                  strokeOpacity="0.9"
+                  strokeWidth="1"
+                  strokeOpacity="0.55"
                 />
-
                 {[
-                  { x: 0, fill: '#a855f7', trim: '#fde047', gem: '#38bdf8', swallow: true },
-                  { x: 40, fill: '#ec4899', trim: '#fef08a', gem: '#facc15', swallow: false },
-                  { x: 80, fill: '#f59e0b', trim: '#ffffff', gem: '#ec4899', swallow: true },
-                  { x: 120, fill: '#10b981', trim: '#fde047', gem: '#ffffff', swallow: false },
-                  { x: 160, fill: '#0ea5e9', trim: '#fde047', gem: '#f472b6', swallow: true },
-                  { x: 200, fill: '#f43f5e', trim: '#fef08a', gem: '#34d399', swallow: false },
-                ].map((f, idx) => (
-                  <g key={`cflag-${idx}`}>
-                    {f.swallow ? (
-                      <>
-                        <polygon
-                          points={`${f.x + 3},5 ${f.x + 37},5 ${f.x + 34},29 ${f.x + 20},23 ${f.x + 6},29`}
-                          fill={f.fill}
-                          fillOpacity="0.84"
-                          stroke={f.trim}
-                          strokeWidth="1.1"
-                        />
-                        <polygon
-                          points={`${f.x + 20},10 ${f.x + 24},15 ${f.x + 20},20 ${f.x + 16},15`}
-                          fill={f.gem}
-                          fillOpacity="0.92"
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <polygon
-                          points={`${f.x + 4},5 ${f.x + 36},5 ${f.x + 20},30`}
-                          fill={f.fill}
-                          fillOpacity="0.84"
-                          stroke={f.trim}
-                          strokeWidth="1.1"
-                        />
-                        <line
-                          x1={f.x + 9}
-                          y1={11}
-                          x2={f.x + 31}
-                          y2={11}
-                          stroke={f.trim}
-                          strokeWidth="1.2"
-                          strokeOpacity="0.8"
-                        />
-                        <circle cx={f.x + 20} cy={18} r="2.3" fill={f.gem} />
-                        <circle cx={f.x + 20} cy={32.5} r="2.1" fill="#fde047" />
-                      </>
-                    )}
-                  </g>
+                  { x: 6, y: 7 },
+                  { x: 16, y: 12 },
+                  { x: 26, y: 16 },
+                  { x: 37, y: 19 },
+                  { x: 48, y: 20.5 },
+                  { x: 60, y: 21 },
+                  { x: 72, y: 20.5 },
+                  { x: 83, y: 19 },
+                  { x: 94, y: 16 },
+                  { x: 104, y: 12 },
+                  { x: 114, y: 7 },
+                ].map((b, i) => (
+                  <circle key={`bl-${i}`} cx={b.x} cy={b.y} r="3.1" fill="url(#gio-carn-gold-bead)" />
                 ))}
+
+                {/* Segundo arco fino de contas douradas mais alto */}
+                <path
+                  d="M0 16 Q 58 46, 118 10"
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="0.9"
+                  strokeOpacity="0.45"
+                />
+                {[
+                  { x: 14, y: 22 },
+                  { x: 30, y: 28 },
+                  { x: 46, y: 31.5 },
+                  { x: 62, y: 31.5 },
+                  { x: 78, y: 28.5 },
+                  { x: 94, y: 23 },
+                  { x: 108, y: 16 },
+                ].map((b, i) => (
+                  <circle key={`bl2-${i}`} cx={b.x} cy={b.y} r="2.3" fill="url(#gio-carn-gold-bead)" />
+                ))}
+
+                {/* Fio de colar de contas douradas — Arco direito (x: 200..320) */}
+                <path
+                  d="M200 4 Q 260 36, 320 4"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="1"
+                  strokeOpacity="0.55"
+                />
+                {[
+                  { x: 206, y: 7 },
+                  { x: 216, y: 12 },
+                  { x: 226, y: 16 },
+                  { x: 237, y: 19 },
+                  { x: 248, y: 20.5 },
+                  { x: 260, y: 21 },
+                  { x: 272, y: 20.5 },
+                  { x: 283, y: 19 },
+                  { x: 294, y: 16 },
+                  { x: 304, y: 12 },
+                  { x: 314, y: 7 },
+                ].map((b, i) => (
+                  <circle key={`br-${i}`} cx={b.x} cy={b.y} r="3.1" fill="url(#gio-carn-gold-bead)" />
+                ))}
+
+                {/* Plumas luxuosas atrás da máscara central (turquesa, dourado e magenta) */}
+                <g transform="translate(160, 34)">
+                  {/* Pluma esquerda turquesa */}
+                  <path
+                    d="M-3 -6 C-14 -14, -22 -24, -26 -30 C-15 -26, -8 -18, -1 -7 Z"
+                    fill="#0ea5e9"
+                    fillOpacity="0.88"
+                  />
+                  <path
+                    d="M-4 -7 C-12 -15, -18 -22, -23 -27"
+                    fill="none"
+                    stroke="#7dd3fc"
+                    strokeWidth="0.9"
+                  />
+                  {/* Pluma central dourada */}
+                  <path
+                    d="M0 -8 C-6 -18, -4 -28, 1 -32 C7 -26, 6 -16, 2 -8 Z"
+                    fill="#fbbf24"
+                    fillOpacity="0.92"
+                  />
+                  <path
+                    d="M1 -8 C0 -17, 0 -24, 1 -30"
+                    fill="none"
+                    stroke="#fef9c3"
+                    strokeWidth="0.9"
+                  />
+                  {/* Pluma direita magenta */}
+                  <path
+                    d="M3 -6 C14 -14, 22 -24, 26 -29 C16 -24, 9 -16, 2 -7 Z"
+                    fill="#ec4899"
+                    fillOpacity="0.9"
+                  />
+                  <path
+                    d="M4 -7 C12 -14, 18 -21, 23 -26"
+                    fill="none"
+                    stroke="#f9a8d4"
+                    strokeWidth="0.9"
+                  />
+
+                  {/* Máscara veneziana roxa com contorno dourado (completa, y: -12..18 => 22..52 < 58) */}
+                  <path
+                    d="M-34 -4 C-26 -14, -10 -12, -3 -6 C-1 -4, 1 -4, 3 -6 C10 -12, 26 -14, 34 -4 C36 0, 32 10, 23 14 C14 17, 6 14, 3 9 C1 7, -1 7, -3 9 C-6 14, -14 17, -23 14 C-32 10, -36 0, -34 -4 Z"
+                    fill="url(#gio-carn-mask-grad)"
+                    stroke="url(#gio-carn-gold-trim)"
+                    strokeWidth="1.9"
+                  />
+
+                  {/* Recortes dos olhos com borda dourada */}
+                  <ellipse cx="-14" cy="2" rx="8.5" ry="4.5" fill="#0c1c36" fillOpacity="0.72" stroke="#fde047" strokeWidth="1.2" />
+                  <ellipse cx="14" cy="2" rx="8.5" ry="4.5" fill="#0c1c36" fillOpacity="0.72" stroke="#fde047" strokeWidth="1.2" />
+
+                  {/* Pedrinhas turquesa laterais com aro dourado */}
+                  <circle cx="-24" cy="-3.5" r="2.2" fill="url(#gio-carn-gem-cyan)" stroke="#fde047" strokeWidth="0.8" />
+                  <circle cx="-18" cy="-6" r="1.9" fill="url(#gio-carn-gem-cyan)" stroke="#fde047" strokeWidth="0.8" />
+                  <circle cx="18" cy="-6" r="1.9" fill="url(#gio-carn-gem-cyan)" stroke="#fde047" strokeWidth="0.8" />
+                  <circle cx="24" cy="-3.5" r="2.2" fill="url(#gio-carn-gem-cyan)" stroke="#fde047" strokeWidth="0.8" />
+
+                  {/* Gema oval magenta central com moldura dourada */}
+                  <ellipse cx="0" cy="-6" rx="4.2" ry="5.5" fill="url(#gio-carn-gem-pink)" stroke="#fde047" strokeWidth="1.3" />
+                  <circle cx="-1.2" cy="-7.8" r="1.1" fill="#ffffff" fillOpacity="0.8" />
+
+                  {/* Pontinho de brilho estrela (sparkle) na borda da máscara */}
+                  <polygon
+                    points="26,-9 27,-6 30,-5 27,-4 26,-1 25,-4 22,-5 25,-6"
+                    fill="#ffffff"
+                    fillOpacity="0.92"
+                  />
+                </g>
+
+                {/* Estrelinhas de brilho sutis ao lado dos colares */}
+                <polygon
+                  points="86,10 87,12.5 89.5,13.5 87,14.5 86,17 85,14.5 82.5,13.5 85,12.5"
+                  fill="#fef08a"
+                  fillOpacity="0.9"
+                />
+                <polygon
+                  points="234,11 235,13.5 237.5,14.5 235,15.5 234,18 233,15.5 230.5,14.5 233,13.5"
+                  fill="#ffffff"
+                  fillOpacity="0.88"
+                />
               </pattern>
             </defs>
-            <rect width="100%" height="56" fill="url(#gio-carnaval-top)" />
+            <rect width="100%" height="58" fill="url(#gio-carnaval-top)" />
           </svg>
         </div>
       )}
