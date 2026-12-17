@@ -19,6 +19,7 @@ Thumbs.db
 /api/auth.json
 /api/public/storage
 /api/storage/*.key
+/api/storage/certs
 /api/storage/pail
 /api/vendor
 /api/_ide_helper.php
