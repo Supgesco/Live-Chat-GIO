@@ -265,8 +265,27 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
               </radialGradient>
 
               <pattern id="gio-anonovo-top" width="300" height="58" patternUnits="userSpaceOnUse">
-                {/* Bola branco/dourado zigue-zague com lacinho dourado (x=38, completa até y=46 < 58) */}
-                <line x1="38" y1="0" x2="38" y2="21" stroke="url(#gio-ny-gold)" strokeWidth="1.8" />
+                {/* Corda / cordão dourado ondulado no topo (mesmo padrão de Natal, Páscoa e Independência) */}
+                <path
+                  d="M0 5 Q 75 14, 150 5 T 300 5"
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeOpacity="0.92"
+                />
+                <path
+                  d="M0 5 Q 75 14, 150 5 T 300 5"
+                  fill="none"
+                  stroke="#fef9c3"
+                  strokeWidth="1"
+                  strokeDasharray="5 5"
+                  strokeLinecap="round"
+                  strokeOpacity="0.85"
+                />
+
+                {/* Bola branco/dourado zigue-zague com lacinho dourado pendurada na corda (x=38) */}
+                <line x1="38" y1="8.5" x2="38" y2="21" stroke="url(#gio-ny-gold)" strokeWidth="1.6" />
                 <polygon points="38,21 32,17.5 32,24.5" fill="url(#gio-ny-gold)" />
                 <polygon points="38,21 44,17.5 44,24.5" fill="url(#gio-ny-gold)" />
                 <circle cx="38" cy="21" r="1.8" fill="#fef9c3" />
@@ -290,7 +309,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
 
                 {/* Mini serpentina dourada enrolada 1 */}
                 <path
-                  d="M84 8 C90 13, 78 19, 85 25 C90 29, 80 34, 86 39"
+                  d="M84 11 C90 16, 78 22, 85 28 C90 32, 80 37, 86 42"
                   fill="none"
                   stroke="#fbbf24"
                   strokeWidth="1.8"
@@ -298,30 +317,30 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                   strokeOpacity="0.9"
                 />
 
-                {/* Estrela dourada facetada média com lacinho (x=130, completa até y=40 < 58) */}
-                <line x1="130" y1="0" x2="130" y2="17" stroke="#f8fafc" strokeWidth="1.6" />
-                <polygon points="130,17 125,14 125,20" fill="url(#gio-ny-gold)" />
-                <polygon points="130,17 135,14 135,20" fill="url(#gio-ny-gold)" />
+                {/* Estrela dourada facetada média com lacinho pendurada na corda (x=130) */}
+                <line x1="130" y1="7" x2="130" y2="18" stroke="#fef08a" strokeWidth="1.5" />
+                <polygon points="130,18 125,15 125,21" fill="url(#gio-ny-gold)" />
+                <polygon points="130,18 135,15 135,21" fill="url(#gio-ny-gold)" />
                 <polygon
-                  points="130,18 133.2,25 141,25 134.8,29.5 137.2,37 130,32.5 122.8,37 125.2,29.5 119,25 126.8,25"
+                  points="130,19 133.2,26 141,26 134.8,30.5 137.2,38 130,33.5 122.8,38 125.2,30.5 119,26 126.8,26"
                   fill="url(#gio-ny-gold)"
                   stroke="#fef9c3"
                   strokeWidth="0.6"
                 />
 
-                {/* Estrela dourada menor pendurada mais alta (x=172, completa até y=30 < 58) */}
-                <line x1="172" y1="0" x2="172" y2="11" stroke="#fde68a" strokeWidth="1.5" />
-                <polygon points="172,11 168,8.8 168,13.2" fill="url(#gio-ny-gold)" />
-                <polygon points="172,11 176,8.8 176,13.2" fill="url(#gio-ny-gold)" />
+                {/* Estrela dourada menor pendurada mais alta na corda (x=172) */}
+                <line x1="172" y1="6.5" x2="172" y2="14" stroke="#fde68a" strokeWidth="1.4" />
+                <polygon points="172,14 168,11.8 168,16.2" fill="url(#gio-ny-gold)" />
+                <polygon points="172,14 176,11.8 176,16.2" fill="url(#gio-ny-gold)" />
                 <polygon
-                  points="172,12 174.4,17.2 180.2,17.2 175.6,20.5 177.4,26 172,22.6 166.6,26 168.4,20.5 163.8,17.2 169.6,17.2"
+                  points="172,15 174.4,20.2 180.2,20.2 175.6,23.5 177.4,29 172,25.6 166.6,29 168.4,23.5 163.8,20.2 169.6,20.2"
                   fill="url(#gio-ny-gold)"
                   stroke="#fef9c3"
                   strokeWidth="0.5"
                 />
 
-                {/* Estrela dourada grande com lacinho (x=216, completa até y=48 < 58) */}
-                <line x1="216" y1="0" x2="216" y2="21" stroke="#f8fafc" strokeWidth="1.8" />
+                {/* Estrela dourada grande com lacinho pendurada na corda (x=216) */}
+                <line x1="216" y1="8.5" x2="216" y2="21" stroke="#fef08a" strokeWidth="1.6" />
                 <polygon points="216,21 210,17.5 210,24.5" fill="url(#gio-ny-gold)" />
                 <polygon points="216,21 222,17.5 222,24.5" fill="url(#gio-ny-gold)" />
                 <polygon
@@ -331,7 +350,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                   strokeWidth="0.7"
                 />
 
-                {/* Mini serpentina dourada enrolada 2 + brilho + pontinhos dourados */}
+                {/* Mini serpentina dourada enrolada 2 + pontinhos dourados */}
                 <path
                   d="M264 11 C270 16, 258 22, 265 28 C270 32, 260 37, 266 42"
                   fill="none"
@@ -342,7 +361,7 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                 />
                 <circle cx="12" cy="18" r="2" fill="#fbbf24" fillOpacity="0.88" />
                 <circle cx="96" cy="44" r="1.8" fill="#fef08a" fillOpacity="0.85" />
-                <circle cx="172" cy="40" r="2" fill="#fbbf24" fillOpacity="0.85" />
+                <circle cx="172" cy="42" r="2" fill="#fbbf24" fillOpacity="0.85" />
                 <circle cx="286" cy="24" r="2.2" fill="#fde047" fillOpacity="0.88" />
               </pattern>
             </defs>
