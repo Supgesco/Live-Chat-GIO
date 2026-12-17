@@ -478,13 +478,16 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
   if (!theme) return null;
 
   const showJuninaBunting = theme.id === 'junina';
+  const showCarnavalTopConfetti = theme.id === 'carnaval';
 
   return (
     <>
-      {/* Faixa superior temática ultrafina (3px) e bandeirinhas apenas em Festas Juninas */}
+      {/* Faixa superior temática ultrafina (3px) + bandeirinhas (Junina) ou confetes/serpentinas no topo (Carnaval) */}
       <div
         aria-hidden="true"
-        className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-5 overflow-hidden select-none"
+        className={`nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] overflow-hidden select-none ${
+          showCarnavalTopConfetti ? 'h-8' : 'h-5'
+        }`}
       >
         <div
           className="absolute inset-x-0 top-0 h-[3px] opacity-95"
@@ -506,6 +509,77 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
                   points={`${x},0 ${x + 30},0 ${x + 15},18`}
                   fill={fill}
                   fillOpacity="0.72"
+                />
+              );
+            })}
+          </svg>
+        )}
+
+        {showCarnavalTopConfetti && (
+          <svg
+            viewBox="0 0 1200 32"
+            preserveAspectRatio="xMidYMin slice"
+            className="absolute inset-x-0 top-[2px] h-7 w-full opacity-90"
+          >
+            {/* Mini serpentinas encaracoladas saindo da borda superior */}
+            {Array.from({ length: 24 }).map((_, idx) => {
+              const x = 18 + idx * 50;
+              const palette = ['#fbbf24', '#f97316', '#34d399', '#ec4899', '#38bdf8', '#a855f7'];
+              const c = palette[idx % palette.length];
+              const h = idx % 2 === 0 ? 22 : 16;
+              return (
+                <path
+                  key={`top-curl-${idx}`}
+                  d={`M ${x} 0 C ${x + 7} ${h * 0.35}, ${x - 7} ${h * 0.65}, ${x + 4} ${h}`}
+                  fill="none"
+                  stroke={c}
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeOpacity="0.88"
+                />
+              );
+            })}
+
+            {/* Confetes coloridos e estrelinhas espalhados no topo da tela */}
+            {Array.from({ length: 44 }).map((_, idx) => {
+              const x = 10 + idx * 27.2;
+              const y = 6 + ((idx * 7) % 18);
+              const palette = ['#fbbf24', '#ec4899', '#34d399', '#f97316', '#38bdf8', '#c084fc'];
+              const c = palette[idx % palette.length];
+              if (idx % 5 === 0) {
+                return (
+                  <polygon
+                    key={`top-star-${idx}`}
+                    points="0,-4.5 1.3,-1.4 4.5,-1.4 1.9,0.5 2.9,3.7 0,1.8 -2.9,3.7 -1.9,0.5 -4.5,-1.4 -1.3,-1.4"
+                    fill={c}
+                    fillOpacity="0.92"
+                    transform={`translate(${x}, ${y})`}
+                  />
+                );
+              }
+              if (idx % 3 === 0) {
+                return (
+                  <circle
+                    key={`top-dot-${idx}`}
+                    cx={x}
+                    cy={y}
+                    r="2.6"
+                    fill={c}
+                    fillOpacity="0.9"
+                  />
+                );
+              }
+              return (
+                <rect
+                  key={`top-rect-${idx}`}
+                  x={x - 3.5}
+                  y={y - 1.8}
+                  width="7"
+                  height="3.4"
+                  rx="1"
+                  fill={c}
+                  fillOpacity="0.9"
+                  transform={`rotate(${(idx * 37) % 180} ${x} ${y})`}
                 />
               );
             })}
