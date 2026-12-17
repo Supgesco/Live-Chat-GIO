@@ -46,10 +46,7 @@ interface StreamerSpec {
 }
 
 interface MaskSpec {
-  left?: string;
-  right?: string;
-  top?: string;
-  bottom?: string;
+  left: string;
   width: number;
   primary: string;
   secondary: string;
@@ -130,59 +127,234 @@ const CARNAVAL_STREAMERS: StreamerSpec[] = [
 
 const CARNAVAL_MASKS: MaskSpec[] = [
   {
-    left: '2.5%',
-    top: '14%',
-    width: 118,
+    left: '6%',
+    width: 58,
     primary: '#a855f7',
     secondary: '#facc15',
     feather: '#ec4899',
     gem: '#38bdf8',
-    duration: '8.5s',
-    delay: '0s',
-    opacity: 0.24,
+    duration: '19s',
+    delay: '-2s',
+    opacity: 0.42,
   },
   {
-    right: '2.5%',
-    top: '18%',
-    width: 124,
+    left: '22%',
+    width: 48,
     primary: '#ec4899',
     secondary: '#fbbf24',
     feather: '#10b981',
     gem: '#fde047',
-    duration: '9.5s',
-    delay: '-3s',
-    opacity: 0.24,
+    duration: '23s',
+    delay: '-11s',
+    opacity: 0.38,
     flip: true,
   },
   {
-    left: '3%',
-    bottom: '8%',
-    width: 112,
-    primary: '#0ea5e9',
-    secondary: '#f59e0b',
+    left: '39%',
+    width: 54,
+    primary: '#f97316',
+    secondary: '#fde047',
     feather: '#a855f7',
-    gem: '#f472b6',
-    duration: '10s',
-    delay: '-5s',
-    opacity: 0.22,
+    gem: '#2dd4bf',
+    duration: '21s',
+    delay: '-6s',
+    opacity: 0.4,
   },
   {
-    right: '3%',
-    bottom: '7%',
-    width: 116,
+    left: '58%',
+    width: 50,
     primary: '#10b981',
     secondary: '#facc15',
     feather: '#f43f5e',
     gem: '#c084fc',
-    duration: '9s',
-    delay: '-2s',
-    opacity: 0.22,
+    duration: '24s',
+    delay: '-16s',
+    opacity: 0.38,
+    flip: true,
+  },
+  {
+    left: '76%',
+    width: 60,
+    primary: '#0ea5e9',
+    secondary: '#f59e0b',
+    feather: '#ec4899',
+    gem: '#fde047',
+    duration: '20s',
+    delay: '-9s',
+    opacity: 0.42,
+  },
+  {
+    left: '90%',
+    width: 52,
+    primary: '#c026d3',
+    secondary: '#fbbf24',
+    feather: '#34d399',
+    gem: '#38bdf8',
+    duration: '22s',
+    delay: '-14s',
+    opacity: 0.4,
     flip: true,
   },
 ];
 
 const BUNTING_COLORS_JUNINA = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#eab308'];
-const BUNTING_COLORS_CARNAVAL = ['#a855f7', '#ec4899', '#f59e0b', '#10b981', '#0ea5e9', '#f43f5e'];
+
+interface HangingSpiralSpec {
+  x: number;
+  width: number;
+  loops: number;
+  loopHeight: number;
+  front: string;
+  back: string;
+  duration: string;
+  delay: string;
+}
+
+const CARNAVAL_HANGING_SPIRALS: HangingSpiralSpec[] = [
+  { x: 45, width: 34, loops: 4, loopHeight: 28, front: '#34d399', back: '#047857', duration: '7.5s', delay: '0s' },
+  { x: 160, width: 42, loops: 4, loopHeight: 32, front: '#fbbf24', back: '#d97706', duration: '8.2s', delay: '-2s' },
+  { x: 300, width: 46, loops: 5, loopHeight: 30, front: '#f97316', back: '#c2410c', duration: '9.0s', delay: '-4s' },
+  { x: 465, width: 52, loops: 4, loopHeight: 34, front: '#4ade80', back: '#15803d', duration: '8.6s', delay: '-1.2s' },
+  { x: 645, width: 38, loops: 4, loopHeight: 29, front: '#fb7185', back: '#be123c', duration: '7.8s', delay: '-3.4s' },
+  { x: 810, width: 44, loops: 5, loopHeight: 30, front: '#fbbf24', back: '#b45309', duration: '8.8s', delay: '-0.8s' },
+  { x: 965, width: 40, loops: 4, loopHeight: 31, front: '#2dd4bf', back: '#0f766e', duration: '8.0s', delay: '-2.7s' },
+  { x: 1125, width: 44, loops: 4, loopHeight: 30, front: '#f97316', back: '#c2410c', duration: '9.2s', delay: '-5s' },
+];
+
+const CARNAVAL_THIN_RIBBONS: Array<{ x: number; height: number; color: string }> = [
+  { x: 98, height: 155, color: '#14b8a6' },
+  { x: 230, height: 145, color: '#f43f5e' },
+  { x: 378, height: 165, color: '#facc15' },
+  { x: 560, height: 140, color: '#f59e0b' },
+  { x: 725, height: 170, color: '#2dd4bf' },
+  { x: 890, height: 150, color: '#fb7185' },
+  { x: 1050, height: 160, color: '#4ade80' },
+];
+
+const CARNAVAL_TOP_STARS: Array<{ x: number; y: number; scale: number; color: string }> = [
+  { x: 82, y: 72, scale: 0.9, color: '#fbbf24' },
+  { x: 126, y: 34, scale: 0.65, color: '#34d399' },
+  { x: 245, y: 108, scale: 0.85, color: '#fbbf24' },
+  { x: 392, y: 58, scale: 0.72, color: '#4ade80' },
+  { x: 552, y: 92, scale: 0.95, color: '#fbbf24' },
+  { x: 690, y: 42, scale: 0.68, color: '#f97316' },
+  { x: 775, y: 114, scale: 0.88, color: '#fbbf24' },
+  { x: 925, y: 66, scale: 0.7, color: '#34d399' },
+  { x: 1072, y: 98, scale: 0.86, color: '#fb7185' },
+  { x: 1168, y: 52, scale: 0.75, color: '#fbbf24' },
+];
+
+const CARNAVAL_TOP_DOTS: Array<{
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  rot: number;
+  color: string;
+}> = [
+  { cx: 22, cy: 38, rx: 4, ry: 3, rot: 25, color: '#f97316' },
+  { cx: 118, cy: 112, rx: 5, ry: 3, rot: -20, color: '#fbbf24' },
+  { cx: 205, cy: 48, rx: 3.5, ry: 3.5, rot: 0, color: '#2dd4bf' },
+  { cx: 280, cy: 132, rx: 6, ry: 3.5, rot: 18, color: '#fb7185' },
+  { cx: 356, cy: 96, rx: 4, ry: 4, rot: 0, color: '#fbbf24' },
+  { cx: 432, cy: 36, rx: 5, ry: 3, rot: -30, color: '#f97316' },
+  { cx: 522, cy: 126, rx: 6, ry: 3.8, rot: 22, color: '#4ade80' },
+  { cx: 610, cy: 62, rx: 4, ry: 3, rot: -15, color: '#2dd4bf' },
+  { cx: 698, cy: 118, rx: 5.5, ry: 3.2, rot: 28, color: '#fbbf24' },
+  { cx: 858, cy: 44, rx: 4, ry: 4, rot: 0, color: '#f97316' },
+  { cx: 942, cy: 128, rx: 6, ry: 3.5, rot: -24, color: '#4ade80' },
+  { cx: 1018, cy: 56, rx: 4.5, ry: 3, rot: 14, color: '#fbbf24' },
+  { cx: 1102, cy: 122, rx: 5, ry: 3.5, rot: -18, color: '#2dd4bf' },
+];
+
+/**
+ * Cortina superior de serpentinas espirais 3D, fitas onduladas, estrelinhas e confetes
+ * inspirada em serpentinas carnavalescas penduradas do topo (renderizada no background `z-[1]`).
+ */
+const CarnivalTopStreamersSvg: React.FC = () => (
+  <svg
+    viewBox="0 0 1200 185"
+    preserveAspectRatio="xMidYMin slice"
+    className="pointer-events-none absolute inset-x-0 top-0 h-[145px] w-full opacity-75 sm:h-[175px]"
+  >
+    {/* Fitas finas sinuosas ao fundo */}
+    {CARNAVAL_THIN_RIBBONS.map((r, idx) => (
+      <path
+        key={`thin-${idx}`}
+        d={`M ${r.x} -6 C ${r.x + 22} ${r.height * 0.16}, ${r.x - 22} ${r.height * 0.32}, ${r.x + 12} ${r.height * 0.5} C ${r.x - 20} ${r.height * 0.68}, ${r.x + 18} ${r.height * 0.84}, ${r.x - 6} ${r.height}`}
+        fill="none"
+        stroke={r.color}
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeOpacity="0.82"
+      />
+    ))}
+
+    {/* Serpentinas espirais 3D largas penduradas do topo */}
+    {CARNAVAL_HANGING_SPIRALS.map((sp, idx) => {
+      const half = sp.width / 2;
+      const ribbonThickness = Math.max(7, Math.round(sp.width * 0.22));
+      return (
+        <g
+          key={`spiral-${idx}`}
+          className="gio-carnaval-mask"
+          style={{
+            transformOrigin: `${sp.x}px 0px`,
+            animationDuration: sp.duration,
+            animationDelay: sp.delay,
+          }}
+        >
+          {Array.from({ length: sp.loops }).map((_, loopIdx) => {
+            const y0 = -6 + loopIdx * sp.loopHeight;
+            const yMid = y0 + sp.loopHeight * 0.5;
+            const y1 = y0 + sp.loopHeight;
+            return (
+              <g key={loopIdx}>
+                {/* Face traseira (sombra da dobra da serpentina) */}
+                <path
+                  d={`M ${sp.x + half} ${yMid} C ${sp.x + half} ${yMid + 8}, ${sp.x - half} ${y1 - 6}, ${sp.x - half} ${y1} L ${sp.x - half} ${y1 + ribbonThickness} C ${sp.x - half} ${y1 + ribbonThickness - 6}, ${sp.x + half} ${yMid + ribbonThickness + 8}, ${sp.x + half} ${yMid + ribbonThickness} Z`}
+                  fill={sp.back}
+                  fillOpacity="0.86"
+                />
+                {/* Face frontal (fita vibrante inclinada) */}
+                <path
+                  d={`M ${sp.x - half} ${y0} C ${sp.x - half} ${y0 + 7}, ${sp.x + half} ${yMid - 7}, ${sp.x + half} ${yMid} L ${sp.x + half} ${yMid + ribbonThickness} C ${sp.x + half} ${yMid + ribbonThickness - 7}, ${sp.x - half} ${y0 + ribbonThickness + 7}, ${sp.x - half} ${y0 + ribbonThickness} Z`}
+                  fill={sp.front}
+                  fillOpacity="0.95"
+                />
+              </g>
+            );
+          })}
+        </g>
+      );
+    })}
+
+    {/* Estrelinhas festivas espalhadas entre as serpentinas */}
+    {CARNAVAL_TOP_STARS.map((st, idx) => (
+      <polygon
+        key={`star-${idx}`}
+        points="0,-10 2.9,-3.2 10,-3.2 4.3,1.2 6.4,8.2 0,4 -6.4,8.2 -4.3,1.2 -10,-3.2 -2.9,-3.2"
+        fill={st.color}
+        fillOpacity="0.9"
+        transform={`translate(${st.x}, ${st.y}) scale(${st.scale})`}
+      />
+    ))}
+
+    {/* Confetes ovais e bolinhas */}
+    {CARNAVAL_TOP_DOTS.map((d, idx) => (
+      <ellipse
+        key={`dot-${idx}`}
+        cx={d.cx}
+        cy={d.cy}
+        rx={d.rx}
+        ry={d.ry}
+        fill={d.color}
+        fillOpacity="0.88"
+        transform={`rotate(${d.rot} ${d.cx} ${d.cy})`}
+      />
+    ))}
+  </svg>
+);
 
 const CarnivalMaskSvg: React.FC<{ mask: MaskSpec }> = ({ mask }) => (
   <svg
@@ -266,66 +438,41 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
   if (!theme) return null;
 
   const isCarnaval = theme.id === 'carnaval';
-  const showBunting = theme.id === 'junina' || isCarnaval;
-  const buntingColors = theme.id === 'junina' ? BUNTING_COLORS_JUNINA : BUNTING_COLORS_CARNAVAL;
+  const showJuninaBunting = theme.id === 'junina';
   const animClass =
     theme.animationStyle === 'fall' ? 'gio-seasonal-fall' : 'gio-seasonal-float';
 
   return (
     <>
-      {/* Faixa superior temática ultrafina (3px) e detalhe festivo no topo */}
+      {/* Faixa superior temática ultrafina (3px) e bandeirinhas apenas em Festas Juninas */}
       <div
         aria-hidden="true"
-        className={`nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] overflow-hidden select-none ${
-          isCarnaval ? 'h-7' : 'h-5'
-        }`}
+        className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-5 overflow-hidden select-none"
       >
         <div
           className="absolute inset-x-0 top-0 h-[3px] opacity-95"
           style={{ background: theme.accentGradient }}
         />
 
-        {/* Bandeirinhas discretas no topo para Festas Juninas e Carnaval */}
-        {showBunting && (
+        {/* Bandeirinhas discretas no topo para Festas Juninas */}
+        {showJuninaBunting && (
           <svg
-            viewBox="0 0 1200 26"
+            viewBox="0 0 1200 22"
             preserveAspectRatio="none"
-            className={`absolute inset-x-0 top-[2px] w-full ${
-              isCarnaval ? 'h-5 opacity-85' : 'h-4 opacity-80'
-            }`}
+            className="absolute inset-x-0 top-[2px] h-4 w-full opacity-80"
           >
             {Array.from({ length: 40 }).map((_, idx) => {
               const x = idx * 30;
-              const fill = buntingColors[idx % buntingColors.length];
+              const fill = BUNTING_COLORS_JUNINA[idx % BUNTING_COLORS_JUNINA.length];
               return (
-                <g key={idx}>
-                  <polygon
-                    points={`${x},0 ${x + 30},0 ${x + 15},${isCarnaval ? 19 : 18}`}
-                    fill={fill}
-                    fillOpacity="0.72"
-                  />
-                  {isCarnaval && (
-                    <circle
-                      cx={x + 15}
-                      cy={9}
-                      r="2.2"
-                      fill="#fef08a"
-                      fillOpacity="0.88"
-                    />
-                  )}
-                </g>
+                <polygon
+                  key={idx}
+                  points={`${x},0 ${x + 30},0 ${x + 15},18`}
+                  fill={fill}
+                  fillOpacity="0.72"
+                />
               );
             })}
-            {/* Serpentina dourada sutil ligando as bandeirinhas no Carnaval */}
-            {isCarnaval && (
-              <path
-                d="M0 4 Q 60 15, 120 4 T 240 4 T 360 4 T 480 4 T 600 4 T 720 4 T 840 4 T 960 4 T 1080 4 T 1200 4"
-                fill="none"
-                stroke="#fde047"
-                strokeWidth="1.4"
-                strokeOpacity="0.75"
-              />
-            )}
           </svg>
         )}
       </div>
@@ -337,16 +484,15 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
       >
         {isCarnaval ? (
           <>
-            {/* Máscaras carnavalescas venezianas nos cantos do background */}
+            {/* Serpentinas espirais 3D penduradas do topo com estrelinhas e confetes */}
+            <CarnivalTopStreamersSvg />
+            {/* Máscaras carnavalescas venezianas caindo suavemente junto aos confetes e serpentinas */}
             {CARNAVAL_MASKS.map((mask, idx) => (
               <div
                 key={`mask-${idx}`}
-                className="gio-carnaval-mask absolute"
+                className="gio-seasonal-fall absolute top-0"
                 style={{
                   left: mask.left,
-                  right: mask.right,
-                  top: mask.top,
-                  bottom: mask.bottom,
                   opacity: mask.opacity,
                   animationDuration: mask.duration,
                   animationDelay: mask.delay,
