@@ -477,28 +477,193 @@ const CarnivalTopStreamersSvg: React.FC = () => (
 export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme }) => {
   if (!theme) return null;
 
-  const showJuninaBunting = theme.id === 'junina';
-  const showCarnavalTopConfetti = theme.id === 'carnaval';
-
   return (
-    <>
-      {/* Faixa superior temática ultrafina (3px) + bandeirinhas (Junina) ou confetes/serpentinas no topo (Carnaval) */}
+    <div
+      aria-hidden="true"
+      className="nao-imprimir pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
+    >
+      {/* Faixa superior temática ultrafina (3px) no background */}
       <div
-        aria-hidden="true"
-        className={`nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] overflow-hidden select-none ${
-          showCarnavalTopConfetti ? 'h-8' : 'h-5'
-        }`}
-      >
-        <div
-          className="absolute inset-x-0 top-0 h-[3px] opacity-95"
-          style={{ background: theme.accentGradient }}
-        />
+        className="absolute inset-x-0 top-0 h-[3px] opacity-90"
+        style={{ background: theme.accentGradient }}
+      />
 
-        {showJuninaBunting && (
+      {/* ======================== NATAL ======================== */}
+      {theme.id === 'natal' && (
+        <>
+          <ChristmasTopGarlandSvg />
+          <SequinLayer items={NATAL_SPARKLES} prefix="natal-spark" />
+
+          {NATAL_FALLING_ITEMS.map((item, idx) => (
+            <div
+              key={`natal-item-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: item.left,
+                opacity: item.opacity,
+                animationDuration: item.duration,
+                animationDelay: item.delay,
+              }}
+            >
+              {item.kind === 'santa' && <SantaSvg size={item.size} />}
+              {item.kind === 'tree' && <ChristmasTreeSvg size={item.size} />}
+              {item.kind === 'gift' && (
+                <ChristmasGiftSvg
+                  size={item.size}
+                  boxColor={item.c1 ?? '#dc2626'}
+                  ribbonColor={item.c2 ?? '#facc15'}
+                />
+              )}
+              {item.kind === 'ornament' && (
+                <ChristmasOrnamentSvg
+                  size={item.size}
+                  color={item.c1 ?? '#dc2626'}
+                  accent={item.c2 ?? '#fde047'}
+                />
+              )}
+            </div>
+          ))}
+
+          {NATAL_SNOWFLAKES.map((sf, idx) => (
+            <span
+              key={`snow-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: sf.left,
+                fontSize: sf.size,
+                color: sf.color,
+                opacity: sf.opacity,
+                animationDuration: sf.duration,
+                animationDelay: sf.delay,
+                textShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
+              }}
+            >
+              {sf.symbol}
+            </span>
+          ))}
+        </>
+      )}
+
+      {/* ======================== ANO NOVO ======================== */}
+      {theme.id === 'ano_novo' && (
+        <>
+          <NewYearTopStreamersSvg />
+          <SequinLayer items={NEW_YEAR_SEQUINS} prefix="ny-seq" />
+
+          {NEW_YEAR_FIREWORKS.map((fw, idx) => (
+            <div
+              key={`fw-${idx}`}
+              className="gio-carnaval-sequin absolute"
+              style={{
+                left: fw.left,
+                top: fw.top,
+                animationDuration: fw.duration,
+                animationDelay: fw.delay,
+              }}
+            >
+              <FireworkBurstSvg size={fw.size} color={fw.color} />
+            </div>
+          ))}
+
+          {NEW_YEAR_BALLOONS.map((b, idx) => (
+            <div
+              key={`ny-balloon-${idx}`}
+              className="gio-seasonal-float absolute top-0"
+              style={{
+                left: b.left,
+                opacity: b.opacity,
+                animationDuration: b.duration,
+                animationDelay: b.delay,
+              }}
+            >
+              <NewYearBalloonSvg size={b.size} color={b.color} highlight={b.highlight} />
+            </div>
+          ))}
+
+          <ConfettiLayer items={NEW_YEAR_CONFETTI} prefix="ny-conf" />
+        </>
+      )}
+
+      {/* ======================== CARNAVAL ======================== */}
+      {theme.id === 'carnaval' && (
+        <>
+          <CarnivalTopStreamersSvg />
+          <SequinLayer items={CARNAVAL_SEQUINS} prefix="carn-seq" />
+
+          {CARNAVAL_MASKS.map((mask, idx) => (
+            <div
+              key={`mask-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: mask.left,
+                opacity: mask.opacity,
+                animationDuration: mask.duration,
+                animationDelay: mask.delay,
+              }}
+            >
+              <CarnivalMaskSvg mask={mask} />
+            </div>
+          ))}
+
+          {CARNAVAL_STREAMERS.map((st, idx) => (
+            <span
+              key={`streamer-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: st.left,
+                opacity: st.opacity,
+                animationDuration: st.duration,
+                animationDelay: st.delay,
+              }}
+            >
+              <StreamerSvg color={st.color} width={st.width} />
+            </span>
+          ))}
+
+          <ConfettiLayer items={CARNAVAL_CONFETTI} prefix="carn-conf" />
+        </>
+      )}
+
+      {/* ======================== PÁSCOA ======================== */}
+      {theme.id === 'pascoa' && (
+        <>
+          <EasterTopGarlandSvg />
+
+          {EASTER_FALLING_ITEMS.map((item, idx) => (
+            <div
+              key={`easter-item-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: item.left,
+                opacity: item.opacity,
+                animationDuration: item.duration,
+                animationDelay: item.delay,
+              }}
+            >
+              {item.kind === 'egg' ? (
+                <EasterEggSvg
+                  size={item.size}
+                  base={item.c1}
+                  stripe={item.c2}
+                  dot={item.c3 ?? '#ffffff'}
+                />
+              ) : (
+                <EasterBunnySvg size={item.size} earInner={item.c1} bowColor={item.c2} />
+              )}
+            </div>
+          ))}
+
+          <ConfettiLayer items={EASTER_CONFETTI} prefix="easter-conf" />
+        </>
+      )}
+
+      {/* ======================== FESTAS JUNINAS ======================== */}
+      {theme.id === 'junina' && (
+        <>
           <svg
-            viewBox="0 0 1200 22"
+            viewBox="0 0 1200 26"
             preserveAspectRatio="none"
-            className="absolute inset-x-0 top-[2px] h-4 w-full opacity-80"
+            className="absolute inset-x-0 top-[2px] h-5 w-full opacity-75"
           >
             {Array.from({ length: 40 }).map((_, idx) => {
               const x = idx * 30;
@@ -506,305 +671,54 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
               return (
                 <polygon
                   key={idx}
-                  points={`${x},0 ${x + 30},0 ${x + 15},18`}
+                  points={`${x},0 ${x + 30},0 ${x + 15},20`}
                   fill={fill}
                   fillOpacity="0.72"
                 />
               );
             })}
           </svg>
-        )}
 
-        {showCarnavalTopConfetti && (
-          <svg
-            viewBox="0 0 1200 32"
-            preserveAspectRatio="xMidYMin slice"
-            className="absolute inset-x-0 top-[2px] h-7 w-full opacity-90"
-          >
-            {/* Mini serpentinas encaracoladas saindo da borda superior */}
-            {Array.from({ length: 24 }).map((_, idx) => {
-              const x = 18 + idx * 50;
-              const palette = ['#fbbf24', '#f97316', '#34d399', '#ec4899', '#38bdf8', '#a855f7'];
-              const c = palette[idx % palette.length];
-              const h = idx % 2 === 0 ? 22 : 16;
-              return (
-                <path
-                  key={`top-curl-${idx}`}
-                  d={`M ${x} 0 C ${x + 7} ${h * 0.35}, ${x - 7} ${h * 0.65}, ${x + 4} ${h}`}
-                  fill="none"
-                  stroke={c}
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeOpacity="0.88"
-                />
-              );
-            })}
+          {JUNINA_BALLOONS.map((b, idx) => (
+            <div
+              key={`junina-balloon-${idx}`}
+              className="gio-seasonal-float absolute top-0"
+              style={{
+                left: b.left,
+                opacity: b.opacity,
+                animationDuration: b.duration,
+                animationDelay: b.delay,
+              }}
+            >
+              <JuninaBalloonSvg size={b.size} c1={b.c1} c2={b.c2} c3={b.c3} />
+            </div>
+          ))}
 
-            {/* Confetes coloridos e estrelinhas espalhados no topo da tela */}
-            {Array.from({ length: 44 }).map((_, idx) => {
-              const x = 10 + idx * 27.2;
-              const y = 6 + ((idx * 7) % 18);
-              const palette = ['#fbbf24', '#ec4899', '#34d399', '#f97316', '#38bdf8', '#c084fc'];
-              const c = palette[idx % palette.length];
-              if (idx % 5 === 0) {
-                return (
-                  <polygon
-                    key={`top-star-${idx}`}
-                    points="0,-4.5 1.3,-1.4 4.5,-1.4 1.9,0.5 2.9,3.7 0,1.8 -2.9,3.7 -1.9,0.5 -4.5,-1.4 -1.3,-1.4"
-                    fill={c}
-                    fillOpacity="0.92"
-                    transform={`translate(${x}, ${y})`}
-                  />
-                );
-              }
-              if (idx % 3 === 0) {
-                return (
-                  <circle
-                    key={`top-dot-${idx}`}
-                    cx={x}
-                    cy={y}
-                    r="2.6"
-                    fill={c}
-                    fillOpacity="0.9"
-                  />
-                );
-              }
-              return (
-                <rect
-                  key={`top-rect-${idx}`}
-                  x={x - 3.5}
-                  y={y - 1.8}
-                  width="7"
-                  height="3.4"
-                  rx="1"
-                  fill={c}
-                  fillOpacity="0.9"
-                  transform={`rotate(${(idx * 37) % 180} ${x} ${y})`}
-                />
-              );
-            })}
-          </svg>
-        )}
-      </div>
+          <ConfettiLayer items={JUNINA_CONFETTI} prefix="junina-conf" />
+        </>
+      )}
 
-      {/* Camada de elementos no background (z-[1]: acima do fundo blueprint z-0 e atrás do chat/cards z-10) */}
-      <div
-        aria-hidden="true"
-        className="nao-imprimir pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
-      >
-        {/* ======================== NATAL ======================== */}
-        {theme.id === 'natal' && (
-          <>
-            <ChristmasTopGarlandSvg />
-            <SequinLayer items={NATAL_SPARKLES} prefix="natal-spark" />
+      {/* ======================== INDEPENDÊNCIA ======================== */}
+      {theme.id === 'independencia' && (
+        <>
+          {INDEPENDENCIA_FLAGS.map((flag, idx) => (
+            <div
+              key={`ind-flag-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: flag.left,
+                opacity: flag.opacity,
+                animationDuration: flag.duration,
+                animationDelay: flag.delay,
+              }}
+            >
+              <BrazilRibbonSvg size={flag.size} />
+            </div>
+          ))}
 
-            {NATAL_FALLING_ITEMS.map((item, idx) => (
-              <div
-                key={`natal-item-${idx}`}
-                className="gio-seasonal-fall absolute top-0"
-                style={{
-                  left: item.left,
-                  opacity: item.opacity,
-                  animationDuration: item.duration,
-                  animationDelay: item.delay,
-                }}
-              >
-                {item.kind === 'santa' && <SantaSvg size={item.size} />}
-                {item.kind === 'tree' && <ChristmasTreeSvg size={item.size} />}
-                {item.kind === 'gift' && (
-                  <ChristmasGiftSvg
-                    size={item.size}
-                    boxColor={item.c1 ?? '#dc2626'}
-                    ribbonColor={item.c2 ?? '#facc15'}
-                  />
-                )}
-                {item.kind === 'ornament' && (
-                  <ChristmasOrnamentSvg
-                    size={item.size}
-                    color={item.c1 ?? '#dc2626'}
-                    accent={item.c2 ?? '#fde047'}
-                  />
-                )}
-              </div>
-            ))}
-
-            {NATAL_SNOWFLAKES.map((sf, idx) => (
-              <span
-                key={`snow-${idx}`}
-                className="gio-seasonal-fall absolute top-0"
-                style={{
-                  left: sf.left,
-                  fontSize: sf.size,
-                  color: sf.color,
-                  opacity: sf.opacity,
-                  animationDuration: sf.duration,
-                  animationDelay: sf.delay,
-                  textShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
-                }}
-              >
-                {sf.symbol}
-              </span>
-            ))}
-          </>
-        )}
-
-        {/* ======================== ANO NOVO ======================== */}
-        {theme.id === 'ano_novo' && (
-          <>
-            <NewYearTopStreamersSvg />
-            <SequinLayer items={NEW_YEAR_SEQUINS} prefix="ny-seq" />
-
-            {NEW_YEAR_FIREWORKS.map((fw, idx) => (
-              <div
-                key={`fw-${idx}`}
-                className="gio-carnaval-sequin absolute"
-                style={{
-                  left: fw.left,
-                  top: fw.top,
-                  animationDuration: fw.duration,
-                  animationDelay: fw.delay,
-                }}
-              >
-                <FireworkBurstSvg size={fw.size} color={fw.color} />
-              </div>
-            ))}
-
-            {NEW_YEAR_BALLOONS.map((b, idx) => (
-              <div
-                key={`ny-balloon-${idx}`}
-                className="gio-seasonal-float absolute top-0"
-                style={{
-                  left: b.left,
-                  opacity: b.opacity,
-                  animationDuration: b.duration,
-                  animationDelay: b.delay,
-                }}
-              >
-                <NewYearBalloonSvg size={b.size} color={b.color} highlight={b.highlight} />
-              </div>
-            ))}
-
-            <ConfettiLayer items={NEW_YEAR_CONFETTI} prefix="ny-conf" />
-          </>
-        )}
-
-        {/* ======================== CARNAVAL ======================== */}
-        {theme.id === 'carnaval' && (
-          <>
-            <CarnivalTopStreamersSvg />
-            <SequinLayer items={CARNAVAL_SEQUINS} prefix="carn-seq" />
-
-            {CARNAVAL_MASKS.map((mask, idx) => (
-              <div
-                key={`mask-${idx}`}
-                className="gio-seasonal-fall absolute top-0"
-                style={{
-                  left: mask.left,
-                  opacity: mask.opacity,
-                  animationDuration: mask.duration,
-                  animationDelay: mask.delay,
-                }}
-              >
-                <CarnivalMaskSvg mask={mask} />
-              </div>
-            ))}
-
-            {CARNAVAL_STREAMERS.map((st, idx) => (
-              <span
-                key={`streamer-${idx}`}
-                className="gio-seasonal-fall absolute top-0"
-                style={{
-                  left: st.left,
-                  opacity: st.opacity,
-                  animationDuration: st.duration,
-                  animationDelay: st.delay,
-                }}
-              >
-                <StreamerSvg color={st.color} width={st.width} />
-              </span>
-            ))}
-
-            <ConfettiLayer items={CARNAVAL_CONFETTI} prefix="carn-conf" />
-          </>
-        )}
-
-        {/* ======================== PÁSCOA ======================== */}
-        {theme.id === 'pascoa' && (
-          <>
-            <EasterTopGarlandSvg />
-
-            {EASTER_FALLING_ITEMS.map((item, idx) => (
-              <div
-                key={`easter-item-${idx}`}
-                className="gio-seasonal-fall absolute top-0"
-                style={{
-                  left: item.left,
-                  opacity: item.opacity,
-                  animationDuration: item.duration,
-                  animationDelay: item.delay,
-                }}
-              >
-                {item.kind === 'egg' ? (
-                  <EasterEggSvg
-                    size={item.size}
-                    base={item.c1}
-                    stripe={item.c2}
-                    dot={item.c3 ?? '#ffffff'}
-                  />
-                ) : (
-                  <EasterBunnySvg size={item.size} earInner={item.c1} bowColor={item.c2} />
-                )}
-              </div>
-            ))}
-
-            <ConfettiLayer items={EASTER_CONFETTI} prefix="easter-conf" />
-          </>
-        )}
-
-        {/* ======================== FESTAS JUNINAS ======================== */}
-        {theme.id === 'junina' && (
-          <>
-            {JUNINA_BALLOONS.map((b, idx) => (
-              <div
-                key={`junina-balloon-${idx}`}
-                className="gio-seasonal-float absolute top-0"
-                style={{
-                  left: b.left,
-                  opacity: b.opacity,
-                  animationDuration: b.duration,
-                  animationDelay: b.delay,
-                }}
-              >
-                <JuninaBalloonSvg size={b.size} c1={b.c1} c2={b.c2} c3={b.c3} />
-              </div>
-            ))}
-
-            <ConfettiLayer items={JUNINA_CONFETTI} prefix="junina-conf" />
-          </>
-        )}
-
-        {/* ======================== INDEPENDÊNCIA ======================== */}
-        {theme.id === 'independencia' && (
-          <>
-            {INDEPENDENCIA_FLAGS.map((flag, idx) => (
-              <div
-                key={`ind-flag-${idx}`}
-                className="gio-seasonal-fall absolute top-0"
-                style={{
-                  left: flag.left,
-                  opacity: flag.opacity,
-                  animationDuration: flag.duration,
-                  animationDelay: flag.delay,
-                }}
-              >
-                <BrazilRibbonSvg size={flag.size} />
-              </div>
-            ))}
-
-            <ConfettiLayer items={INDEPENDENCIA_CONFETTI} prefix="ind-conf" />
-          </>
-        )}
-      </div>
-    </>
+          <ConfettiLayer items={INDEPENDENCIA_CONFETTI} prefix="ind-conf" />
+        </>
+      )}
+    </div>
   );
 };
