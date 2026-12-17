@@ -245,17 +245,18 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         </div>
       )}
 
-      {/* Estrelas e brilhos de Ano Novo no topo da barra (pattern sem recorte, atrás das letras z-[5] < z-10) */}
+      {/* Estrelas penduradas + fogos de artifício adicionais de Ano Novo no topo da barra (z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'ano_novo' && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg className="h-full w-full opacity-80" aria-hidden="true">
+          <svg className="h-full w-full opacity-85" aria-hidden="true">
             <defs>
-              <pattern id="gio-anonovo-top" width="220" height="56" patternUnits="userSpaceOnUse">
+              <pattern id="gio-anonovo-top" width="260" height="58" patternUnits="userSpaceOnUse">
+                {/* Cordão dourado com estrelas penduradas */}
                 <path
-                  d="M0 4 Q 55 11, 110 4 T 220 4"
+                  d="M0 4 Q 65 11, 130 4 T 260 4"
                   fill="none"
                   stroke="#fde047"
                   strokeWidth="1.6"
@@ -266,19 +267,76 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
                   points="42,19 44.2,24 49.5,24 45.2,27.2 46.8,32.2 42,29 37.2,32.2 38.8,27.2 34.5,24 39.8,24"
                   fill="#fbbf24"
                 />
-                <line x1="110" y1="4" x2="110" y2="17" stroke="#e2e8f0" strokeWidth="1.2" strokeOpacity="0.8" />
+                <line x1="130" y1="4" x2="130" y2="17" stroke="#e2e8f0" strokeWidth="1.2" strokeOpacity="0.8" />
                 <polygon
-                  points="110,13 111.8,17.2 116.2,17.2 112.6,19.8 114,24 110,21.4 106,24 107.4,19.8 103.8,17.2 108.2,17.2"
+                  points="130,13 131.8,17.2 136.2,17.2 132.6,19.8 134,24 130,21.4 126,24 127.4,19.8 123.8,17.2 128.2,17.2"
                   fill="#f8fafc"
                 />
-                <line x1="176" y1="6" x2="176" y2="22" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
+                <line x1="216" y1="6" x2="216" y2="22" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
                 <polygon
-                  points="176,17 178.2,22 183.5,22 179.2,25.2 180.8,30.2 176,27 171.2,30.2 172.8,25.2 168.5,22 173.8,22"
+                  points="216,17 218.2,22 223.5,22 219.2,25.2 220.8,30.2 216,27 211.2,30.2 212.8,25.2 208.5,22 213.8,22"
                   fill="#fde047"
                 />
+
+                {/* Fogos de artifício adicionais entre as estrelas (completos dentro de 58px) */}
+                <g transform="translate(88, 32)" opacity="0.85">
+                  {Array.from({ length: 10 }).map((_, i) => {
+                    const ang = (i * 36 * Math.PI) / 180;
+                    const r1 = 3.5;
+                    const r2 = i % 2 === 0 ? 15 : 10;
+                    return (
+                      <g key={`ny-fw-a-${i}`}>
+                        <line
+                          x1={Math.cos(ang) * r1}
+                          y1={Math.sin(ang) * r1}
+                          x2={Math.cos(ang) * r2}
+                          y2={Math.sin(ang) * r2}
+                          stroke="#fbbf24"
+                          strokeWidth="1.2"
+                          strokeLinecap="round"
+                        />
+                        <circle
+                          cx={Math.cos(ang) * r2}
+                          cy={Math.sin(ang) * r2}
+                          r="1.1"
+                          fill="#fef9c3"
+                        />
+                      </g>
+                    );
+                  })}
+                  <circle cx="0" cy="0" r="2.2" fill="#fef08a" />
+                </g>
+
+                <g transform="translate(174, 30)" opacity="0.82">
+                  {Array.from({ length: 10 }).map((_, i) => {
+                    const ang = ((i * 36 + 18) * Math.PI) / 180;
+                    const r1 = 3.2;
+                    const r2 = i % 2 === 0 ? 14 : 9.5;
+                    return (
+                      <g key={`ny-fw-b-${i}`}>
+                        <line
+                          x1={Math.cos(ang) * r1}
+                          y1={Math.sin(ang) * r1}
+                          x2={Math.cos(ang) * r2}
+                          y2={Math.sin(ang) * r2}
+                          stroke="#38bdf8"
+                          strokeWidth="1.2"
+                          strokeLinecap="round"
+                        />
+                        <circle
+                          cx={Math.cos(ang) * r2}
+                          cy={Math.sin(ang) * r2}
+                          r="1.1"
+                          fill="#ffffff"
+                        />
+                      </g>
+                    );
+                  })}
+                  <circle cx="0" cy="0" r="2" fill="#e0f2fe" />
+                </g>
               </pattern>
             </defs>
-            <rect width="100%" height="56" fill="url(#gio-anonovo-top)" />
+            <rect width="100%" height="58" fill="url(#gio-anonovo-top)" />
           </svg>
         </div>
       )}
