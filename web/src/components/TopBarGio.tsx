@@ -123,58 +123,86 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         />
       </div>
 
-      {/* Serpentinas de Carnaval no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {/* Bandeirinhas elaboradas de Carnaval no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'carnaval' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-10 overflow-hidden select-none"
+          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-9 overflow-hidden select-none"
         >
           <svg
-            viewBox="0 0 1200 38"
+            viewBox="0 0 1200 34"
             preserveAspectRatio="xMidYMin slice"
-            className="absolute inset-x-0 top-0 h-10 w-full opacity-75"
+            className="absolute inset-x-0 top-0 h-9 w-full opacity-80"
           >
-            {Array.from({ length: 24 }).map((_, idx) => {
-              const x = 22 + idx * 50;
+            {/* Cordão dourado em arcos suaves */}
+            <path
+              d="M0 3 Q 75 9, 150 3 T 300 3 T 450 3 T 600 3 T 750 3 T 900 3 T 1050 3 T 1200 3"
+              fill="none"
+              stroke="#fde047"
+              strokeWidth="1.6"
+              strokeOpacity="0.9"
+            />
+
+            {/* Bandeirinhas festivas elaboradas (cauda de andorinha + borda dourada + brilho interno + pingente) */}
+            {Array.from({ length: 30 }).map((_, idx) => {
+              const x = idx * 40;
               const palette = [
-                { front: '#fbbf24', back: '#d97706' },
-                { front: '#f97316', back: '#c2410c' },
-                { front: '#34d399', back: '#047857' },
-                { front: '#ec4899', back: '#be185d' },
-                { front: '#38bdf8', back: '#0369a1' },
-                { front: '#a855f7', back: '#7e22ce' },
+                { fill: '#a855f7', trim: '#fde047', gem: '#38bdf8' },
+                { fill: '#ec4899', trim: '#fef08a', gem: '#facc15' },
+                { fill: '#f59e0b', trim: '#ffffff', gem: '#ec4899' },
+                { fill: '#10b981', trim: '#fde047', gem: '#ffffff' },
+                { fill: '#0ea5e9', trim: '#fde047', gem: '#f472b6' },
+                { fill: '#f43f5e', trim: '#fef08a', gem: '#34d399' },
               ];
-              const { front, back } = palette[idx % palette.length];
-              const isSpiral = idx % 2 === 0;
-              if (isSpiral) {
-                return (
-                  <g key={`tb-serp-${idx}`}>
-                    <path
-                      d={`M ${x - 7} 0 C ${x - 7} 5, ${x + 7} 7, ${x + 7} 11 L ${x + 7} 16 C ${x + 7} 12, ${x - 7} 10, ${x - 7} 5 Z`}
-                      fill={front}
-                    />
-                    <path
-                      d={`M ${x + 7} 11 C ${x + 7} 16, ${x - 7} 18, ${x - 7} 22 L ${x - 7} 27 C ${x - 7} 23, ${x + 7} 21, ${x + 7} 16 Z`}
-                      fill={back}
-                      fillOpacity="0.88"
-                    />
-                    <path
-                      d={`M ${x - 7} 22 C ${x - 7} 27, ${x + 6} 29, ${x + 6} 33 L ${x + 6} 37 C ${x + 6} 33, ${x - 7} 31, ${x - 7} 27 Z`}
-                      fill={front}
-                    />
-                  </g>
-                );
-              }
+              const { fill, trim, gem } = palette[idx % palette.length];
+              const isSwallowtail = idx % 2 === 0;
+              const topY = 4 + ((idx % 3 === 1) ? 2 : 0);
+
               return (
-                <path
-                  key={`tb-serp-${idx}`}
-                  d={`M ${x} 0 C ${x + 9} 8, ${x - 9} 16, ${x + 6} 25 C ${x - 5} 30, ${x + 4} 34, ${x} 37`}
-                  fill="none"
-                  stroke={front}
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeOpacity="0.9"
-                />
+                <g key={`tb-flag-${idx}`}>
+                  {isSwallowtail ? (
+                    <>
+                      {/* Bandeirinha com corte em cauda de andorinha */}
+                      <polygon
+                        points={`${x + 3},${topY} ${x + 37},${topY} ${x + 34},${topY + 23} ${x + 20},${topY + 17} ${x + 6},${topY + 23}`}
+                        fill={fill}
+                        fillOpacity="0.82"
+                        stroke={trim}
+                        strokeWidth="1.1"
+                        strokeOpacity="0.85"
+                      />
+                      {/* Losango brilhante central */}
+                      <polygon
+                        points={`${x + 20},${topY + 5} ${x + 24},${topY + 10} ${x + 20},${topY + 15} ${x + 16},${topY + 10}`}
+                        fill={gem}
+                        fillOpacity="0.9"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      {/* Bandeirinha pontiaguda com barra dourada e pingente */}
+                      <polygon
+                        points={`${x + 4},${topY} ${x + 36},${topY} ${x + 20},${topY + 24}`}
+                        fill={fill}
+                        fillOpacity="0.82"
+                        stroke={trim}
+                        strokeWidth="1.1"
+                        strokeOpacity="0.85"
+                      />
+                      <line
+                        x1={x + 9}
+                        y1={topY + 6}
+                        x2={x + 31}
+                        y2={topY + 6}
+                        stroke={trim}
+                        strokeWidth="1.2"
+                        strokeOpacity="0.75"
+                      />
+                      <circle cx={x + 20} cy={topY + 13} r="2.3" fill={gem} fillOpacity="0.92" />
+                      <circle cx={x + 20} cy={topY + 25.5} r="2" fill="#fde047" fillOpacity="0.92" />
+                    </>
+                  )}
+                </g>
               );
             })}
           </svg>
