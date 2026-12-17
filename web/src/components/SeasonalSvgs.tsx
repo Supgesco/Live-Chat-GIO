@@ -405,6 +405,55 @@ export const FireworkBurstSvg: React.FC<{ size: number; color: string }> = ({ si
   </svg>
 );
 
+export const NewYearChampagneSvg: React.FC<{ size: number }> = ({ size }) => (
+  <svg viewBox="0 0 64 96" width={size} height={Math.round(size * 1.5)}>
+    {/* Espuma e borbulhas saindo da garrafa */}
+    <circle cx="32" cy="8" r="3" fill="#fef08a" />
+    <circle cx="24" cy="14" r="2.2" fill="#ffffff" />
+    <circle cx="41" cy="13" r="2.4" fill="#fde047" />
+    <circle cx="32" cy="17" r="2" fill="#ffffff" />
+    {/* Gargalo com folha dourada */}
+    <rect x="27" y="21" width="10" height="17" rx="2" fill="#eab308" />
+    <rect x="26" y="20" width="12" height="4" rx="1.5" fill="#fde047" />
+    {/* Corpo da garrafa verde-esmeralda escuro */}
+    <path
+      d="M27 37 C22 43, 18 50, 18 58 L18 87 C18 90, 20 92, 23 92 L41 92 C44 92, 46 90, 46 87 L46 58 C46 50, 42 43, 37 37 Z"
+      fill="#065f46"
+      stroke="#10b981"
+      strokeWidth="1.2"
+    />
+    {/* Rótulo dourado elegante */}
+    <rect x="21" y="57" width="22" height="19" rx="2.5" fill="#fbbf24" />
+    <rect x="23" y="59" width="18" height="15" rx="1.5" fill="#fef3c7" fillOpacity="0.85" />
+    <polygon points="32,62 33.4,65.2 36.8,65.2 34,67.2 35,70.5 32,68.5 29,70.5 30,67.2 27.2,65.2 30.6,65.2" fill="#d97706" />
+    {/* Reflexo de vidro */}
+    <path d="M22 52 C22 46, 25 42, 27 40" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.45" />
+  </svg>
+);
+
+export const NewYearGlassSvg: React.FC<{ size: number }> = ({ size }) => (
+  <svg viewBox="0 0 54 88" width={size} height={Math.round(size * 1.62)}>
+    {/* Borbulhas */}
+    <circle cx="24" cy="11" r="2" fill="#fef08a" />
+    <circle cx="31" cy="7" r="2.2" fill="#ffffff" />
+    <circle cx="28" cy="16" r="1.6" fill="#fde047" />
+    {/* Taça flauta */}
+    <path
+      d="M16 18 L38 18 L34 48 C33 54, 21 54, 20 48 Z"
+      fill="#e2e8f0"
+      fillOpacity="0.35"
+      stroke="#f8fafc"
+      strokeWidth="1.8"
+    />
+    {/* Espumante dourado dentro */}
+    <path d="M18 28 L36 28 L33.5 47 C32.5 52, 21.5 52, 20.5 47 Z" fill="#fbbf24" fillOpacity="0.88" />
+    <ellipse cx="27" cy="28" rx="9" ry="2.2" fill="#fef08a" />
+    {/* Haste e base */}
+    <line x1="27" y1="53" x2="27" y2="79" stroke="#f8fafc" strokeWidth="2.4" strokeLinecap="round" />
+    <ellipse cx="27" cy="80" rx="12" ry="3.2" fill="#fde68a" stroke="#f8fafc" strokeWidth="1.2" />
+  </svg>
+);
+
 export const NewYearTopStreamersSvg: React.FC = () => {
   const spirals = [
     { x: 65, w: 36, loops: 4, front: '#fbbf24', back: '#b45309' },

@@ -245,95 +245,105 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         </div>
       )}
 
-      {/* Estrelas penduradas + fogos de artifício adicionais de Ano Novo no topo da barra (z-[5] < z-10) */}
+      {/* Estrelas douradas com laço, bolas zigue-zague dourado/branco, serpentinas e fogos de Ano Novo no topo (z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'ano_novo' && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg className="h-full w-full opacity-85" aria-hidden="true">
+          <svg className="h-full w-full opacity-90" aria-hidden="true">
             <defs>
-              <pattern id="gio-anonovo-top" width="260" height="58" patternUnits="userSpaceOnUse">
-                {/* Cordão dourado com estrelas penduradas */}
+              <linearGradient id="gio-ny-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#fef9c3" />
+                <stop offset="45%" stopColor="#fbbf24" />
+                <stop offset="100%" stopColor="#b45309" />
+              </linearGradient>
+              <radialGradient id="gio-ny-pearl" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="65%" stopColor="#f1f5f9" />
+                <stop offset="100%" stopColor="#cbd5e1" />
+              </radialGradient>
+
+              <pattern id="gio-anonovo-top" width="300" height="58" patternUnits="userSpaceOnUse">
+                {/* Bola branco/dourado zigue-zague com lacinho dourado (x=38, completa até y=46 < 58) */}
+                <line x1="38" y1="0" x2="38" y2="21" stroke="url(#gio-ny-gold)" strokeWidth="1.8" />
+                <polygon points="38,21 32,17.5 32,24.5" fill="url(#gio-ny-gold)" />
+                <polygon points="38,21 44,17.5 44,24.5" fill="url(#gio-ny-gold)" />
+                <circle cx="38" cy="21" r="1.8" fill="#fef9c3" />
+                <circle cx="38" cy="34" r="11" fill="url(#gio-ny-pearl)" />
                 <path
-                  d="M0 4 Q 65 11, 130 4 T 260 4"
+                  d="M28 31 L31.5 28 L35 31 L38.5 28 L42 31 L45.5 28 L48 31"
+                  fill="none"
+                  stroke="#d97706"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M28.5 38 L31.5 35 L35 38 L38.5 35 L42 38 L45.5 35 L47.5 38"
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                {/* Mini serpentina dourada enrolada 1 */}
+                <path
+                  d="M84 8 C90 13, 78 19, 85 25 C90 29, 80 34, 86 39"
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeOpacity="0.9"
+                />
+
+                {/* Estrela dourada facetada média com lacinho (x=130, completa até y=40 < 58) */}
+                <line x1="130" y1="0" x2="130" y2="17" stroke="#f8fafc" strokeWidth="1.6" />
+                <polygon points="130,17 125,14 125,20" fill="url(#gio-ny-gold)" />
+                <polygon points="130,17 135,14 135,20" fill="url(#gio-ny-gold)" />
+                <polygon
+                  points="130,18 133.2,25 141,25 134.8,29.5 137.2,37 130,32.5 122.8,37 125.2,29.5 119,25 126.8,25"
+                  fill="url(#gio-ny-gold)"
+                  stroke="#fef9c3"
+                  strokeWidth="0.6"
+                />
+
+                {/* Estrela dourada menor pendurada mais alta (x=172, completa até y=30 < 58) */}
+                <line x1="172" y1="0" x2="172" y2="11" stroke="#fde68a" strokeWidth="1.5" />
+                <polygon points="172,11 168,8.8 168,13.2" fill="url(#gio-ny-gold)" />
+                <polygon points="172,11 176,8.8 176,13.2" fill="url(#gio-ny-gold)" />
+                <polygon
+                  points="172,12 174.4,17.2 180.2,17.2 175.6,20.5 177.4,26 172,22.6 166.6,26 168.4,20.5 163.8,17.2 169.6,17.2"
+                  fill="url(#gio-ny-gold)"
+                  stroke="#fef9c3"
+                  strokeWidth="0.5"
+                />
+
+                {/* Estrela dourada grande com lacinho (x=216, completa até y=48 < 58) */}
+                <line x1="216" y1="0" x2="216" y2="21" stroke="#f8fafc" strokeWidth="1.8" />
+                <polygon points="216,21 210,17.5 210,24.5" fill="url(#gio-ny-gold)" />
+                <polygon points="216,21 222,17.5 222,24.5" fill="url(#gio-ny-gold)" />
+                <polygon
+                  points="216,22 220,30.5 229.5,30.5 222,36 225,45 216,39.5 207,45 210,36 202.5,30.5 212,30.5"
+                  fill="url(#gio-ny-gold)"
+                  stroke="#fef9c3"
+                  strokeWidth="0.7"
+                />
+
+                {/* Mini serpentina dourada enrolada 2 + brilho + pontinhos dourados */}
+                <path
+                  d="M264 11 C270 16, 258 22, 265 28 C270 32, 260 37, 266 42"
                   fill="none"
                   stroke="#fde047"
-                  strokeWidth="1.6"
-                  strokeOpacity="0.85"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeOpacity="0.9"
                 />
-                <line x1="42" y1="7" x2="42" y2="24" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
-                <polygon
-                  points="42,19 44.2,24 49.5,24 45.2,27.2 46.8,32.2 42,29 37.2,32.2 38.8,27.2 34.5,24 39.8,24"
-                  fill="#fbbf24"
-                />
-                <line x1="130" y1="4" x2="130" y2="17" stroke="#e2e8f0" strokeWidth="1.2" strokeOpacity="0.8" />
-                <polygon
-                  points="130,13 131.8,17.2 136.2,17.2 132.6,19.8 134,24 130,21.4 126,24 127.4,19.8 123.8,17.2 128.2,17.2"
-                  fill="#f8fafc"
-                />
-                <line x1="216" y1="6" x2="216" y2="22" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
-                <polygon
-                  points="216,17 218.2,22 223.5,22 219.2,25.2 220.8,30.2 216,27 211.2,30.2 212.8,25.2 208.5,22 213.8,22"
-                  fill="#fde047"
-                />
-
-                {/* Fogos de artifício adicionais entre as estrelas (completos dentro de 58px) */}
-                <g transform="translate(88, 32)" opacity="0.85">
-                  {Array.from({ length: 10 }).map((_, i) => {
-                    const ang = (i * 36 * Math.PI) / 180;
-                    const r1 = 3.5;
-                    const r2 = i % 2 === 0 ? 15 : 10;
-                    return (
-                      <g key={`ny-fw-a-${i}`}>
-                        <line
-                          x1={Math.cos(ang) * r1}
-                          y1={Math.sin(ang) * r1}
-                          x2={Math.cos(ang) * r2}
-                          y2={Math.sin(ang) * r2}
-                          stroke="#fbbf24"
-                          strokeWidth="1.2"
-                          strokeLinecap="round"
-                        />
-                        <circle
-                          cx={Math.cos(ang) * r2}
-                          cy={Math.sin(ang) * r2}
-                          r="1.1"
-                          fill="#fef9c3"
-                        />
-                      </g>
-                    );
-                  })}
-                  <circle cx="0" cy="0" r="2.2" fill="#fef08a" />
-                </g>
-
-                <g transform="translate(174, 30)" opacity="0.82">
-                  {Array.from({ length: 10 }).map((_, i) => {
-                    const ang = ((i * 36 + 18) * Math.PI) / 180;
-                    const r1 = 3.2;
-                    const r2 = i % 2 === 0 ? 14 : 9.5;
-                    return (
-                      <g key={`ny-fw-b-${i}`}>
-                        <line
-                          x1={Math.cos(ang) * r1}
-                          y1={Math.sin(ang) * r1}
-                          x2={Math.cos(ang) * r2}
-                          y2={Math.sin(ang) * r2}
-                          stroke="#38bdf8"
-                          strokeWidth="1.2"
-                          strokeLinecap="round"
-                        />
-                        <circle
-                          cx={Math.cos(ang) * r2}
-                          cy={Math.sin(ang) * r2}
-                          r="1.1"
-                          fill="#ffffff"
-                        />
-                      </g>
-                    );
-                  })}
-                  <circle cx="0" cy="0" r="2" fill="#e0f2fe" />
-                </g>
+                <circle cx="12" cy="18" r="2" fill="#fbbf24" fillOpacity="0.88" />
+                <circle cx="96" cy="44" r="1.8" fill="#fef08a" fillOpacity="0.85" />
+                <circle cx="172" cy="40" r="2" fill="#fbbf24" fillOpacity="0.85" />
+                <circle cx="286" cy="24" r="2.2" fill="#fde047" fillOpacity="0.88" />
               </pattern>
             </defs>
             <rect width="100%" height="58" fill="url(#gio-anonovo-top)" />

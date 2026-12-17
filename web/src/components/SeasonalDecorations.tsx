@@ -17,7 +17,10 @@ import {
   JuninaCornSvg,
   JuninaStrawHatSvg,
   NewYearBalloonSvg,
+  NewYearChampagneSvg,
+  NewYearGlassSvg,
   SantaSvg,
+  StreamerSvg,
   type CarnivalMaskVisual,
 } from '@/components/SeasonalSvgs';
 
@@ -219,6 +222,25 @@ const NEW_YEAR_SEQUINS: SequinSpec[] = [
   { left: '48%', top: '80%', size: 12, color: '#f59e0b', accent: '#fef08a', duration: '3.3s', delay: '-0.6s' },
   { left: '72%', top: '48%', size: 10, color: '#38bdf8', accent: '#e0f2fe', duration: '3.9s', delay: '-1.8s' },
   { left: '93%', top: '30%', size: 12, color: '#fde047', accent: '#ffffff', duration: '3.1s', delay: '-0.9s' },
+];
+
+const NEW_YEAR_FALLING_ITEMS: Array<{
+  kind: 'champagne' | 'glass' | 'streamer';
+  left: string;
+  size: number;
+  duration: string;
+  delay: string;
+  opacity: number;
+  color?: string;
+}> = [
+  { kind: 'champagne', left: '11%', size: 38, duration: '21s', delay: '-3s', opacity: 0.46 },
+  { kind: 'streamer', left: '19%', size: 18, duration: '17s', delay: '-8s', opacity: 0.55, color: '#fbbf24' },
+  { kind: 'glass', left: '31%', size: 32, duration: '22s', delay: '-12s', opacity: 0.46 },
+  { kind: 'streamer', left: '44%', size: 16, duration: '18.5s', delay: '-5s', opacity: 0.52, color: '#e2e8f0' },
+  { kind: 'champagne', left: '56%', size: 40, duration: '23s', delay: '-15s', opacity: 0.46 },
+  { kind: 'streamer', left: '68%', size: 18, duration: '16.5s', delay: '-10s', opacity: 0.55, color: '#fde047' },
+  { kind: 'glass', left: '79%', size: 34, duration: '20s', delay: '-6s', opacity: 0.46 },
+  { kind: 'streamer', left: '89%', size: 16, duration: '19s', delay: '-13s', opacity: 0.52, color: '#fbbf24' },
 ];
 
 /* ============================================================================
@@ -516,6 +538,25 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
               }}
             >
               <NewYearBalloonSvg size={b.size} color={b.color} highlight={b.highlight} />
+            </div>
+          ))}
+
+          {NEW_YEAR_FALLING_ITEMS.map((item, idx) => (
+            <div
+              key={`ny-fall-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: item.left,
+                opacity: item.opacity,
+                animationDuration: item.duration,
+                animationDelay: item.delay,
+              }}
+            >
+              {item.kind === 'champagne' && <NewYearChampagneSvg size={item.size} />}
+              {item.kind === 'glass' && <NewYearGlassSvg size={item.size} />}
+              {item.kind === 'streamer' && (
+                <StreamerSvg color={item.color ?? '#fbbf24'} width={item.size} />
+              )}
             </div>
           ))}
 
