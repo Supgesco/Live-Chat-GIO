@@ -12,6 +12,10 @@ import {
   EasterTopGarlandSvg,
   FireworkBurstSvg,
   JuninaBalloonSvg,
+  JuninaBonfireSvg,
+  JuninaBrideSvg,
+  JuninaCornSvg,
+  JuninaStrawHatSvg,
   NewYearBalloonSvg,
   NewYearTopStreamersSvg,
   SantaSvg,
@@ -302,6 +306,32 @@ const JUNINA_BALLOONS = [
   { left: '52%', size: 42, c1: '#3b82f6', c2: '#ef4444', c3: '#facc15', duration: '21s', delay: '-7s', opacity: 0.44 },
   { left: '76%', size: 38, c1: '#f97316', c2: '#10b981', c3: '#eab308', duration: '24s', delay: '-16s', opacity: 0.42 },
   { left: '91%', size: 36, c1: '#ec4899', c2: '#facc15', c3: '#0ea5e9', duration: '23s', delay: '-9s', opacity: 0.42 },
+];
+
+const JUNINA_FALLING_ITEMS: Array<{
+  kind: 'bonfire' | 'bride' | 'hat' | 'corn';
+  left: string;
+  size: number;
+  duration: string;
+  delay: string;
+  opacity: number;
+  ribbonColor?: string;
+}> = [
+  { kind: 'bonfire', left: '5%', size: 42, duration: '21s', delay: '-3s', opacity: 0.46 },
+  { kind: 'hat', left: '16%', size: 48, duration: '19s', delay: '-10s', opacity: 0.46, ribbonColor: '#ef4444' },
+  { kind: 'bride', left: '29%', size: 46, duration: '23s', delay: '-5s', opacity: 0.46 },
+  { kind: 'corn', left: '41%', size: 36, duration: '20s', delay: '-14s', opacity: 0.44 },
+  { kind: 'bonfire', left: '55%', size: 44, duration: '22s', delay: '-8s', opacity: 0.46 },
+  { kind: 'hat', left: '67%', size: 46, duration: '20.5s', delay: '-16s', opacity: 0.46, ribbonColor: '#16a34a' },
+  { kind: 'bride', left: '80%', size: 44, duration: '24s', delay: '-12s', opacity: 0.46 },
+  { kind: 'corn', left: '92%', size: 36, duration: '19.5s', delay: '-6s', opacity: 0.44 },
+];
+
+const JUNINA_SPARKS: SequinSpec[] = [
+  { left: '12%', top: '30%', size: 10, color: '#f97316', accent: '#fef08a', duration: '3.2s', delay: '0s' },
+  { left: '34%', top: '74%', size: 9, color: '#facc15', accent: '#ffffff', duration: '3.8s', delay: '-1.4s' },
+  { left: '58%', top: '26%', size: 11, color: '#ef4444', accent: '#fed7aa', duration: '3.4s', delay: '-0.8s' },
+  { left: '82%', top: '68%', size: 10, color: '#f59e0b', accent: '#fef9c3', duration: '3.6s', delay: '-2.1s' },
 ];
 
 const JUNINA_CONFETTI: ConfettiSpec[] = [
@@ -688,6 +718,8 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
       {/* ======================== FESTAS JUNINAS ======================== */}
       {theme.id === 'junina' && (
         <>
+          <SequinLayer items={JUNINA_SPARKS} prefix="junina-spark" />
+
           {JUNINA_BALLOONS.map((b, idx) => (
             <div
               key={`junina-balloon-${idx}`}
@@ -700,6 +732,26 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
               }}
             >
               <JuninaBalloonSvg size={b.size} c1={b.c1} c2={b.c2} c3={b.c3} />
+            </div>
+          ))}
+
+          {JUNINA_FALLING_ITEMS.map((item, idx) => (
+            <div
+              key={`junina-item-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: item.left,
+                opacity: item.opacity,
+                animationDuration: item.duration,
+                animationDelay: item.delay,
+              }}
+            >
+              {item.kind === 'bonfire' && <JuninaBonfireSvg size={item.size} />}
+              {item.kind === 'bride' && <JuninaBrideSvg size={item.size} />}
+              {item.kind === 'hat' && (
+                <JuninaStrawHatSvg size={item.size} ribbonColor={item.ribbonColor ?? '#ef4444'} />
+              )}
+              {item.kind === 'corn' && <JuninaCornSvg size={item.size} />}
             </div>
           ))}
 

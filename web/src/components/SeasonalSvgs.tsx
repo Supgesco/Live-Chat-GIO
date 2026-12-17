@@ -522,6 +522,107 @@ export const JuninaBalloonSvg: React.FC<{
   </svg>
 );
 
+export const JuninaBonfireSvg: React.FC<{ size: number }> = ({ size }) => (
+  <svg viewBox="0 0 72 80" width={size} height={Math.round(size * 1.1)}>
+    {/* Faíscas */}
+    <circle cx="22" cy="14" r="2.2" fill="#fde047" />
+    <circle cx="52" cy="18" r="2" fill="#fb923c" />
+    <circle cx="38" cy="8" r="2.4" fill="#fef08a" />
+    {/* Chama externa vermelha/laranja */}
+    <path
+      d="M36 12 C48 26, 58 38, 52 54 C48 61, 24 61, 20 54 C14 38, 24 26, 36 12 Z"
+      fill="#ef4444"
+    />
+    {/* Chama média laranja */}
+    <path
+      d="M36 22 C44 33, 50 42, 46 54 C42 59, 30 59, 26 54 C22 42, 28 33, 36 22 Z"
+      fill="#f97316"
+    />
+    {/* Chama interna amarela */}
+    <path
+      d="M36 33 C41 40, 43 47, 40 54 C38 57, 34 57, 32 54 C29 47, 31 40, 36 33 Z"
+      fill="#fde047"
+    />
+    {/* Lenhas cruzadas */}
+    <rect x="12" y="57" width="48" height="8" rx="4" fill="#92400e" transform="rotate(14 36 61)" />
+    <rect x="12" y="57" width="48" height="8" rx="4" fill="#78350f" transform="rotate(-14 36 61)" />
+    <circle cx="15" cy="64" r="2.5" fill="#d97706" fillOpacity="0.6" />
+    <circle cx="57" cy="64" r="2.5" fill="#d97706" fillOpacity="0.6" />
+  </svg>
+);
+
+export const JuninaStrawHatSvg: React.FC<{ size: number; ribbonColor: string }> = ({
+  size,
+  ribbonColor,
+}) => (
+  <svg viewBox="0 0 88 58" width={size} height={Math.round(size * 0.66)}>
+    {/* Aba larga de palha */}
+    <ellipse cx="44" cy="40" rx="40" ry="12" fill="#f59e0b" />
+    <ellipse cx="44" cy="39" rx="36" ry="9" fill="#fbbf24" />
+    {/* Copa do chapéu */}
+    <path d="M24 37 C25 14, 32 10, 44 10 C56 10, 63 14, 64 37 Z" fill="#f59e0b" />
+    {/* Linhas sutis de palha trançada */}
+    <path d="M27 24 Q 44 20, 61 24" fill="none" stroke="#d97706" strokeWidth="1.4" strokeDasharray="4 3" />
+    <path d="M29 17 Q 44 14, 59 17" fill="none" stroke="#d97706" strokeWidth="1.2" strokeDasharray="4 3" />
+    {/* Fita colorida e detalhe lateral */}
+    <path d="M24 32 Q 44 37, 64 32 L 64 38 Q 44 43, 24 38 Z" fill={ribbonColor} />
+    <circle cx="58" cy="35" r="3.5" fill="#fef08a" />
+  </svg>
+);
+
+export const JuninaBrideSvg: React.FC<{ size: number }> = ({ size }) => (
+  <svg viewBox="0 0 78 88" width={size} height={Math.round(size * 1.12)}>
+    {/* Véu branco da noivinha */}
+    <path
+      d="M16 32 C10 52, 10 72, 18 82 L60 82 C68 72, 68 52, 62 32 C56 16, 22 16, 16 32 Z"
+      fill="#f8fafc"
+      fillOpacity="0.92"
+      stroke="#e2e8f0"
+      strokeWidth="1.4"
+    />
+    {/* Maria-chiquinha / trancinhas */}
+    <circle cx="19" cy="48" r="8" fill="#78350f" />
+    <circle cx="59" cy="48" r="8" fill="#78350f" />
+    {/* Lacinhos vermelhos nas trancinhas */}
+    <circle cx="22" cy="42" r="3.2" fill="#ef4444" />
+    <circle cx="56" cy="42" r="3.2" fill="#ef4444" />
+    {/* Cabelo superior */}
+    <path d="M21 44 C21 24, 57 24, 57 44 Z" fill="#78350f" />
+    {/* Rosto */}
+    <circle cx="39" cy="47" r="16" fill="#fed7aa" />
+    {/* Franja */}
+    <path d="M24 41 Q 32 33, 39 39 Q 46 33, 54 41 C52 30, 26 30, 24 41 Z" fill="#78350f" />
+    {/* Olhos, bochechas pintadas e sorriso */}
+    <circle cx="33" cy="47" r="2" fill="#1e293b" />
+    <circle cx="45" cy="47" r="2" fill="#1e293b" />
+    <circle cx="28" cy="51" r="3" fill="#fb7185" fillOpacity="0.65" />
+    <circle cx="50" cy="51" r="3" fill="#fb7185" fillOpacity="0.65" />
+    <path d="M35 54 Q 39 58, 43 54" fill="none" stroke="#be123c" strokeWidth="1.6" strokeLinecap="round" />
+    {/* Coroa de florzinhas juninas no véu */}
+    <circle cx="29" cy="24" r="4" fill="#f472b6" />
+    <circle cx="39" cy="21" r="4.5" fill="#facc15" />
+    <circle cx="49" cy="24" r="4" fill="#34d399" />
+    {/* Detalhe do vestido branco com renda */}
+    <path d="M26 65 L52 65 L58 82 L20 82 Z" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.2" />
+    <path d="M32 68 L39 73 L46 68" fill="none" stroke="#f472b6" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
+export const JuninaCornSvg: React.FC<{ size: number }> = ({ size }) => (
+  <svg viewBox="0 0 58 76" width={size} height={Math.round(size * 1.3)}>
+    {/* Espiga dourada */}
+    <ellipse cx="29" cy="30" rx="13" ry="23" fill="#facc15" />
+    {/* Grãos */}
+    <path d="M21 20 H37 M19 28 H39 M20 36 H38 M23 44 H35" stroke="#eab308" strokeWidth="1.6" strokeDasharray="3 3" />
+    <line x1="25" y1="12" x2="25" y2="46" stroke="#eab308" strokeWidth="1.2" strokeOpacity="0.7" />
+    <line x1="33" y1="12" x2="33" y2="46" stroke="#eab308" strokeWidth="1.2" strokeOpacity="0.7" />
+    {/* Palhas verdes */}
+    <path d="M29 66 C14 58, 8 42, 13 28 C18 38, 22 48, 29 56 Z" fill="#16a34a" />
+    <path d="M29 66 C44 58, 50 42, 45 28 C40 38, 36 48, 29 56 Z" fill="#22c55e" />
+    <path d="M24 58 L34 58 L31 71 L27 71 Z" fill="#15803d" />
+  </svg>
+);
+
 export const BrazilRibbonSvg: React.FC<{ size: number }> = ({ size }) => (
   <svg viewBox="0 0 68 48" width={size} height={Math.round(size * 0.7)}>
     <rect x="4" y="6" width="60" height="36" rx="5" fill="#16a34a" />
