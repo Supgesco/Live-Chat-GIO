@@ -7,11 +7,9 @@ import {
   CarnivalSambistaSvg,
   ChristmasGiftSvg,
   ChristmasOrnamentSvg,
-  ChristmasTopGarlandSvg,
   ChristmasTreeSvg,
   EasterBunnySvg,
   EasterEggSvg,
-  EasterTopGarlandSvg,
   FireworkBurstSvg,
   JuninaBalloonSvg,
   JuninaBonfireSvg,
@@ -19,7 +17,6 @@ import {
   JuninaCornSvg,
   JuninaStrawHatSvg,
   NewYearBalloonSvg,
-  NewYearTopStreamersSvg,
   SantaSvg,
   type CarnivalMaskVisual,
 } from '@/components/SeasonalSvgs';
@@ -431,7 +428,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
       {/* ======================== NATAL ======================== */}
       {theme.id === 'natal' && (
         <>
-          <ChristmasTopGarlandSvg />
           <SequinLayer items={NATAL_SPARKLES} prefix="natal-spark" />
 
           {NATAL_FALLING_ITEMS.map((item, idx) => (
@@ -487,7 +483,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
       {/* ======================== ANO NOVO ======================== */}
       {theme.id === 'ano_novo' && (
         <>
-          <NewYearTopStreamersSvg />
           <SequinLayer items={NEW_YEAR_SEQUINS} prefix="ny-seq" />
 
           {NEW_YEAR_FIREWORKS.map((fw, idx) => (
@@ -579,8 +574,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
       {/* ======================== PÁSCOA ======================== */}
       {theme.id === 'pascoa' && (
         <>
-          <EasterTopGarlandSvg />
-
           {EASTER_FALLING_ITEMS.map((item, idx) => (
             <div
               key={`easter-item-${idx}`}

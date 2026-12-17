@@ -123,217 +123,235 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         />
       </div>
 
-      {/* Enfeites de Natal no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {/* Enfeites de Natal no topo da barra (pattern sem distorção/recorte, atrás das letras z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'natal' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-11 overflow-hidden select-none"
+          className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg
-            viewBox="0 0 1200 44"
-            preserveAspectRatio="xMidYMin slice"
-            className="absolute inset-x-0 top-0 h-11 w-full opacity-85"
-          >
-            {/* Festão verde de pinheiro ondulado no topo */}
-            <path
-              d="M-10 4 Q 75 15, 150 5 T 300 5 T 450 5 T 600 5 T 750 5 T 900 5 T 1050 5 T 1210 5"
-              fill="none"
-              stroke="#15803d"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeOpacity="0.85"
-            />
-            <path
-              d="M-10 4 Q 75 15, 150 5 T 300 5 T 450 5 T 600 5 T 750 5 T 900 5 T 1050 5 T 1210 5"
-              fill="none"
-              stroke="#22c55e"
-              strokeWidth="3"
-              strokeDasharray="8 6"
-              strokeLinecap="round"
-              strokeOpacity="0.8"
-            />
+          <svg className="h-full w-full opacity-85" aria-hidden="true">
+            <defs>
+              <pattern id="gio-natal-top" width="240" height="58" patternUnits="userSpaceOnUse">
+                {/* Festão verde de pinheiro ondulado */}
+                <path
+                  d="M0 5 Q 60 15, 120 5 T 240 5"
+                  fill="none"
+                  stroke="#15803d"
+                  strokeWidth="6.5"
+                  strokeLinecap="round"
+                  strokeOpacity="0.88"
+                />
+                <path
+                  d="M0 5 Q 60 15, 120 5 T 240 5"
+                  fill="none"
+                  stroke="#22c55e"
+                  strokeWidth="2.8"
+                  strokeDasharray="7 5"
+                  strokeLinecap="round"
+                  strokeOpacity="0.82"
+                />
 
-            {/* Luzinhas pisca-pisca ao longo do festão */}
-            {Array.from({ length: 24 }).map((_, idx) => {
-              const x = 25 + idx * 50;
-              const y = idx % 2 === 0 ? 9 : 6;
-              const colors = ['#facc15', '#ef4444', '#38bdf8', '#4ade80'];
-              const c = colors[idx % colors.length];
-              return (
-                <g key={`tb-bulb-${idx}`}>
-                  <circle cx={x} cy={y} r="4.5" fill={c} fillOpacity="0.28" />
-                  <circle cx={x} cy={y} r="2.2" fill={c} />
-                </g>
-              );
-            })}
+                {/* Luzinhas pisca-pisca */}
+                <circle cx="30" cy="9" r="4" fill="#facc15" fillOpacity="0.28" />
+                <circle cx="30" cy="9" r="2.2" fill="#facc15" />
+                <circle cx="90" cy="9" r="4" fill="#ef4444" fillOpacity="0.28" />
+                <circle cx="90" cy="9" r="2.2" fill="#ef4444" />
+                <circle cx="150" cy="6" r="4" fill="#38bdf8" fillOpacity="0.28" />
+                <circle cx="150" cy="6" r="2.2" fill="#38bdf8" />
+                <circle cx="210" cy="6" r="4" fill="#4ade80" fillOpacity="0.28" />
+                <circle cx="210" cy="6" r="2.2" fill="#4ade80" />
 
-            {/* Bolas de Natal penduradas */}
-            {Array.from({ length: 15 }).map((_, idx) => {
-              const x = 42 + idx * 80;
-              const len = idx % 2 === 0 ? 19 : 14;
-              const palette = [
-                { color: '#dc2626', accent: '#fde047' },
-                { color: '#eab308', accent: '#ffffff' },
-                { color: '#16a34a', accent: '#fde047' },
-              ];
-              const { color, accent } = palette[idx % palette.length];
-              return (
-                <g key={`tb-orn-${idx}`}>
-                  <line x1={x} y1="6" x2={x} y2={len} stroke="#fde047" strokeWidth="1.2" strokeOpacity="0.85" />
-                  <rect x={x - 2.5} y={len - 1} width="5" height="3.2" rx="1" fill="#fde047" />
-                  <circle cx={x} cy={len + 9} r="8" fill={color} fillOpacity="0.9" />
-                  <path
-                    d={`M ${x - 7} ${len + 9} Q ${x} ${len + 13}, ${x + 7} ${len + 9}`}
-                    fill="none"
-                    stroke={accent}
-                    strokeWidth="1.4"
-                  />
-                  <circle cx={x - 3} cy={len + 6} r="1.8" fill="#ffffff" fillOpacity="0.4" />
-                </g>
-              );
-            })}
+                {/* Bola vermelha pendurada (completa, base em y=41 < 58) */}
+                <line x1="56" y1="10" x2="56" y2="22" stroke="#fde047" strokeWidth="1.2" />
+                <rect x="53.5" y="21" width="5" height="3.2" rx="1" fill="#fde047" />
+                <circle cx="56" cy="32" r="8.5" fill="#dc2626" />
+                <path d="M48.5 32 Q 56 36, 63.5 32" fill="none" stroke="#fde047" strokeWidth="1.5" />
+                <circle cx="53" cy="29" r="1.9" fill="#ffffff" fillOpacity="0.4" />
+
+                {/* Bola dourada pendurada (completa, base em y=36 < 58) */}
+                <line x1="136" y1="6" x2="136" y2="17" stroke="#fde047" strokeWidth="1.2" />
+                <rect x="133.5" y="16" width="5" height="3.2" rx="1" fill="#fde047" />
+                <circle cx="136" cy="27" r="8" fill="#eab308" />
+                <path d="M129 27 Q 136 31, 143 27" fill="none" stroke="#ffffff" strokeWidth="1.4" />
+                <circle cx="133" cy="24" r="1.8" fill="#ffffff" fillOpacity="0.42" />
+
+                {/* Bola verde pendurada (completa, base em y=42 < 58) */}
+                <line x1="204" y1="6" x2="204" y2="23" stroke="#fde047" strokeWidth="1.2" />
+                <rect x="201.5" y="22" width="5" height="3.2" rx="1" fill="#fde047" />
+                <circle cx="204" cy="33" r="8.5" fill="#16a34a" />
+                <path d="M196.5 33 Q 204 37, 211.5 33" fill="none" stroke="#fde047" strokeWidth="1.5" />
+                <circle cx="201" cy="30" r="1.9" fill="#ffffff" fillOpacity="0.4" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="58" fill="url(#gio-natal-top)" />
           </svg>
         </div>
       )}
 
-      {/* Ovos de Páscoa pendurados no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {/* Ovos de Páscoa no topo da barra (pattern sem distorção/recorte, atrás das letras z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'pascoa' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-11 overflow-hidden select-none"
+          className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg
-            viewBox="0 0 1200 44"
-            preserveAspectRatio="xMidYMin slice"
-            className="absolute inset-x-0 top-0 h-11 w-full opacity-85"
-          >
-            {/* Cordão pastel ondulado */}
-            <path
-              d="M-10 4 Q 75 13, 150 4 T 300 4 T 450 4 T 600 4 T 750 4 T 900 4 T 1050 4 T 1210 4"
-              fill="none"
-              stroke="#d8b4fe"
-              strokeWidth="2.2"
-              strokeDasharray="6 5"
-              strokeOpacity="0.85"
-            />
+          <svg className="h-full w-full opacity-85" aria-hidden="true">
+            <defs>
+              <pattern id="gio-pascoa-top" width="240" height="58" patternUnits="userSpaceOnUse">
+                {/* Cordão pastel ondulado */}
+                <path
+                  d="M0 5 Q 60 13, 120 5 T 240 5"
+                  fill="none"
+                  stroke="#d8b4fe"
+                  strokeWidth="2.2"
+                  strokeDasharray="6 5"
+                  strokeOpacity="0.88"
+                />
 
-            {/* Ovos de Páscoa decorados pendurados */}
-            {Array.from({ length: 16 }).map((_, idx) => {
-              const x = 36 + idx * 75;
-              const len = idx % 2 === 0 ? 17 : 12;
-              const palette = [
-                { base: '#c4b5fd', stripe: '#fde047', dot: '#ffffff' },
-                { base: '#f9a8d4', stripe: '#ffffff', dot: '#fde047' },
-                { base: '#6ee7b7', stripe: '#a78bfa', dot: '#ffffff' },
-                { base: '#fde68a', stripe: '#f472b6', dot: '#a855f7' },
-                { base: '#93c5fd', stripe: '#fde047', dot: '#ffffff' },
-              ];
-              const { base, stripe, dot } = palette[idx % palette.length];
-              const cy = len + 10;
-              return (
-                <g key={`tb-egg-${idx}`}>
-                  <line x1={x} y1="5" x2={x} y2={len} stroke="#f5d0fe" strokeWidth="1.2" strokeOpacity="0.85" />
-                  <ellipse cx={x} cy={cy} rx="7.5" ry="9.5" fill={base} fillOpacity="0.92" />
-                  <path
-                    d={`M ${x - 6.5} ${cy} L ${x - 3} ${cy - 2.6} L ${x} ${cy} L ${x + 3} ${cy - 2.6} L ${x + 6.5} ${cy}`}
-                    fill="none"
-                    stroke={stripe}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <circle cx={x} cy={cy - 4.8} r="1.2" fill={dot} />
-                  <circle cx={x - 3} cy={cy + 4} r="1.1" fill={dot} />
-                  <circle cx={x + 3} cy={cy + 4} r="1.1" fill={dot} />
-                </g>
-              );
-            })}
+                {/* Ovo 1 — Lilás (base em y=42 < 58) */}
+                <line x1="40" y1="8" x2="40" y2="20" stroke="#f5d0fe" strokeWidth="1.3" />
+                <ellipse cx="40" cy="31" rx="8" ry="10.5" fill="#c4b5fd" />
+                <path d="M33 31 L36.5 28 L40 31 L43.5 28 L47 31" fill="none" stroke="#fde047" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="40" cy="25.5" r="1.3" fill="#ffffff" />
+                <circle cx="37" cy="35.5" r="1.2" fill="#ffffff" />
+                <circle cx="43" cy="35.5" r="1.2" fill="#ffffff" />
+
+                {/* Ovo 2 — Rosa (base em y=37 < 58) */}
+                <line x1="100" y1="8" x2="100" y2="16" stroke="#f5d0fe" strokeWidth="1.3" />
+                <ellipse cx="100" cy="26.5" rx="7.8" ry="10" fill="#f9a8d4" />
+                <path d="M93.5 26.5 L96.8 23.8 L100 26.5 L103.2 23.8 L106.5 26.5" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="100" cy="21" r="1.3" fill="#fde047" />
+                <circle cx="97" cy="31" r="1.2" fill="#fde047" />
+                <circle cx="103" cy="31" r="1.2" fill="#fde047" />
+
+                {/* Ovo 3 — Menta (base em y=43 < 58) */}
+                <line x1="160" y1="6" x2="160" y2="21" stroke="#f5d0fe" strokeWidth="1.3" />
+                <ellipse cx="160" cy="32" rx="8" ry="10.5" fill="#6ee7b7" />
+                <path d="M153 32 L156.5 29 L160 32 L163.5 29 L167 32" fill="none" stroke="#a78bfa" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="160" cy="26.5" r="1.3" fill="#ffffff" />
+                <circle cx="157" cy="36.5" r="1.2" fill="#ffffff" />
+                <circle cx="163" cy="36.5" r="1.2" fill="#ffffff" />
+
+                {/* Ovo 4 — Amarelo-creme (base em y=38 < 58) */}
+                <line x1="215" y1="6" x2="215" y2="17" stroke="#f5d0fe" strokeWidth="1.3" />
+                <ellipse cx="215" cy="27.5" rx="7.8" ry="10" fill="#fde68a" />
+                <path d="M208.5 27.5 L211.8 24.8 L215 27.5 L218.2 24.8 L221.5 27.5" fill="none" stroke="#f472b6" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="215" cy="22" r="1.3" fill="#a855f7" />
+                <circle cx="212" cy="32" r="1.2" fill="#a855f7" />
+                <circle cx="218" cy="32" r="1.2" fill="#a855f7" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="58" fill="url(#gio-pascoa-top)" />
           </svg>
         </div>
       )}
 
-      {/* Bandeirinhas elaboradas de Carnaval no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {/* Estrelas e brilhos de Ano Novo no topo da barra (pattern sem recorte, atrás das letras z-[5] < z-10) */}
+      {activeSeasonalTheme?.id === 'ano_novo' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
+        >
+          <svg className="h-full w-full opacity-80" aria-hidden="true">
+            <defs>
+              <pattern id="gio-anonovo-top" width="220" height="56" patternUnits="userSpaceOnUse">
+                <path
+                  d="M0 4 Q 55 11, 110 4 T 220 4"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.85"
+                />
+                <line x1="42" y1="7" x2="42" y2="24" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
+                <polygon
+                  points="42,19 44.2,24 49.5,24 45.2,27.2 46.8,32.2 42,29 37.2,32.2 38.8,27.2 34.5,24 39.8,24"
+                  fill="#fbbf24"
+                />
+                <line x1="110" y1="4" x2="110" y2="17" stroke="#e2e8f0" strokeWidth="1.2" strokeOpacity="0.8" />
+                <polygon
+                  points="110,13 111.8,17.2 116.2,17.2 112.6,19.8 114,24 110,21.4 106,24 107.4,19.8 103.8,17.2 108.2,17.2"
+                  fill="#f8fafc"
+                />
+                <line x1="176" y1="6" x2="176" y2="22" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
+                <polygon
+                  points="176,17 178.2,22 183.5,22 179.2,25.2 180.8,30.2 176,27 171.2,30.2 172.8,25.2 168.5,22 173.8,22"
+                  fill="#fde047"
+                />
+              </pattern>
+            </defs>
+            <rect width="100%" height="56" fill="url(#gio-anonovo-top)" />
+          </svg>
+        </div>
+      )}
+
+      {/* Bandeirinhas elaboradas de Carnaval no topo da barra (pattern sem distorção/recorte, atrás das letras z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'carnaval' && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-9 overflow-hidden select-none"
+          className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg
-            viewBox="0 0 1200 34"
-            preserveAspectRatio="xMidYMin slice"
-            className="absolute inset-x-0 top-0 h-9 w-full opacity-80"
-          >
-            {/* Cordão dourado em arcos suaves */}
-            <path
-              d="M0 3 Q 75 9, 150 3 T 300 3 T 450 3 T 600 3 T 750 3 T 900 3 T 1050 3 T 1200 3"
-              fill="none"
-              stroke="#fde047"
-              strokeWidth="1.6"
-              strokeOpacity="0.9"
-            />
+          <svg className="h-full w-full opacity-82" aria-hidden="true">
+            <defs>
+              <pattern id="gio-carnaval-top" width="240" height="56" patternUnits="userSpaceOnUse">
+                {/* Cordão dourado em arcos suaves */}
+                <path
+                  d="M0 3 Q 60 9, 120 3 T 240 3"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.9"
+                />
 
-            {/* Bandeirinhas festivas elaboradas (cauda de andorinha + borda dourada + brilho interno + pingente) */}
-            {Array.from({ length: 30 }).map((_, idx) => {
-              const x = idx * 40;
-              const palette = [
-                { fill: '#a855f7', trim: '#fde047', gem: '#38bdf8' },
-                { fill: '#ec4899', trim: '#fef08a', gem: '#facc15' },
-                { fill: '#f59e0b', trim: '#ffffff', gem: '#ec4899' },
-                { fill: '#10b981', trim: '#fde047', gem: '#ffffff' },
-                { fill: '#0ea5e9', trim: '#fde047', gem: '#f472b6' },
-                { fill: '#f43f5e', trim: '#fef08a', gem: '#34d399' },
-              ];
-              const { fill, trim, gem } = palette[idx % palette.length];
-              const isSwallowtail = idx % 2 === 0;
-              const topY = 4 + ((idx % 3 === 1) ? 2 : 0);
-
-              return (
-                <g key={`tb-flag-${idx}`}>
-                  {isSwallowtail ? (
-                    <>
-                      {/* Bandeirinha com corte em cauda de andorinha */}
-                      <polygon
-                        points={`${x + 3},${topY} ${x + 37},${topY} ${x + 34},${topY + 23} ${x + 20},${topY + 17} ${x + 6},${topY + 23}`}
-                        fill={fill}
-                        fillOpacity="0.82"
-                        stroke={trim}
-                        strokeWidth="1.1"
-                        strokeOpacity="0.85"
-                      />
-                      {/* Losango brilhante central */}
-                      <polygon
-                        points={`${x + 20},${topY + 5} ${x + 24},${topY + 10} ${x + 20},${topY + 15} ${x + 16},${topY + 10}`}
-                        fill={gem}
-                        fillOpacity="0.9"
-                      />
-                    </>
-                  ) : (
-                    <>
-                      {/* Bandeirinha pontiaguda com barra dourada e pingente */}
-                      <polygon
-                        points={`${x + 4},${topY} ${x + 36},${topY} ${x + 20},${topY + 24}`}
-                        fill={fill}
-                        fillOpacity="0.82"
-                        stroke={trim}
-                        strokeWidth="1.1"
-                        strokeOpacity="0.85"
-                      />
-                      <line
-                        x1={x + 9}
-                        y1={topY + 6}
-                        x2={x + 31}
-                        y2={topY + 6}
-                        stroke={trim}
-                        strokeWidth="1.2"
-                        strokeOpacity="0.75"
-                      />
-                      <circle cx={x + 20} cy={topY + 13} r="2.3" fill={gem} fillOpacity="0.92" />
-                      <circle cx={x + 20} cy={topY + 25.5} r="2" fill="#fde047" fillOpacity="0.92" />
-                    </>
-                  )}
-                </g>
-              );
-            })}
+                {[
+                  { x: 0, fill: '#a855f7', trim: '#fde047', gem: '#38bdf8', swallow: true },
+                  { x: 40, fill: '#ec4899', trim: '#fef08a', gem: '#facc15', swallow: false },
+                  { x: 80, fill: '#f59e0b', trim: '#ffffff', gem: '#ec4899', swallow: true },
+                  { x: 120, fill: '#10b981', trim: '#fde047', gem: '#ffffff', swallow: false },
+                  { x: 160, fill: '#0ea5e9', trim: '#fde047', gem: '#f472b6', swallow: true },
+                  { x: 200, fill: '#f43f5e', trim: '#fef08a', gem: '#34d399', swallow: false },
+                ].map((f, idx) => (
+                  <g key={`cflag-${idx}`}>
+                    {f.swallow ? (
+                      <>
+                        <polygon
+                          points={`${f.x + 3},5 ${f.x + 37},5 ${f.x + 34},29 ${f.x + 20},23 ${f.x + 6},29`}
+                          fill={f.fill}
+                          fillOpacity="0.84"
+                          stroke={f.trim}
+                          strokeWidth="1.1"
+                        />
+                        <polygon
+                          points={`${f.x + 20},10 ${f.x + 24},15 ${f.x + 20},20 ${f.x + 16},15`}
+                          fill={f.gem}
+                          fillOpacity="0.92"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <polygon
+                          points={`${f.x + 4},5 ${f.x + 36},5 ${f.x + 20},30`}
+                          fill={f.fill}
+                          fillOpacity="0.84"
+                          stroke={f.trim}
+                          strokeWidth="1.1"
+                        />
+                        <line
+                          x1={f.x + 9}
+                          y1={11}
+                          x2={f.x + 31}
+                          y2={11}
+                          stroke={f.trim}
+                          strokeWidth="1.2"
+                          strokeOpacity="0.8"
+                        />
+                        <circle cx={f.x + 20} cy={18} r="2.3" fill={f.gem} />
+                        <circle cx={f.x + 20} cy={32.5} r="2.1" fill="#fde047" />
+                      </>
+                    )}
+                  </g>
+                ))}
+              </pattern>
+            </defs>
+            <rect width="100%" height="56" fill="url(#gio-carnaval-top)" />
           </svg>
         </div>
       )}
