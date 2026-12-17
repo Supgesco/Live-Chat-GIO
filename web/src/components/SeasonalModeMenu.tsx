@@ -12,6 +12,7 @@ interface SeasonalModeMenuProps {
   activeTheme: SeasonalThemeConfig | null;
   onChangeMode: (next: SeasonalMode) => void;
   variant?: 'topbar' | 'login';
+  canPreviewThemes?: boolean;
 }
 
 export const SeasonalModeMenu: React.FC<SeasonalModeMenuProps> = ({
@@ -19,6 +20,7 @@ export const SeasonalModeMenu: React.FC<SeasonalModeMenuProps> = ({
   activeTheme,
   onChangeMode,
   variant = 'topbar',
+  canPreviewThemes = false,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -167,51 +169,55 @@ export const SeasonalModeMenu: React.FC<SeasonalModeMenuProps> = ({
             </button>
           </div>
 
-          <div className="border-t border-gray-100 px-3.5 pb-1 pt-2 dark:border-gray-800">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Pré-visualizar feriados
-            </p>
-          </div>
+          {canPreviewThemes && (
+            <>
+              <div className="border-t border-gray-100 px-3.5 pb-1 pt-2 dark:border-gray-800">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Pré-visualizar feriados
+                </p>
+              </div>
 
-          <div className="space-y-0.5 p-2 pt-1">
-            {SEASONAL_THEME_LIST.map((theme) => {
-              const selected = mode === theme.id;
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    onChangeMode(theme.id);
-                    setOpen(false);
-                  }}
-                  className={[
-                    'flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition cursor-pointer',
-                    selected
-                      ? 'bg-sky-50 text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
-                      : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-800/80',
-                  ].join(' ')}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-2xs"
-                      style={{ backgroundImage: theme.accentGradient }}
+              <div className="space-y-0.5 p-2 pt-1">
+                {SEASONAL_THEME_LIST.map((theme) => {
+                  const selected = mode === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        onChangeMode(theme.id);
+                        setOpen(false);
+                      }}
+                      className={[
+                        'flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition cursor-pointer',
+                        selected
+                          ? 'bg-sky-50 text-[#005a92] dark:bg-sky-950/60 dark:text-sky-300'
+                          : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-800/80',
+                      ].join(' ')}
                     >
-                      <i className={`bi ${theme.icon} text-xs drop-shadow-xs`} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold">{theme.name}</p>
-                      <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
-                        {theme.periodLabel}
-                      </p>
-                    </div>
-                  </div>
-                  {selected && <i className="bi bi-check-lg shrink-0 text-sm" />}
-                </button>
-              );
-            })}
-          </div>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-2xs"
+                          style={{ backgroundImage: theme.accentGradient }}
+                        >
+                          <i className={`bi ${theme.icon} text-xs drop-shadow-xs`} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold">{theme.name}</p>
+                          <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                            {theme.periodLabel}
+                          </p>
+                        </div>
+                      </div>
+                      {selected && <i className="bi bi-check-lg shrink-0 text-sm" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

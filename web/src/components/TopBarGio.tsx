@@ -680,12 +680,13 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
           </button>
         )}
 
-        {/* Modo de Decoração Sazonal (Calendário de Feriados) */}
+        {/* Modo de Decoração Sazonal (Calendário de Feriados — pré-visualização restrita ao Admin) */}
         <SeasonalModeMenu
           mode={seasonalMode}
           activeTheme={activeSeasonalTheme}
           onChangeMode={onChangeSeasonalMode}
           variant="topbar"
+          canPreviewThemes={isAdmin}
         />
 
         {/* Alternador Oficial do Ecossistema GIO (filtrado pelos acessos do usuário) */}

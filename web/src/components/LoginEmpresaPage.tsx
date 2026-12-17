@@ -546,6 +546,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                   activeTheme={activeSeasonalTheme}
                   onChangeMode={onChangeSeasonalMode}
                   variant="login"
+                  canPreviewThemes={false}
                 />
               )}
 

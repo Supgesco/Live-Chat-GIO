@@ -85,10 +85,6 @@ export default function App() {
     document.documentElement.classList.contains('dark')
   );
   const [seasonalMode, setSeasonalMode] = useState<SeasonalMode>(() => loadSeasonalMode());
-  const activeSeasonalTheme = useMemo(
-    () => resolveActiveSeasonalTheme(seasonalMode),
-    [seasonalMode]
-  );
   const handleChangeSeasonalMode = useCallback((next: SeasonalMode) => {
     setSeasonalMode(next);
     saveSeasonalMode(next);
@@ -103,6 +99,15 @@ export default function App() {
   const [simulation, setSimulation] = useState<SimulationState>(() => loadSimulationState());
   const [access, setAccess] = useState<GioAccessContext | null>(null);
   const [authBlocked, setAuthBlocked] = useState<{ message: string; loginUrl: string } | null>(null);
+  const canPreviewSeasonalThemes = Boolean(!loginRoute && !authBlocked && access?.is_admin);
+  const effectiveSeasonalMode: SeasonalMode =
+    canPreviewSeasonalThemes || seasonalMode === 'auto' || seasonalMode === 'off'
+      ? seasonalMode
+      : 'auto';
+  const activeSeasonalTheme = useMemo(
+    () => resolveActiveSeasonalTheme(effectiveSeasonalMode),
+    [effectiveSeasonalMode]
+  );
 
   const [activeView, setActiveView] = useState<ActiveView>('chat');
   const [chatSubTab, setChatSubTab] = useState<'conversas' | 'historico' | 'encaminhadas'>(
@@ -663,7 +668,7 @@ export default function App() {
           onReturnToPanel={handleReturnFromLogin}
           darkMode={darkMode}
           onToggleDarkMode={handleToggleDarkModeSimple}
-          seasonalMode={seasonalMode}
+          seasonalMode={effectiveSeasonalMode}
           activeSeasonalTheme={activeSeasonalTheme}
           onChangeSeasonalMode={handleChangeSeasonalMode}
           onAuthenticated={() => handleCompanyAuthenticated()}
@@ -730,7 +735,7 @@ export default function App() {
           gio={gioSummary}
           ecosystemApps={ecosystemApps}
           simulation={simulation}
-          seasonalMode={seasonalMode}
+          seasonalMode={effectiveSeasonalMode}
           activeSeasonalTheme={activeSeasonalTheme}
           onChangeSeasonalMode={handleChangeSeasonalMode}
           onChangeSimulation={handleChangeSimulation}
