@@ -701,7 +701,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           setIdentifier(formatIdentifierSmart(e.target.value));
                           if (errorMsg) setErrorMsg(null);
                         }}
-                        placeholder="00.000.000/0001-00 ou contato@empresa.com.br"
+                        placeholder="Digite seu CNPJ ou e-mail"
                         disabled={loading}
                         className="gio-input"
                       />
@@ -1274,7 +1274,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                               setForgotIdentifier(formatIdentifierSmart(e.target.value));
                               if (errorMsg) setErrorMsg(null);
                             }}
-                            placeholder="00.000.000/0001-00 ou contato@empresa.com.br"
+                            placeholder="Digite seu CNPJ ou e-mail"
                             disabled={loading}
                             className="gio-input"
                           />
