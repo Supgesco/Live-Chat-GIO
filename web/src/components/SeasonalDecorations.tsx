@@ -509,7 +509,7 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
 
   return (
     <>
-      {/* Detalhe discreto na borda superior: bandeirinhas (Festas Juninas) ou serpentinas (Carnaval) */}
+      {/* Bandeirinhas discretas no topo apenas para Festas Juninas */}
       {theme.id === 'junina' && (
         <div
           aria-hidden="true"
@@ -529,64 +529,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
                   points={`${x},0 ${x + 30},0 ${x + 15},18`}
                   fill={fill}
                   fillOpacity="0.72"
-                />
-              );
-            })}
-          </svg>
-        </div>
-      )}
-
-      {theme.id === 'carnaval' && (
-        <div
-          aria-hidden="true"
-          className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-8 overflow-hidden select-none"
-        >
-          <svg
-            viewBox="0 0 1200 32"
-            preserveAspectRatio="xMidYMin slice"
-            className="absolute inset-x-0 top-0 h-8 w-full opacity-90"
-          >
-            {/* Serpentinas espirais e onduladas penduradas da borda superior */}
-            {Array.from({ length: 24 }).map((_, idx) => {
-              const x = 22 + idx * 50;
-              const palette = [
-                { front: '#fbbf24', back: '#d97706' },
-                { front: '#f97316', back: '#c2410c' },
-                { front: '#34d399', back: '#047857' },
-                { front: '#ec4899', back: '#be185d' },
-                { front: '#38bdf8', back: '#0369a1' },
-                { front: '#a855f7', back: '#7e22ce' },
-              ];
-              const { front, back } = palette[idx % palette.length];
-              const isSpiral = idx % 2 === 0;
-              if (isSpiral) {
-                return (
-                  <g key={`top-serp-${idx}`}>
-                    <path
-                      d={`M ${x - 7} 0 C ${x - 7} 4, ${x + 7} 6, ${x + 7} 9 L ${x + 7} 13 C ${x + 7} 10, ${x - 7} 8, ${x - 7} 4 Z`}
-                      fill={front}
-                    />
-                    <path
-                      d={`M ${x + 7} 9 C ${x + 7} 13, ${x - 7} 15, ${x - 7} 18 L ${x - 7} 22 C ${x - 7} 19, ${x + 7} 17, ${x + 7} 13 Z`}
-                      fill={back}
-                      fillOpacity="0.88"
-                    />
-                    <path
-                      d={`M ${x - 7} 18 C ${x - 7} 22, ${x + 6} 24, ${x + 6} 27 L ${x + 6} 30 C ${x + 6} 27, ${x - 7} 25, ${x - 7} 22 Z`}
-                      fill={front}
-                    />
-                  </g>
-                );
-              }
-              return (
-                <path
-                  key={`top-serp-${idx}`}
-                  d={`M ${x} 0 C ${x + 9} 7, ${x - 9} 14, ${x + 6} 21 C ${x - 5} 25, ${x + 4} 28, ${x} 31`}
-                  fill="none"
-                  stroke={front}
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeOpacity="0.9"
                 />
               );
             })}

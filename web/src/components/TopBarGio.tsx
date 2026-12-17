@@ -123,6 +123,64 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         />
       </div>
 
+      {/* Serpentinas de Carnaval no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {activeSeasonalTheme?.id === 'carnaval' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-10 overflow-hidden select-none"
+        >
+          <svg
+            viewBox="0 0 1200 38"
+            preserveAspectRatio="xMidYMin slice"
+            className="absolute inset-x-0 top-0 h-10 w-full opacity-75"
+          >
+            {Array.from({ length: 24 }).map((_, idx) => {
+              const x = 22 + idx * 50;
+              const palette = [
+                { front: '#fbbf24', back: '#d97706' },
+                { front: '#f97316', back: '#c2410c' },
+                { front: '#34d399', back: '#047857' },
+                { front: '#ec4899', back: '#be185d' },
+                { front: '#38bdf8', back: '#0369a1' },
+                { front: '#a855f7', back: '#7e22ce' },
+              ];
+              const { front, back } = palette[idx % palette.length];
+              const isSpiral = idx % 2 === 0;
+              if (isSpiral) {
+                return (
+                  <g key={`tb-serp-${idx}`}>
+                    <path
+                      d={`M ${x - 7} 0 C ${x - 7} 5, ${x + 7} 7, ${x + 7} 11 L ${x + 7} 16 C ${x + 7} 12, ${x - 7} 10, ${x - 7} 5 Z`}
+                      fill={front}
+                    />
+                    <path
+                      d={`M ${x + 7} 11 C ${x + 7} 16, ${x - 7} 18, ${x - 7} 22 L ${x - 7} 27 C ${x - 7} 23, ${x + 7} 21, ${x + 7} 16 Z`}
+                      fill={back}
+                      fillOpacity="0.88"
+                    />
+                    <path
+                      d={`M ${x - 7} 22 C ${x - 7} 27, ${x + 6} 29, ${x + 6} 33 L ${x + 6} 37 C ${x + 6} 33, ${x - 7} 31, ${x - 7} 27 Z`}
+                      fill={front}
+                    />
+                  </g>
+                );
+              }
+              return (
+                <path
+                  key={`tb-serp-${idx}`}
+                  d={`M ${x} 0 C ${x + 9} 8, ${x - 9} 16, ${x + 6} 25 C ${x - 5} 30, ${x + 4} 34, ${x} 37`}
+                  fill="none"
+                  stroke={front}
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeOpacity="0.9"
+                />
+              );
+            })}
+          </svg>
+        </div>
+      )}
+
       {/* Lado esquerdo */}
       <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2 sm:gap-3.5">
         <button
