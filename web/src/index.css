@@ -82,11 +82,15 @@
   .animate-troca-setor,
   .animate-tremidinha,
   .gio-seasonal-fall,
-  .gio-seasonal-float {
+  .gio-seasonal-float,
+  .gio-carnaval-confetti,
+  .gio-carnaval-sequin,
+  .gio-carnaval-mask {
     animation: none !important;
   }
   .gio-seasonal-fall,
-  .gio-seasonal-float {
+  .gio-seasonal-float,
+  .gio-carnaval-confetti {
     display: none !important;
   }
 }
@@ -115,6 +119,48 @@
   }
 }
 
+@keyframes gioCarnavalConfetti {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  25% {
+    transform: translate3d(18px, 24vh, 0) rotateX(180deg) rotateY(90deg) rotateZ(95deg);
+  }
+  50% {
+    transform: translate3d(-16px, 54vh, 0) rotateX(360deg) rotateY(180deg) rotateZ(190deg);
+  }
+  75% {
+    transform: translate3d(14px, 82vh, 0) rotateX(540deg) rotateY(270deg) rotateZ(285deg);
+  }
+  100% {
+    transform: translate3d(-12px, 112vh, 0) rotateX(720deg) rotateY(360deg) rotateZ(360deg);
+  }
+}
+
+@keyframes gioCarnavalSequin {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.85) rotate(0deg);
+    filter: brightness(0.95);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.18) rotate(22deg);
+    filter: brightness(1.35);
+  }
+}
+
+@keyframes gioCarnavalMaskSway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(4deg);
+  }
+}
+
 .gio-seasonal-fall {
   animation-name: gioSeasonalFall;
   animation-timing-function: linear;
@@ -125,6 +171,27 @@
 .gio-seasonal-float {
   animation-name: gioSeasonalFloat;
   animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.gio-carnaval-confetti {
+  animation-name: gioCarnavalConfetti;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.gio-carnaval-sequin {
+  animation-name: gioCarnavalSequin;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.gio-carnaval-mask {
+  animation-name: gioCarnavalMaskSway;
+  animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
   will-change: transform;
 }
