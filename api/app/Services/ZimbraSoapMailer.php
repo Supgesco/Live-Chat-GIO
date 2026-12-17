@@ -156,10 +156,14 @@ class ZimbraSoapMailer
     ): void {
         $content = ($htmlBody !== null && trim($htmlBody) !== '')
             ? [
-                'ct' => 'multipart/alternative',
                 'mp' => [
-                    ['ct' => 'text/plain', 'content' => ['_content' => $textBody]],
-                    ['ct' => 'text/html', 'content' => ['_content' => $htmlBody]],
+                    [
+                        'ct' => 'multipart/alternative',
+                        'mp' => [
+                            ['ct' => 'text/plain', 'content' => ['_content' => $textBody]],
+                            ['ct' => 'text/html', 'content' => ['_content' => $htmlBody]],
+                        ],
+                    ],
                 ],
             ]
             : [

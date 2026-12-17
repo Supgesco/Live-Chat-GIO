@@ -61,7 +61,7 @@
   </table>
 
   <p style="margin:0 0 18px;font-size:13px;line-height:1.65;color:#475569;text-align:center;">
-    Digite este código na tela de <strong>Primeiro acesso</strong> do GIO Empresas para confirmar sua identidade e definir sua senha corporativa.
+    Informe este código na tela de <strong>Primeiro acesso</strong> do GIO Empresas para definir sua senha corporativa.
   </p>
 
   <!-- Aviso de Segurança -->
