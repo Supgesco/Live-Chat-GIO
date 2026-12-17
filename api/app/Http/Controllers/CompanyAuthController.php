@@ -191,8 +191,10 @@ class CompanyAuthController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
+        $deliveryEmail = $this->resolveTestCompanyDeliveryEmail($cnpjDigits, $email);
+
         try {
-            Mail::to($email)->send(new CompanyFirstAccessTokenMail(
+            Mail::to($deliveryEmail)->send(new CompanyFirstAccessTokenMail(
                 companyName: $gioCompany['nome_empresa'],
                 cnpjFormatted: $cnpjFormatted,
                 token: $plainCode,
@@ -225,6 +227,10 @@ class CompanyAuthController extends Controller
             'resend_cooldown_seconds' => self::FIRST_ACCESS_RESEND_COOLDOWN_SECONDS,
             'mail_driver' => $mailer,
         ];
+
+        if ($deliveryEmail !== $email) {
+            $payload['delivered_to'] = $deliveryEmail;
+        }
 
         if ($exposeDevToken) {
             $payload['dev_token'] = $plainCode;
@@ -427,8 +433,10 @@ class CompanyAuthController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
+        $deliveryEmail = $this->resolveTestCompanyDeliveryEmail($account->cnpj_digits, $account->email);
+
         try {
-            Mail::to($account->email)->send(new CompanyPasswordResetTokenMail(
+            Mail::to($deliveryEmail)->send(new CompanyPasswordResetTokenMail(
                 companyName: $account->company_name,
                 cnpjFormatted: $cnpjFormatted,
                 token: $plainCode,
@@ -451,7 +459,7 @@ class CompanyAuthController extends Controller
         $payload = [
             'sent' => true,
             'sender' => $supportEmail,
-            'email_masked' => $this->maskEmail($account->email),
+            'email_masked' => $this->maskEmail($deliveryEmail),
             'empresa' => [
                 'id_empresa' => (int) $account->gio_empresa_id,
                 'nome_empresa' => $account->company_name,
@@ -461,6 +469,10 @@ class CompanyAuthController extends Controller
             'resend_cooldown_seconds' => self::PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
             'mail_driver' => $mailer,
         ];
+
+        if ($deliveryEmail !== $account->email) {
+            $payload['delivered_to'] = $deliveryEmail;
+        }
 
         if ($exposeDevToken) {
             $payload['dev_token'] = $plainCode;
@@ -682,7 +694,8 @@ class CompanyAuthController extends Controller
         }
 
         $cfgEmail = mb_strtolower(trim((string) config('services.gio.test_company.email', '')));
-        if ($cfgEmail !== '' && $email !== $cfgEmail) {
+        $cfgRedirectEmail = mb_strtolower(trim((string) config('services.gio.test_company.redirect_email', '')));
+        if ($cfgRedirectEmail === '' && $cfgEmail !== '' && $email !== $cfgEmail) {
             return 'email_mismatch';
         }
 
@@ -696,6 +709,27 @@ class CompanyAuthController extends Controller
             'cnpj' => GioIntegrationService::formatCnpj($cfgCnpj),
             'cnpj_digits' => $cfgCnpj,
         ];
+    }
+
+    /**
+     * Em ambientes não produtivos, redireciona o destinatário de entrega de e-mail do CNPJ de teste
+     * quando `GIO_TEST_COMPANY_REDIRECT_EMAIL` está configurado (permitindo informar um e-mail corporativo
+     * fictício no cadastro enquanto o token é entregue na caixa pessoal de homologação).
+     */
+    protected function resolveTestCompanyDeliveryEmail(string $cnpjDigits, string $corporateEmail): string
+    {
+        if (app()->isProduction() || !config('services.gio.test_company.enabled', false)) {
+            return $corporateEmail;
+        }
+
+        $cfgCnpj = preg_replace('/\D+/', '', (string) config('services.gio.test_company.cnpj', '')) ?? '';
+        $cfgRedirectEmail = mb_strtolower(trim((string) config('services.gio.test_company.redirect_email', '')));
+
+        if (strlen($cfgCnpj) === 14 && $cnpjDigits === $cfgCnpj && $cfgRedirectEmail !== '') {
+            return $cfgRedirectEmail;
+        }
+
+        return $corporateEmail;
     }
 
     /**

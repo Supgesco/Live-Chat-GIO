@@ -45,6 +45,7 @@ return [
             'id' => (int) env('GIO_TEST_COMPANY_ID', 990001),
             'cnpj' => preg_replace('/\D+/', '', (string) env('GIO_TEST_COMPANY_CNPJ', '')) ?: null,
             'email' => mb_strtolower(trim((string) env('GIO_TEST_COMPANY_EMAIL', ''))) ?: null,
+            'redirect_email' => mb_strtolower(trim((string) env('GIO_TEST_COMPANY_REDIRECT_EMAIL', ''))) ?: null,
             'name' => trim((string) env('GIO_TEST_COMPANY_NAME', 'EMPRESA TESTE HOMOLOGACAO LTDA')),
         ],
     ],

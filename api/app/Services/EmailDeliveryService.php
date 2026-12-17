@@ -46,9 +46,18 @@ class EmailDeliveryService
         $textBody = View::make('emails.company-welcome-text', $viewData)->render();
         $htmlBody = View::make('emails.company-welcome', $viewData)->render();
 
+        $deliveryEmail = $account->email;
+        if (!app()->isProduction() && config('services.gio.test_company.enabled', false)) {
+            $cfgCnpj = preg_replace('/\D+/', '', (string) config('services.gio.test_company.cnpj', '')) ?? '';
+            $cfgRedirectEmail = mb_strtolower(trim((string) config('services.gio.test_company.redirect_email', '')));
+            if (strlen($cfgCnpj) === 14 && $account->cnpj_digits === $cfgCnpj && $cfgRedirectEmail !== '') {
+                $deliveryEmail = $cfgRedirectEmail;
+            }
+        }
+
         $queueItem = EmailQueueItem::create([
             'tipo' => 'boas_vindas_empresa',
-            'destinatario' => $account->email,
+            'destinatario' => $deliveryEmail,
             'assunto' => $subject,
             'texto' => $textBody,
             'html' => $htmlBody,
@@ -66,7 +75,7 @@ class EmailDeliveryService
         );
 
         try {
-            Mail::to($account->email)->send($mailable);
+            Mail::to($deliveryEmail)->send($mailable);
             $queueItem->forceFill([
                 'status' => EmailQueueItem::STATUS_ENVIADO,
                 'tentativas' => 1,
@@ -77,7 +86,7 @@ class EmailDeliveryService
 
             Log::info('E-mail de boas-vindas enviado com sucesso.', [
                 'tipo' => $queueItem->tipo,
-                'destinatario' => $account->email,
+                'destinatario' => $deliveryEmail,
                 'fila_id' => $queueItem->id,
             ]);
         } catch (Throwable $e) {

@@ -434,6 +434,7 @@ export interface CompanyFirstAccessTokenResponse {
   sent: boolean;
   sender: string;
   email: string;
+  delivered_to?: string;
   empresa: {
     id_empresa: number;
     nome_empresa: string;
@@ -449,6 +450,7 @@ export interface CompanyPasswordResetTokenResponse {
   sent: boolean;
   sender: string;
   email_masked: string;
+  delivered_to?: string;
   empresa: {
     id_empresa: number;
     nome_empresa: string;

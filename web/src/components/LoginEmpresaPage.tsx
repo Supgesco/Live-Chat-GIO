@@ -262,7 +262,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       setRegStep('verify');
       setResendCooldown(res.resend_cooldown_seconds ?? 60);
       setInfoMsg(
-        `Código de validação enviado por ${res.sender} para ${res.email}.`
+        `Código de validação enviado por ${res.sender} para ${res.delivered_to ?? res.email}.`
       );
     } catch (err) {
       setErrorMsg(
@@ -289,7 +289,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       setTokenMeta(res);
       setRegToken('');
       setResendCooldown(res.resend_cooldown_seconds ?? 60);
-      setInfoMsg(`Novo código enviado por ${res.sender} para ${res.email}.`);
+      setInfoMsg(`Novo código enviado por ${res.sender} para ${res.delivered_to ?? res.email}.`);
     } catch (err) {
       setErrorMsg(extractApiError(err, 'Não foi possível reenviar o código de validação.'));
       triggerShake();
