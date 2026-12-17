@@ -123,6 +123,135 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         />
       </div>
 
+      {/* Enfeites de Natal no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {activeSeasonalTheme?.id === 'natal' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-11 overflow-hidden select-none"
+        >
+          <svg
+            viewBox="0 0 1200 44"
+            preserveAspectRatio="xMidYMin slice"
+            className="absolute inset-x-0 top-0 h-11 w-full opacity-85"
+          >
+            {/* Festão verde de pinheiro ondulado no topo */}
+            <path
+              d="M-10 4 Q 75 15, 150 5 T 300 5 T 450 5 T 600 5 T 750 5 T 900 5 T 1050 5 T 1210 5"
+              fill="none"
+              stroke="#15803d"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeOpacity="0.85"
+            />
+            <path
+              d="M-10 4 Q 75 15, 150 5 T 300 5 T 450 5 T 600 5 T 750 5 T 900 5 T 1050 5 T 1210 5"
+              fill="none"
+              stroke="#22c55e"
+              strokeWidth="3"
+              strokeDasharray="8 6"
+              strokeLinecap="round"
+              strokeOpacity="0.8"
+            />
+
+            {/* Luzinhas pisca-pisca ao longo do festão */}
+            {Array.from({ length: 24 }).map((_, idx) => {
+              const x = 25 + idx * 50;
+              const y = idx % 2 === 0 ? 9 : 6;
+              const colors = ['#facc15', '#ef4444', '#38bdf8', '#4ade80'];
+              const c = colors[idx % colors.length];
+              return (
+                <g key={`tb-bulb-${idx}`}>
+                  <circle cx={x} cy={y} r="4.5" fill={c} fillOpacity="0.28" />
+                  <circle cx={x} cy={y} r="2.2" fill={c} />
+                </g>
+              );
+            })}
+
+            {/* Bolas de Natal penduradas */}
+            {Array.from({ length: 15 }).map((_, idx) => {
+              const x = 42 + idx * 80;
+              const len = idx % 2 === 0 ? 19 : 14;
+              const palette = [
+                { color: '#dc2626', accent: '#fde047' },
+                { color: '#eab308', accent: '#ffffff' },
+                { color: '#16a34a', accent: '#fde047' },
+              ];
+              const { color, accent } = palette[idx % palette.length];
+              return (
+                <g key={`tb-orn-${idx}`}>
+                  <line x1={x} y1="6" x2={x} y2={len} stroke="#fde047" strokeWidth="1.2" strokeOpacity="0.85" />
+                  <rect x={x - 2.5} y={len - 1} width="5" height="3.2" rx="1" fill="#fde047" />
+                  <circle cx={x} cy={len + 9} r="8" fill={color} fillOpacity="0.9" />
+                  <path
+                    d={`M ${x - 7} ${len + 9} Q ${x} ${len + 13}, ${x + 7} ${len + 9}`}
+                    fill="none"
+                    stroke={accent}
+                    strokeWidth="1.4"
+                  />
+                  <circle cx={x - 3} cy={len + 6} r="1.8" fill="#ffffff" fillOpacity="0.4" />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+
+      {/* Ovos de Páscoa pendurados no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
+      {activeSeasonalTheme?.id === 'pascoa' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-11 overflow-hidden select-none"
+        >
+          <svg
+            viewBox="0 0 1200 44"
+            preserveAspectRatio="xMidYMin slice"
+            className="absolute inset-x-0 top-0 h-11 w-full opacity-85"
+          >
+            {/* Cordão pastel ondulado */}
+            <path
+              d="M-10 4 Q 75 13, 150 4 T 300 4 T 450 4 T 600 4 T 750 4 T 900 4 T 1050 4 T 1210 4"
+              fill="none"
+              stroke="#d8b4fe"
+              strokeWidth="2.2"
+              strokeDasharray="6 5"
+              strokeOpacity="0.85"
+            />
+
+            {/* Ovos de Páscoa decorados pendurados */}
+            {Array.from({ length: 16 }).map((_, idx) => {
+              const x = 36 + idx * 75;
+              const len = idx % 2 === 0 ? 17 : 12;
+              const palette = [
+                { base: '#c4b5fd', stripe: '#fde047', dot: '#ffffff' },
+                { base: '#f9a8d4', stripe: '#ffffff', dot: '#fde047' },
+                { base: '#6ee7b7', stripe: '#a78bfa', dot: '#ffffff' },
+                { base: '#fde68a', stripe: '#f472b6', dot: '#a855f7' },
+                { base: '#93c5fd', stripe: '#fde047', dot: '#ffffff' },
+              ];
+              const { base, stripe, dot } = palette[idx % palette.length];
+              const cy = len + 10;
+              return (
+                <g key={`tb-egg-${idx}`}>
+                  <line x1={x} y1="5" x2={x} y2={len} stroke="#f5d0fe" strokeWidth="1.2" strokeOpacity="0.85" />
+                  <ellipse cx={x} cy={cy} rx="7.5" ry="9.5" fill={base} fillOpacity="0.92" />
+                  <path
+                    d={`M ${x - 6.5} ${cy} L ${x - 3} ${cy - 2.6} L ${x} ${cy} L ${x + 3} ${cy - 2.6} L ${x + 6.5} ${cy}`}
+                    fill="none"
+                    stroke={stripe}
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx={x} cy={cy - 4.8} r="1.2" fill={dot} />
+                  <circle cx={x - 3} cy={cy + 4} r="1.1" fill={dot} />
+                  <circle cx={x + 3} cy={cy + 4} r="1.1" fill={dot} />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+
       {/* Bandeirinhas elaboradas de Carnaval no topo da barra, atrás das letras e botões (z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'carnaval' && (
         <div
