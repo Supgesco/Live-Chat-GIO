@@ -478,10 +478,38 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
   if (!theme) return null;
 
   return (
-    <div
-      aria-hidden="true"
-      className="nao-imprimir pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
-    >
+    <>
+      {/* Bandeirinhas discretas no topo apenas para Festas Juninas */}
+      {theme.id === 'junina' && (
+        <div
+          aria-hidden="true"
+          className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-5 overflow-hidden select-none"
+        >
+          <svg
+            viewBox="0 0 1200 22"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 top-0 h-4 w-full opacity-80"
+          >
+            {Array.from({ length: 40 }).map((_, idx) => {
+              const x = idx * 30;
+              const fill = BUNTING_COLORS_JUNINA[idx % BUNTING_COLORS_JUNINA.length];
+              return (
+                <polygon
+                  key={idx}
+                  points={`${x},0 ${x + 30},0 ${x + 15},18`}
+                  fill={fill}
+                  fillOpacity="0.72"
+                />
+              );
+            })}
+          </svg>
+        </div>
+      )}
+
+      <div
+        aria-hidden="true"
+        className="nao-imprimir pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
+      >
       {/* Faixa superior temática ultrafina (3px) no background */}
       <div
         className="absolute inset-x-0 top-0 h-[3px] opacity-90"
@@ -660,25 +688,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
       {/* ======================== FESTAS JUNINAS ======================== */}
       {theme.id === 'junina' && (
         <>
-          <svg
-            viewBox="0 0 1200 26"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 top-[2px] h-5 w-full opacity-75"
-          >
-            {Array.from({ length: 40 }).map((_, idx) => {
-              const x = idx * 30;
-              const fill = BUNTING_COLORS_JUNINA[idx % BUNTING_COLORS_JUNINA.length];
-              return (
-                <polygon
-                  key={idx}
-                  points={`${x},0 ${x + 30},0 ${x + 15},20`}
-                  fill={fill}
-                  fillOpacity="0.72"
-                />
-              );
-            })}
-          </svg>
-
           {JUNINA_BALLOONS.map((b, idx) => (
             <div
               key={`junina-balloon-${idx}`}
@@ -719,6 +728,7 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
           <ConfettiLayer items={INDEPENDENCIA_CONFETTI} prefix="ind-conf" />
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 };
