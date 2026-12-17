@@ -245,84 +245,40 @@ export const TopBarGio: React.FC<TopBarGioProps> = ({
         </div>
       )}
 
-      {/* Fogos de artifício de Ano Novo no topo da barra (pattern sem recorte, atrás das letras z-[5] < z-10) */}
+      {/* Estrelas e brilhos de Ano Novo no topo da barra (pattern sem recorte, atrás das letras z-[5] < z-10) */}
       {activeSeasonalTheme?.id === 'ano_novo' && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none"
         >
-          <svg className="h-full w-full opacity-90" aria-hidden="true">
+          <svg className="h-full w-full opacity-80" aria-hidden="true">
             <defs>
-              <pattern id="gio-anonovo-top" width="280" height="58" patternUnits="userSpaceOnUse">
-                {/* Fogo de artifício 1 — Dourado grande (centro em 48, 28, raio 22 => 6..50 < 58) */}
-                <g transform="translate(48, 28)">
-                  {Array.from({ length: 12 }).map((_, i) => {
-                    const ang = (i * 30 * Math.PI) / 180;
-                    const r1 = 5;
-                    const r2 = i % 2 === 0 ? 21 : 15;
-                    const x1 = Math.cos(ang) * r1;
-                    const y1 = Math.sin(ang) * r1;
-                    const x2 = Math.cos(ang) * r2;
-                    const y2 = Math.sin(ang) * r2;
-                    return (
-                      <g key={`fw1-${i}`}>
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fbbf24" strokeWidth="1.5" strokeLinecap="round" />
-                        <circle cx={x2} cy={y2} r="1.5" fill="#fef9c3" />
-                      </g>
-                    );
-                  })}
-                  <circle cx="0" cy="0" r="3.2" fill="#fef08a" />
-                </g>
-
-                {/* Fogo de artifício 2 — Azul-celeste e prata médio (centro em 138, 24, raio 17 => 7..41 < 58) */}
-                <g transform="translate(138, 24)">
-                  {Array.from({ length: 10 }).map((_, i) => {
-                    const ang = (i * 36 * Math.PI) / 180;
-                    const r1 = 4;
-                    const r2 = i % 2 === 0 ? 17 : 12;
-                    const x1 = Math.cos(ang) * r1;
-                    const y1 = Math.sin(ang) * r1;
-                    const x2 = Math.cos(ang) * r2;
-                    const y2 = Math.sin(ang) * r2;
-                    return (
-                      <g key={`fw2-${i}`}>
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#38bdf8" strokeWidth="1.3" strokeLinecap="round" />
-                        <circle cx={x2} cy={y2} r="1.3" fill="#ffffff" />
-                      </g>
-                    );
-                  })}
-                  <circle cx="0" cy="0" r="2.6" fill="#e0f2fe" />
-                </g>
-
-                {/* Fogo de artifício 3 — Champanhe/dourado claro (centro em 226, 30, raio 20 => 10..50 < 58) */}
-                <g transform="translate(226, 30)">
-                  {Array.from({ length: 12 }).map((_, i) => {
-                    const ang = ((i * 30 + 15) * Math.PI) / 180;
-                    const r1 = 4.5;
-                    const r2 = i % 2 === 0 ? 19 : 13;
-                    const x1 = Math.cos(ang) * r1;
-                    const y1 = Math.sin(ang) * r1;
-                    const x2 = Math.cos(ang) * r2;
-                    const y2 = Math.sin(ang) * r2;
-                    return (
-                      <g key={`fw3-${i}`}>
-                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fde047" strokeWidth="1.4" strokeLinecap="round" />
-                        <circle cx={x2} cy={y2} r="1.4" fill="#ffffff" />
-                      </g>
-                    );
-                  })}
-                  <circle cx="0" cy="0" r="2.8" fill="#ffffff" />
-                </g>
-
-                {/* Faíscas e estrelinhas douradas sutis entre os fogos */}
-                <polygon points="94,10 95,12.8 97.8,13.8 95,14.8 94,17.6 93,14.8 90.2,13.8 93,12.8" fill="#fef08a" fillOpacity="0.9" />
-                <polygon points="182,36 183,38.5 185.5,39.5 183,40.5 182,43 181,40.5 178.5,39.5 181,38.5" fill="#ffffff" fillOpacity="0.88" />
-                <circle cx="96" cy="42" r="1.6" fill="#fbbf24" fillOpacity="0.85" />
-                <circle cx="184" cy="14" r="1.5" fill="#bae6fd" fillOpacity="0.85" />
-                <circle cx="268" cy="18" r="1.6" fill="#fde047" fillOpacity="0.85" />
+              <pattern id="gio-anonovo-top" width="220" height="56" patternUnits="userSpaceOnUse">
+                <path
+                  d="M0 4 Q 55 11, 110 4 T 220 4"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.85"
+                />
+                <line x1="42" y1="7" x2="42" y2="24" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
+                <polygon
+                  points="42,19 44.2,24 49.5,24 45.2,27.2 46.8,32.2 42,29 37.2,32.2 38.8,27.2 34.5,24 39.8,24"
+                  fill="#fbbf24"
+                />
+                <line x1="110" y1="4" x2="110" y2="17" stroke="#e2e8f0" strokeWidth="1.2" strokeOpacity="0.8" />
+                <polygon
+                  points="110,13 111.8,17.2 116.2,17.2 112.6,19.8 114,24 110,21.4 106,24 107.4,19.8 103.8,17.2 108.2,17.2"
+                  fill="#f8fafc"
+                />
+                <line x1="176" y1="6" x2="176" y2="22" stroke="#fde68a" strokeWidth="1.2" strokeOpacity="0.8" />
+                <polygon
+                  points="176,17 178.2,22 183.5,22 179.2,25.2 180.8,30.2 176,27 171.2,30.2 172.8,25.2 168.5,22 173.8,22"
+                  fill="#fde047"
+                />
               </pattern>
             </defs>
-            <rect width="100%" height="58" fill="url(#gio-anonovo-top)" />
+            <rect width="100%" height="56" fill="url(#gio-anonovo-top)" />
           </svg>
         </div>
       )}
