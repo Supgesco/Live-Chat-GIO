@@ -347,6 +347,15 @@ const INDEPENDENCIA_FLAGS = [
   { left: '86%', size: 40, duration: '23s', delay: '-16s', opacity: 0.4 },
 ];
 
+const INDEPENDENCIA_BALLOONS = [
+  { left: '6%', size: 38, color: '#16a34a', highlight: '#86efac', duration: '20s', delay: '-1s', opacity: 0.45 },
+  { left: '23%', size: 42, color: '#eab308', highlight: '#fef9c3', duration: '23s', delay: '-10s', opacity: 0.45 },
+  { left: '46%', size: 36, color: '#16a34a', highlight: '#bbf7d0', duration: '21.5s', delay: '-6s', opacity: 0.44 },
+  { left: '57%', size: 44, color: '#facc15', highlight: '#ffffff', duration: '24s', delay: '-15s', opacity: 0.45 },
+  { left: '75%', size: 38, color: '#15803d', highlight: '#86efac', duration: '19.5s', delay: '-12s', opacity: 0.45 },
+  { left: '92%', size: 40, color: '#eab308', highlight: '#fef08a', duration: '22.5s', delay: '-4s', opacity: 0.45 },
+];
+
 /* ============================================================================
  * HELPERS DE RENDERIZAÇÃO
  * ========================================================================== */
@@ -706,6 +715,21 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
               }}
             >
               <BrazilRibbonSvg size={flag.size} />
+            </div>
+          ))}
+
+          {INDEPENDENCIA_BALLOONS.map((b, idx) => (
+            <div
+              key={`ind-balloon-${idx}`}
+              className="gio-seasonal-fall absolute top-0"
+              style={{
+                left: b.left,
+                opacity: b.opacity,
+                animationDuration: b.duration,
+                animationDelay: b.delay,
+              }}
+            >
+              <NewYearBalloonSvg size={b.size} color={b.color} highlight={b.highlight} />
             </div>
           ))}
 
