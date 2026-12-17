@@ -206,14 +206,14 @@ const NEW_YEAR_BALLOONS = [
 ];
 
 const NEW_YEAR_FIREWORKS = [
-  { left: '7%', top: '18%', size: 68, color: '#fbbf24', duration: '3.4s', delay: '0s' },
-  { left: '21%', top: '62%', size: 56, color: '#38bdf8', duration: '4.1s', delay: '-1.4s' },
-  { left: '36%', top: '28%', size: 62, color: '#fde047', duration: '3.7s', delay: '-2.3s' },
-  { left: '50%', top: '74%', size: 58, color: '#f8fafc', duration: '4.3s', delay: '-0.8s' },
-  { left: '65%', top: '20%', size: 70, color: '#f59e0b', duration: '3.6s', delay: '-1.9s' },
-  { left: '78%', top: '56%', size: 60, color: '#38bdf8', duration: '3.9s', delay: '-0.4s' },
-  { left: '88%', top: '26%', size: 64, color: '#fde047', duration: '3.5s', delay: '-2.7s' },
-  { left: '92%', top: '76%', size: 54, color: '#fbbf24', duration: '4.0s', delay: '-1.1s' },
+  { left: '7%', size: 54, color: '#fbbf24', duration: '19s', delay: '-2s', opacity: 0.45 },
+  { left: '21%', size: 48, color: '#38bdf8', duration: '22s', delay: '-9s', opacity: 0.42 },
+  { left: '36%', size: 52, color: '#fde047', duration: '20s', delay: '-15s', opacity: 0.44 },
+  { left: '50%', size: 50, color: '#f8fafc', duration: '23s', delay: '-5s', opacity: 0.42 },
+  { left: '65%', size: 56, color: '#f59e0b', duration: '18.5s', delay: '-12s', opacity: 0.45 },
+  { left: '78%', size: 48, color: '#38bdf8', duration: '21.5s', delay: '-7s', opacity: 0.42 },
+  { left: '88%', size: 52, color: '#fde047', duration: '19.5s', delay: '-16s', opacity: 0.44 },
+  { left: '94%', size: 46, color: '#fbbf24', duration: '22.5s', delay: '-11s', opacity: 0.42 },
 ];
 
 const NEW_YEAR_SEQUINS: SequinSpec[] = [
@@ -387,16 +387,16 @@ const SequinLayer: React.FC<{ items: SequinSpec[]; prefix: string }> = ({ items,
     {items.map((seq, idx) => (
       <span
         key={`${prefix}-${idx}`}
-        className="gio-carnaval-sequin absolute rounded-full"
+        className="gio-seasonal-fall absolute top-0 rounded-full"
         style={{
           left: seq.left,
-          top: seq.top,
           width: `${seq.size}px`,
           height: `${seq.size}px`,
+          opacity: 0.62,
           background: `radial-gradient(circle at 32% 32%, #ffffff 0%, ${seq.accent} 34%, ${seq.color} 78%, rgba(0,0,0,0.22) 100%)`,
           boxShadow: `0 0 8px ${seq.color}88, inset 0 0 2px rgba(255,255,255,0.9)`,
-          animationDuration: seq.duration,
-          animationDelay: seq.delay,
+          animationDuration: `${14 + (idx % 6) * 1.6}s`,
+          animationDelay: `-${(idx * 2.3) % 16}s`,
         }}
       >
         <span className="absolute left-1/2 top-1/2 h-[2.5px] w-[2.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-900/35" />
@@ -514,10 +514,10 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
           {NEW_YEAR_FIREWORKS.map((fw, idx) => (
             <div
               key={`fw-${idx}`}
-              className="gio-carnaval-sequin absolute"
+              className="gio-seasonal-fall absolute top-0"
               style={{
                 left: fw.left,
-                top: fw.top,
+                opacity: fw.opacity,
                 animationDuration: fw.duration,
                 animationDelay: fw.delay,
               }}
@@ -529,7 +529,7 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
           {NEW_YEAR_BALLOONS.map((b, idx) => (
             <div
               key={`ny-balloon-${idx}`}
-              className="gio-seasonal-float absolute top-0"
+              className="gio-seasonal-fall absolute top-0"
               style={{
                 left: b.left,
                 opacity: b.opacity,
@@ -655,7 +655,7 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
           {JUNINA_BALLOONS.map((b, idx) => (
             <div
               key={`junina-balloon-${idx}`}
-              className="gio-seasonal-float absolute top-0"
+              className="gio-seasonal-fall absolute top-0"
               style={{
                 left: b.left,
                 opacity: b.opacity,
