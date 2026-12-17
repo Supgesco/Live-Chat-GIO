@@ -1,18 +1,26 @@
 import React from 'react';
 import type { SeasonalThemeConfig } from '@/constants/seasonalThemes';
+import {
+  BrazilRibbonSvg,
+  CarnivalMaskSvg,
+  ChristmasGiftSvg,
+  ChristmasOrnamentSvg,
+  ChristmasTopGarlandSvg,
+  ChristmasTreeSvg,
+  EasterBunnySvg,
+  EasterEggSvg,
+  EasterTopGarlandSvg,
+  FireworkBurstSvg,
+  JuninaBalloonSvg,
+  NewYearBalloonSvg,
+  NewYearTopStreamersSvg,
+  SantaSvg,
+  StreamerSvg,
+  type CarnivalMaskVisual,
+} from '@/components/SeasonalSvgs';
 
 interface SeasonalDecorationsProps {
   theme: SeasonalThemeConfig | null;
-}
-
-interface ParticleSpec {
-  left: string;
-  size: string;
-  duration: string;
-  delay: string;
-  opacity: number;
-  symbolIdx: number;
-  colorIdx: number;
 }
 
 interface ConfettiSpec {
@@ -36,47 +44,69 @@ interface SequinSpec {
   delay: string;
 }
 
-interface StreamerSpec {
+interface MaskSpec extends CarnivalMaskVisual {
   left: string;
-  color: string;
-  width: number;
   duration: string;
   delay: string;
   opacity: number;
 }
 
-interface MaskSpec {
-  left: string;
-  width: number;
-  primary: string;
-  secondary: string;
-  feather: string;
-  gem: string;
-  duration: string;
-  delay: string;
-  opacity: number;
-  flip?: boolean;
-}
+const BUNTING_COLORS_JUNINA = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#eab308'];
 
-// Posições determinísticas leves (14 partículas sutis para demais feriados)
-const PARTICLES: ParticleSpec[] = [
-  { left: '4%', size: '12px', duration: '14s', delay: '0s', opacity: 0.42, symbolIdx: 0, colorIdx: 0 },
-  { left: '11%', size: '10px', duration: '18s', delay: '-4s', opacity: 0.34, symbolIdx: 1, colorIdx: 1 },
-  { left: '19%', size: '13px', duration: '16s', delay: '-9s', opacity: 0.4, symbolIdx: 2, colorIdx: 2 },
-  { left: '27%', size: '9px', duration: '20s', delay: '-2s', opacity: 0.3, symbolIdx: 3, colorIdx: 3 },
-  { left: '35%', size: '12px', duration: '15s', delay: '-11s', opacity: 0.38, symbolIdx: 0, colorIdx: 1 },
-  { left: '44%', size: '11px', duration: '19s', delay: '-6s', opacity: 0.32, symbolIdx: 1, colorIdx: 2 },
-  { left: '53%', size: '13px', duration: '17s', delay: '-13s', opacity: 0.4, symbolIdx: 2, colorIdx: 0 },
-  { left: '61%', size: '10px', duration: '21s', delay: '-3s', opacity: 0.3, symbolIdx: 3, colorIdx: 1 },
-  { left: '69%', size: '12px', duration: '15s', delay: '-8s', opacity: 0.38, symbolIdx: 0, colorIdx: 3 },
-  { left: '77%', size: '11px', duration: '18s', delay: '-12s', opacity: 0.34, symbolIdx: 1, colorIdx: 0 },
-  { left: '84%', size: '13px', duration: '16s', delay: '-5s', opacity: 0.4, symbolIdx: 2, colorIdx: 2 },
-  { left: '91%', size: '10px', duration: '19s', delay: '-10s', opacity: 0.32, symbolIdx: 3, colorIdx: 1 },
-  { left: '96%', size: '12px', duration: '14s', delay: '-7s', opacity: 0.36, symbolIdx: 0, colorIdx: 2 },
-  { left: '48%', size: '9px', duration: '22s', delay: '-15s', opacity: 0.28, symbolIdx: 2, colorIdx: 3 },
+/* ============================================================================
+ * CONFIGURAÇÕES — CARNAVAL
+ * ========================================================================== */
+
+const CARNAVAL_HANGING_SPIRALS = [
+  { x: 45, width: 34, loops: 4, loopHeight: 28, front: '#34d399', back: '#047857', duration: '7.5s', delay: '0s' },
+  { x: 160, width: 42, loops: 4, loopHeight: 32, front: '#fbbf24', back: '#d97706', duration: '8.2s', delay: '-2s' },
+  { x: 300, width: 46, loops: 5, loopHeight: 30, front: '#f97316', back: '#c2410c', duration: '9.0s', delay: '-4s' },
+  { x: 465, width: 52, loops: 4, loopHeight: 34, front: '#4ade80', back: '#15803d', duration: '8.6s', delay: '-1.2s' },
+  { x: 645, width: 38, loops: 4, loopHeight: 29, front: '#fb7185', back: '#be123c', duration: '7.8s', delay: '-3.4s' },
+  { x: 810, width: 44, loops: 5, loopHeight: 30, front: '#fbbf24', back: '#b45309', duration: '8.8s', delay: '-0.8s' },
+  { x: 965, width: 40, loops: 4, loopHeight: 31, front: '#2dd4bf', back: '#0f766e', duration: '8.0s', delay: '-2.7s' },
+  { x: 1125, width: 44, loops: 4, loopHeight: 30, front: '#f97316', back: '#c2410c', duration: '9.2s', delay: '-5s' },
 ];
 
-// Elementos carnavalescos detalhados: confetes 3D, lantejoulas cintilantes, serpentinas e máscaras
+const CARNAVAL_THIN_RIBBONS = [
+  { x: 98, height: 155, color: '#14b8a6' },
+  { x: 230, height: 145, color: '#f43f5e' },
+  { x: 378, height: 165, color: '#facc15' },
+  { x: 560, height: 140, color: '#f59e0b' },
+  { x: 725, height: 170, color: '#2dd4bf' },
+  { x: 890, height: 150, color: '#fb7185' },
+  { x: 1050, height: 160, color: '#4ade80' },
+];
+
+const CARNAVAL_TOP_STARS = [
+  { x: 82, y: 72, scale: 0.9, color: '#fbbf24' },
+  { x: 126, y: 34, scale: 0.65, color: '#34d399' },
+  { x: 245, y: 108, scale: 0.85, color: '#fbbf24' },
+  { x: 392, y: 58, scale: 0.72, color: '#4ade80' },
+  { x: 552, y: 92, scale: 0.95, color: '#fbbf24' },
+  { x: 690, y: 42, scale: 0.68, color: '#f97316' },
+  { x: 775, y: 114, scale: 0.88, color: '#fbbf24' },
+  { x: 925, y: 66, scale: 0.7, color: '#34d399' },
+  { x: 1072, y: 98, scale: 0.86, color: '#fb7185' },
+  { x: 1168, y: 52, scale: 0.75, color: '#fbbf24' },
+];
+
+const CARNAVAL_TOP_DOTS = [
+  { cx: 22, cy: 38, rx: 4, ry: 3, rot: 25, color: '#f97316' },
+  { cx: 118, cy: 112, rx: 5, ry: 3, rot: -20, color: '#fbbf24' },
+  { cx: 205, cy: 48, rx: 3.5, ry: 3.5, rot: 0, color: '#2dd4bf' },
+  { cx: 280, cy: 132, rx: 6, ry: 3.5, rot: 18, color: '#fb7185' },
+  { cx: 356, cy: 96, rx: 4, ry: 4, rot: 0, color: '#fbbf24' },
+  { cx: 432, cy: 36, rx: 5, ry: 3, rot: -30, color: '#f97316' },
+  { cx: 522, cy: 126, rx: 6, ry: 3.8, rot: 22, color: '#4ade80' },
+  { cx: 610, cy: 62, rx: 4, ry: 3, rot: -15, color: '#2dd4bf' },
+  { cx: 698, cy: 118, rx: 5.5, ry: 3.2, rot: 28, color: '#fbbf24' },
+  { cx: 858, cy: 44, rx: 4, ry: 4, rot: 0, color: '#f97316' },
+  { cx: 942, cy: 128, rx: 6, ry: 3.5, rot: -24, color: '#4ade80' },
+  { cx: 1018, cy: 56, rx: 4.5, ry: 3, rot: 14, color: '#fbbf24' },
+  { cx: 1102, cy: 122, rx: 5, ry: 3.5, rot: -18, color: '#2dd4bf' },
+];
+
 const CARNAVAL_CONFETTI: ConfettiSpec[] = [
   { left: '3%', width: 9, height: 5, shape: 'rect', color: '#ec4899', duration: '12s', delay: '0s', opacity: 0.62 },
   { left: '8%', width: 7, height: 7, shape: 'circle', color: '#facc15', duration: '15s', delay: '-3s', opacity: 0.58 },
@@ -116,7 +146,7 @@ const CARNAVAL_SEQUINS: SequinSpec[] = [
   { left: '88%', top: '88%', size: 12, color: '#f59e0b', accent: '#fde68a', duration: '3.1s', delay: '-0.9s' },
 ];
 
-const CARNAVAL_STREAMERS: StreamerSpec[] = [
+const CARNAVAL_STREAMERS = [
   { left: '9%', color: '#ec4899', width: 20, duration: '17s', delay: '-2s', opacity: 0.45 },
   { left: '25%', color: '#facc15', width: 18, duration: '20s', delay: '-9s', opacity: 0.42 },
   { left: '44%', color: '#a855f7', width: 22, duration: '18.5s', delay: '-5s', opacity: 0.4 },
@@ -126,158 +156,247 @@ const CARNAVAL_STREAMERS: StreamerSpec[] = [
 ];
 
 const CARNAVAL_MASKS: MaskSpec[] = [
-  {
-    left: '6%',
-    width: 58,
-    primary: '#a855f7',
-    secondary: '#facc15',
-    feather: '#ec4899',
-    gem: '#38bdf8',
-    duration: '19s',
-    delay: '-2s',
-    opacity: 0.42,
-  },
-  {
-    left: '22%',
-    width: 48,
-    primary: '#ec4899',
-    secondary: '#fbbf24',
-    feather: '#10b981',
-    gem: '#fde047',
-    duration: '23s',
-    delay: '-11s',
-    opacity: 0.38,
-    flip: true,
-  },
-  {
-    left: '39%',
-    width: 54,
-    primary: '#f97316',
-    secondary: '#fde047',
-    feather: '#a855f7',
-    gem: '#2dd4bf',
-    duration: '21s',
-    delay: '-6s',
-    opacity: 0.4,
-  },
-  {
-    left: '58%',
-    width: 50,
-    primary: '#10b981',
-    secondary: '#facc15',
-    feather: '#f43f5e',
-    gem: '#c084fc',
-    duration: '24s',
-    delay: '-16s',
-    opacity: 0.38,
-    flip: true,
-  },
-  {
-    left: '76%',
-    width: 60,
-    primary: '#0ea5e9',
-    secondary: '#f59e0b',
-    feather: '#ec4899',
-    gem: '#fde047',
-    duration: '20s',
-    delay: '-9s',
-    opacity: 0.42,
-  },
-  {
-    left: '90%',
-    width: 52,
-    primary: '#c026d3',
-    secondary: '#fbbf24',
-    feather: '#34d399',
-    gem: '#38bdf8',
-    duration: '22s',
-    delay: '-14s',
-    opacity: 0.4,
-    flip: true,
-  },
+  { left: '6%', width: 58, primary: '#a855f7', secondary: '#facc15', feather: '#ec4899', gem: '#38bdf8', duration: '19s', delay: '-2s', opacity: 0.42 },
+  { left: '22%', width: 48, primary: '#ec4899', secondary: '#fbbf24', feather: '#10b981', gem: '#fde047', duration: '23s', delay: '-11s', opacity: 0.38, flip: true },
+  { left: '39%', width: 54, primary: '#f97316', secondary: '#fde047', feather: '#a855f7', gem: '#2dd4bf', duration: '21s', delay: '-6s', opacity: 0.4 },
+  { left: '58%', width: 50, primary: '#10b981', secondary: '#facc15', feather: '#f43f5e', gem: '#c084fc', duration: '24s', delay: '-16s', opacity: 0.38, flip: true },
+  { left: '76%', width: 60, primary: '#0ea5e9', secondary: '#f59e0b', feather: '#ec4899', gem: '#fde047', duration: '20s', delay: '-9s', opacity: 0.42 },
+  { left: '90%', width: 52, primary: '#c026d3', secondary: '#fbbf24', feather: '#34d399', gem: '#38bdf8', duration: '22s', delay: '-14s', opacity: 0.4, flip: true },
 ];
 
-const BUNTING_COLORS_JUNINA = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#eab308'];
+/* ============================================================================
+ * CONFIGURAÇÕES — NATAL
+ * ========================================================================== */
 
-interface HangingSpiralSpec {
-  x: number;
-  width: number;
-  loops: number;
-  loopHeight: number;
-  front: string;
-  back: string;
+const NATAL_SNOWFLAKES = [
+  { left: '4%', size: '14px', duration: '14s', delay: '0s', opacity: 0.5, symbol: '❄', color: '#e0f2fe' },
+  { left: '12%', size: '11px', duration: '18s', delay: '-4s', opacity: 0.42, symbol: '❅', color: '#ffffff' },
+  { left: '21%', size: '15px', duration: '16s', delay: '-9s', opacity: 0.48, symbol: '❄', color: '#bae6fd' },
+  { left: '31%', size: '10px', duration: '20s', delay: '-2s', opacity: 0.38, symbol: '✦', color: '#fde68a' },
+  { left: '42%', size: '13px', duration: '15s', delay: '-11s', opacity: 0.45, symbol: '❅', color: '#e0f2fe' },
+  { left: '53%', size: '15px', duration: '17s', delay: '-6s', opacity: 0.5, symbol: '❄', color: '#ffffff' },
+  { left: '64%', size: '11px', duration: '21s', delay: '-13s', opacity: 0.4, symbol: '✦', color: '#fde68a' },
+  { left: '74%', size: '14px', duration: '15.5s', delay: '-3s', opacity: 0.46, symbol: '❄', color: '#bae6fd' },
+  { left: '84%', size: '12px', duration: '18.5s', delay: '-8s', opacity: 0.44, symbol: '❅', color: '#ffffff' },
+  { left: '94%', size: '14px', duration: '14.5s', delay: '-12s', opacity: 0.48, symbol: '❄', color: '#e0f2fe' },
+];
+
+const NATAL_FALLING_ITEMS: Array<{
+  kind: 'santa' | 'tree' | 'gift' | 'ornament';
+  left: string;
+  size: number;
   duration: string;
   delay: string;
-}
-
-const CARNAVAL_HANGING_SPIRALS: HangingSpiralSpec[] = [
-  { x: 45, width: 34, loops: 4, loopHeight: 28, front: '#34d399', back: '#047857', duration: '7.5s', delay: '0s' },
-  { x: 160, width: 42, loops: 4, loopHeight: 32, front: '#fbbf24', back: '#d97706', duration: '8.2s', delay: '-2s' },
-  { x: 300, width: 46, loops: 5, loopHeight: 30, front: '#f97316', back: '#c2410c', duration: '9.0s', delay: '-4s' },
-  { x: 465, width: 52, loops: 4, loopHeight: 34, front: '#4ade80', back: '#15803d', duration: '8.6s', delay: '-1.2s' },
-  { x: 645, width: 38, loops: 4, loopHeight: 29, front: '#fb7185', back: '#be123c', duration: '7.8s', delay: '-3.4s' },
-  { x: 810, width: 44, loops: 5, loopHeight: 30, front: '#fbbf24', back: '#b45309', duration: '8.8s', delay: '-0.8s' },
-  { x: 965, width: 40, loops: 4, loopHeight: 31, front: '#2dd4bf', back: '#0f766e', duration: '8.0s', delay: '-2.7s' },
-  { x: 1125, width: 44, loops: 4, loopHeight: 30, front: '#f97316', back: '#c2410c', duration: '9.2s', delay: '-5s' },
-];
-
-const CARNAVAL_THIN_RIBBONS: Array<{ x: number; height: number; color: string }> = [
-  { x: 98, height: 155, color: '#14b8a6' },
-  { x: 230, height: 145, color: '#f43f5e' },
-  { x: 378, height: 165, color: '#facc15' },
-  { x: 560, height: 140, color: '#f59e0b' },
-  { x: 725, height: 170, color: '#2dd4bf' },
-  { x: 890, height: 150, color: '#fb7185' },
-  { x: 1050, height: 160, color: '#4ade80' },
-];
-
-const CARNAVAL_TOP_STARS: Array<{ x: number; y: number; scale: number; color: string }> = [
-  { x: 82, y: 72, scale: 0.9, color: '#fbbf24' },
-  { x: 126, y: 34, scale: 0.65, color: '#34d399' },
-  { x: 245, y: 108, scale: 0.85, color: '#fbbf24' },
-  { x: 392, y: 58, scale: 0.72, color: '#4ade80' },
-  { x: 552, y: 92, scale: 0.95, color: '#fbbf24' },
-  { x: 690, y: 42, scale: 0.68, color: '#f97316' },
-  { x: 775, y: 114, scale: 0.88, color: '#fbbf24' },
-  { x: 925, y: 66, scale: 0.7, color: '#34d399' },
-  { x: 1072, y: 98, scale: 0.86, color: '#fb7185' },
-  { x: 1168, y: 52, scale: 0.75, color: '#fbbf24' },
-];
-
-const CARNAVAL_TOP_DOTS: Array<{
-  cx: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  rot: number;
-  color: string;
+  opacity: number;
+  c1?: string;
+  c2?: string;
 }> = [
-  { cx: 22, cy: 38, rx: 4, ry: 3, rot: 25, color: '#f97316' },
-  { cx: 118, cy: 112, rx: 5, ry: 3, rot: -20, color: '#fbbf24' },
-  { cx: 205, cy: 48, rx: 3.5, ry: 3.5, rot: 0, color: '#2dd4bf' },
-  { cx: 280, cy: 132, rx: 6, ry: 3.5, rot: 18, color: '#fb7185' },
-  { cx: 356, cy: 96, rx: 4, ry: 4, rot: 0, color: '#fbbf24' },
-  { cx: 432, cy: 36, rx: 5, ry: 3, rot: -30, color: '#f97316' },
-  { cx: 522, cy: 126, rx: 6, ry: 3.8, rot: 22, color: '#4ade80' },
-  { cx: 610, cy: 62, rx: 4, ry: 3, rot: -15, color: '#2dd4bf' },
-  { cx: 698, cy: 118, rx: 5.5, ry: 3.2, rot: 28, color: '#fbbf24' },
-  { cx: 858, cy: 44, rx: 4, ry: 4, rot: 0, color: '#f97316' },
-  { cx: 942, cy: 128, rx: 6, ry: 3.5, rot: -24, color: '#4ade80' },
-  { cx: 1018, cy: 56, rx: 4.5, ry: 3, rot: 14, color: '#fbbf24' },
-  { cx: 1102, cy: 122, rx: 5, ry: 3.5, rot: -18, color: '#2dd4bf' },
+  { kind: 'santa', left: '7%', size: 46, duration: '21s', delay: '-2s', opacity: 0.48 },
+  { kind: 'tree', left: '18%', size: 40, duration: '24s', delay: '-12s', opacity: 0.44 },
+  { kind: 'gift', left: '28%', size: 36, duration: '19s', delay: '-6s', opacity: 0.46, c1: '#dc2626', c2: '#facc15' },
+  { kind: 'ornament', left: '38%', size: 34, duration: '22s', delay: '-15s', opacity: 0.45, c1: '#dc2626', c2: '#fde047' },
+  { kind: 'santa', left: '50%', size: 48, duration: '23s', delay: '-9s', opacity: 0.46 },
+  { kind: 'gift', left: '61%', size: 36, duration: '20s', delay: '-17s', opacity: 0.45, c1: '#16a34a', c2: '#facc15' },
+  { kind: 'tree', left: '72%', size: 42, duration: '25s', delay: '-4s', opacity: 0.44 },
+  { kind: 'ornament', left: '83%', size: 34, duration: '19.5s', delay: '-11s', opacity: 0.46, c1: '#eab308', c2: '#dc2626' },
+  { kind: 'santa', left: '91%', size: 44, duration: '22s', delay: '-16s', opacity: 0.46 },
 ];
 
-/**
- * Cortina superior de serpentinas espirais 3D, fitas onduladas, estrelinhas e confetes
- * inspirada em serpentinas carnavalescas penduradas do topo (renderizada no background `z-[1]`).
- */
+const NATAL_SPARKLES: SequinSpec[] = [
+  { left: '9%', top: '24%', size: 10, color: '#facc15', accent: '#fef9c3', duration: '3.4s', delay: '0s' },
+  { left: '26%', top: '68%', size: 9, color: '#ef4444', accent: '#fecaca', duration: '4.0s', delay: '-1.3s' },
+  { left: '47%', top: '30%', size: 11, color: '#fde047', accent: '#ffffff', duration: '3.2s', delay: '-0.7s' },
+  { left: '68%', top: '74%', size: 10, color: '#22c55e', accent: '#bbf7d0', duration: '3.8s', delay: '-2.0s' },
+  { left: '88%', top: '38%', size: 11, color: '#facc15', accent: '#fef9c3', duration: '3.5s', delay: '-1.1s' },
+];
+
+/* ============================================================================
+ * CONFIGURAÇÕES — ANO NOVO
+ * ========================================================================== */
+
+const NEW_YEAR_CONFETTI: ConfettiSpec[] = [
+  { left: '4%', width: 9, height: 5, shape: 'rect', color: '#fbbf24', duration: '13s', delay: '0s', opacity: 0.65 },
+  { left: '10%', width: 7, height: 7, shape: 'circle', color: '#fef08a', duration: '16s', delay: '-4s', opacity: 0.6 },
+  { left: '16%', width: 11, height: 4, shape: 'strip', color: '#e2e8f0', duration: '14s', delay: '-8s', opacity: 0.58 },
+  { left: '23%', width: 8, height: 8, shape: 'diamond', color: '#f59e0b', duration: '15.5s', delay: '-2s', opacity: 0.62 },
+  { left: '30%', width: 10, height: 5, shape: 'rect', color: '#fde047', duration: '13.5s', delay: '-10s', opacity: 0.64 },
+  { left: '37%', width: 7, height: 7, shape: 'circle', color: '#bae6fd', duration: '17s', delay: '-5s', opacity: 0.55 },
+  { left: '45%', width: 12, height: 4, shape: 'strip', color: '#fbbf24', duration: '12.8s', delay: '-12s', opacity: 0.62 },
+  { left: '53%', width: 8, height: 8, shape: 'diamond', color: '#f8fafc', duration: '16.5s', delay: '-1.5s', opacity: 0.6 },
+  { left: '61%', width: 9, height: 5, shape: 'rect', color: '#eab308', duration: '14.2s', delay: '-7s', opacity: 0.64 },
+  { left: '69%', width: 7, height: 7, shape: 'circle', color: '#fef08a', duration: '17.5s', delay: '-3.5s', opacity: 0.58 },
+  { left: '77%', width: 11, height: 4, shape: 'strip', color: '#38bdf8', duration: '13.8s', delay: '-9.5s', opacity: 0.55 },
+  { left: '85%', width: 8, height: 8, shape: 'diamond', color: '#fbbf24', duration: '15s', delay: '-6s', opacity: 0.64 },
+  { left: '92%', width: 10, height: 5, shape: 'rect', color: '#f8fafc', duration: '14.5s', delay: '-11s', opacity: 0.6 },
+  { left: '97%', width: 7, height: 7, shape: 'circle', color: '#f59e0b', duration: '16.2s', delay: '-2.5s', opacity: 0.62 },
+];
+
+const NEW_YEAR_BALLOONS = [
+  { left: '6%', size: 42, color: '#f59e0b', highlight: '#fef9c3', duration: '22s', delay: '-3s', opacity: 0.45 },
+  { left: '21%', size: 36, color: '#e2e8f0', highlight: '#ffffff', duration: '25s', delay: '-12s', opacity: 0.42 },
+  { left: '38%', size: 44, color: '#eab308', highlight: '#fef08a', duration: '21s', delay: '-7s', opacity: 0.46 },
+  { left: '58%', size: 38, color: '#38bdf8', highlight: '#e0f2fe', duration: '24s', delay: '-16s', opacity: 0.4 },
+  { left: '76%', size: 46, color: '#fbbf24', highlight: '#ffffff', duration: '20s', delay: '-5s', opacity: 0.46 },
+  { left: '90%', size: 38, color: '#cbd5e1', highlight: '#ffffff', duration: '23s', delay: '-14s', opacity: 0.42 },
+];
+
+const NEW_YEAR_FIREWORKS = [
+  { left: '12%', top: '24%', size: 58, color: '#fbbf24', duration: '3.6s', delay: '0s' },
+  { left: '34%', top: '72%', size: 50, color: '#38bdf8', duration: '4.2s', delay: '-1.5s' },
+  { left: '66%', top: '22%', size: 62, color: '#fde047', duration: '3.8s', delay: '-0.9s' },
+  { left: '84%', top: '68%', size: 54, color: '#f59e0b', duration: '4.0s', delay: '-2.2s' },
+];
+
+const NEW_YEAR_SEQUINS: SequinSpec[] = [
+  { left: '8%', top: '52%', size: 11, color: '#fbbf24', accent: '#fef9c3', duration: '3.0s', delay: '0s' },
+  { left: '25%', top: '34%', size: 10, color: '#e2e8f0', accent: '#ffffff', duration: '3.6s', delay: '-1.2s' },
+  { left: '48%', top: '80%', size: 12, color: '#f59e0b', accent: '#fef08a', duration: '3.3s', delay: '-0.6s' },
+  { left: '72%', top: '48%', size: 10, color: '#38bdf8', accent: '#e0f2fe', duration: '3.9s', delay: '-1.8s' },
+  { left: '93%', top: '30%', size: 12, color: '#fde047', accent: '#ffffff', duration: '3.1s', delay: '-0.9s' },
+];
+
+/* ============================================================================
+ * CONFIGURAÇÕES — PÁSCOA
+ * ========================================================================== */
+
+const EASTER_CONFETTI: ConfettiSpec[] = [
+  { left: '5%', width: 9, height: 5, shape: 'rect', color: '#c4b5fd', duration: '14s', delay: '0s', opacity: 0.6 },
+  { left: '13%', width: 7, height: 7, shape: 'circle', color: '#f9a8d4', duration: '16s', delay: '-4s', opacity: 0.58 },
+  { left: '22%', width: 10, height: 4, shape: 'strip', color: '#6ee7b7', duration: '15s', delay: '-8s', opacity: 0.56 },
+  { left: '31%', width: 8, height: 8, shape: 'diamond', color: '#fde68a', duration: '17s', delay: '-2s', opacity: 0.6 },
+  { left: '41%', width: 9, height: 5, shape: 'rect', color: '#93c5fd', duration: '13.5s', delay: '-10s', opacity: 0.58 },
+  { left: '51%', width: 7, height: 7, shape: 'circle', color: '#f9a8d4', duration: '16.5s', delay: '-5s', opacity: 0.6 },
+  { left: '61%', width: 11, height: 4, shape: 'strip', color: '#c4b5fd', duration: '14.5s', delay: '-11s', opacity: 0.56 },
+  { left: '71%', width: 8, height: 8, shape: 'diamond', color: '#6ee7b7', duration: '15.8s', delay: '-3s', opacity: 0.58 },
+  { left: '81%', width: 9, height: 5, shape: 'rect', color: '#fde68a', duration: '14.2s', delay: '-9s', opacity: 0.6 },
+  { left: '91%', width: 7, height: 7, shape: 'circle', color: '#a78bfa', duration: '16.2s', delay: '-6s', opacity: 0.58 },
+];
+
+const EASTER_FALLING_ITEMS: Array<{
+  kind: 'egg' | 'bunny';
+  left: string;
+  size: number;
+  duration: string;
+  delay: string;
+  opacity: number;
+  c1: string;
+  c2: string;
+  c3?: string;
+}> = [
+  { kind: 'egg', left: '7%', size: 36, duration: '20s', delay: '-2s', opacity: 0.48, c1: '#c4b5fd', c2: '#fde047', c3: '#ffffff' },
+  { kind: 'bunny', left: '19%', size: 44, duration: '23s', delay: '-11s', opacity: 0.46, c1: '#f9a8d4', c2: '#a855f7' },
+  { kind: 'egg', left: '32%', size: 34, duration: '19s', delay: '-6s', opacity: 0.46, c1: '#f9a8d4', c2: '#ffffff', c3: '#fde047' },
+  { kind: 'egg', left: '46%', size: 38, duration: '22s', delay: '-15s', opacity: 0.48, c1: '#6ee7b7', c2: '#a78bfa', c3: '#ffffff' },
+  { kind: 'bunny', left: '60%', size: 46, duration: '24s', delay: '-8s', opacity: 0.46, c1: '#fda4af', c2: '#38bdf8' },
+  { kind: 'egg', left: '74%', size: 36, duration: '21s', delay: '-14s', opacity: 0.46, c1: '#fde68a', c2: '#f472b6', c3: '#a855f7' },
+  { kind: 'bunny', left: '88%', size: 42, duration: '22.5s', delay: '-4s', opacity: 0.46, c1: '#fbcfe8', c2: '#10b981' },
+];
+
+/* ============================================================================
+ * CONFIGURAÇÕES — FESTAS JUNINAS & INDEPENDÊNCIA
+ * ========================================================================== */
+
+const JUNINA_BALLOONS = [
+  { left: '8%', size: 40, c1: '#ef4444', c2: '#facc15', c3: '#3b82f6', duration: '22s', delay: '-2s', opacity: 0.44 },
+  { left: '26%', size: 36, c1: '#10b981', c2: '#f59e0b', c3: '#ec4899', duration: '25s', delay: '-12s', opacity: 0.42 },
+  { left: '52%', size: 42, c1: '#3b82f6', c2: '#ef4444', c3: '#facc15', duration: '21s', delay: '-7s', opacity: 0.44 },
+  { left: '76%', size: 38, c1: '#f97316', c2: '#10b981', c3: '#eab308', duration: '24s', delay: '-16s', opacity: 0.42 },
+  { left: '91%', size: 36, c1: '#ec4899', c2: '#facc15', c3: '#0ea5e9', duration: '23s', delay: '-9s', opacity: 0.42 },
+];
+
+const JUNINA_CONFETTI: ConfettiSpec[] = [
+  { left: '6%', width: 9, height: 5, shape: 'rect', color: '#ef4444', duration: '14s', delay: '0s', opacity: 0.56 },
+  { left: '19%', width: 8, height: 8, shape: 'diamond', color: '#f59e0b', duration: '16s', delay: '-5s', opacity: 0.55 },
+  { left: '34%', width: 7, height: 7, shape: 'circle', color: '#10b981', duration: '15s', delay: '-9s', opacity: 0.56 },
+  { left: '49%', width: 10, height: 4, shape: 'strip', color: '#3b82f6', duration: '13.5s', delay: '-3s', opacity: 0.55 },
+  { left: '64%', width: 8, height: 8, shape: 'diamond', color: '#ec4899', duration: '16.5s', delay: '-11s', opacity: 0.55 },
+  { left: '79%', width: 9, height: 5, shape: 'rect', color: '#eab308', duration: '14.5s', delay: '-7s', opacity: 0.56 },
+  { left: '93%', width: 7, height: 7, shape: 'circle', color: '#ef4444', duration: '15.5s', delay: '-2s', opacity: 0.55 },
+];
+
+const INDEPENDENCIA_CONFETTI: ConfettiSpec[] = [
+  { left: '6%', width: 10, height: 5, shape: 'rect', color: '#16a34a', duration: '13.5s', delay: '0s', opacity: 0.6 },
+  { left: '15%', width: 8, height: 8, shape: 'diamond', color: '#facc15', duration: '15.5s', delay: '-4s', opacity: 0.6 },
+  { left: '26%', width: 7, height: 7, shape: 'circle', color: '#1d4ed8', duration: '16.5s', delay: '-8s', opacity: 0.58 },
+  { left: '38%', width: 11, height: 4, shape: 'strip', color: '#22c55e', duration: '14s', delay: '-2s', opacity: 0.6 },
+  { left: '50%', width: 8, height: 8, shape: 'diamond', color: '#facc15', duration: '15s', delay: '-10s', opacity: 0.6 },
+  { left: '62%', width: 9, height: 5, shape: 'rect', color: '#2563eb', duration: '14.5s', delay: '-6s', opacity: 0.58 },
+  { left: '75%', width: 7, height: 7, shape: 'circle', color: '#16a34a', duration: '16s', delay: '-12s', opacity: 0.6 },
+  { left: '87%', width: 11, height: 4, shape: 'strip', color: '#facc15', duration: '13.8s', delay: '-3s', opacity: 0.6 },
+  { left: '95%', width: 8, height: 8, shape: 'diamond', color: '#1d4ed8', duration: '15.2s', delay: '-9s', opacity: 0.58 },
+];
+
+const INDEPENDENCIA_FLAGS = [
+  { left: '12%', size: 42, duration: '21s', delay: '-3s', opacity: 0.42 },
+  { left: '36%', size: 38, duration: '24s', delay: '-13s', opacity: 0.4 },
+  { left: '64%', size: 44, duration: '22s', delay: '-8s', opacity: 0.42 },
+  { left: '86%', size: 40, duration: '23s', delay: '-16s', opacity: 0.4 },
+];
+
+/* ============================================================================
+ * HELPERS DE RENDERIZAÇÃO
+ * ========================================================================== */
+
+const ConfettiLayer: React.FC<{ items: ConfettiSpec[]; prefix: string }> = ({ items, prefix }) => (
+  <>
+    {items.map((conf, idx) => (
+      <span
+        key={`${prefix}-${idx}`}
+        className="gio-carnaval-confetti absolute top-0"
+        style={{
+          left: conf.left,
+          width: `${conf.width}px`,
+          height: `${conf.height}px`,
+          backgroundColor: conf.color,
+          opacity: conf.opacity,
+          borderRadius:
+            conf.shape === 'circle'
+              ? '9999px'
+              : conf.shape === 'strip'
+                ? '2px'
+                : '1.5px',
+          clipPath:
+            conf.shape === 'diamond'
+              ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
+              : undefined,
+          boxShadow: `0 1px 4px ${conf.color}55`,
+          animationDuration: conf.duration,
+          animationDelay: conf.delay,
+        }}
+      />
+    ))}
+  </>
+);
+
+const SequinLayer: React.FC<{ items: SequinSpec[]; prefix: string }> = ({ items, prefix }) => (
+  <>
+    {items.map((seq, idx) => (
+      <span
+        key={`${prefix}-${idx}`}
+        className="gio-carnaval-sequin absolute rounded-full"
+        style={{
+          left: seq.left,
+          top: seq.top,
+          width: `${seq.size}px`,
+          height: `${seq.size}px`,
+          background: `radial-gradient(circle at 32% 32%, #ffffff 0%, ${seq.accent} 34%, ${seq.color} 78%, rgba(0,0,0,0.22) 100%)`,
+          boxShadow: `0 0 8px ${seq.color}88, inset 0 0 2px rgba(255,255,255,0.9)`,
+          animationDuration: seq.duration,
+          animationDelay: seq.delay,
+        }}
+      >
+        <span className="absolute left-1/2 top-1/2 h-[2.5px] w-[2.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-900/35" />
+      </span>
+    ))}
+  </>
+);
+
 const CarnivalTopStreamersSvg: React.FC = () => (
   <svg
     viewBox="0 0 1200 185"
     preserveAspectRatio="xMidYMin slice"
     className="pointer-events-none absolute inset-x-0 top-0 h-[145px] w-full opacity-75 sm:h-[175px]"
   >
-    {/* Fitas finas sinuosas ao fundo */}
     {CARNAVAL_THIN_RIBBONS.map((r, idx) => (
       <path
         key={`thin-${idx}`}
@@ -290,7 +409,6 @@ const CarnivalTopStreamersSvg: React.FC = () => (
       />
     ))}
 
-    {/* Serpentinas espirais 3D largas penduradas do topo */}
     {CARNAVAL_HANGING_SPIRALS.map((sp, idx) => {
       const half = sp.width / 2;
       const ribbonThickness = Math.max(7, Math.round(sp.width * 0.22));
@@ -310,13 +428,11 @@ const CarnivalTopStreamersSvg: React.FC = () => (
             const y1 = y0 + sp.loopHeight;
             return (
               <g key={loopIdx}>
-                {/* Face traseira (sombra da dobra da serpentina) */}
                 <path
                   d={`M ${sp.x + half} ${yMid} C ${sp.x + half} ${yMid + 8}, ${sp.x - half} ${y1 - 6}, ${sp.x - half} ${y1} L ${sp.x - half} ${y1 + ribbonThickness} C ${sp.x - half} ${y1 + ribbonThickness - 6}, ${sp.x + half} ${yMid + ribbonThickness + 8}, ${sp.x + half} ${yMid + ribbonThickness} Z`}
                   fill={sp.back}
                   fillOpacity="0.86"
                 />
-                {/* Face frontal (fita vibrante inclinada) */}
                 <path
                   d={`M ${sp.x - half} ${y0} C ${sp.x - half} ${y0 + 7}, ${sp.x + half} ${yMid - 7}, ${sp.x + half} ${yMid} L ${sp.x + half} ${yMid + ribbonThickness} C ${sp.x + half} ${yMid + ribbonThickness - 7}, ${sp.x - half} ${y0 + ribbonThickness + 7}, ${sp.x - half} ${y0 + ribbonThickness} Z`}
                   fill={sp.front}
@@ -329,7 +445,6 @@ const CarnivalTopStreamersSvg: React.FC = () => (
       );
     })}
 
-    {/* Estrelinhas festivas espalhadas entre as serpentinas */}
     {CARNAVAL_TOP_STARS.map((st, idx) => (
       <polygon
         key={`star-${idx}`}
@@ -340,7 +455,6 @@ const CarnivalTopStreamersSvg: React.FC = () => (
       />
     ))}
 
-    {/* Confetes ovais e bolinhas */}
     {CARNAVAL_TOP_DOTS.map((d, idx) => (
       <ellipse
         key={`dot-${idx}`}
@@ -356,91 +470,14 @@ const CarnivalTopStreamersSvg: React.FC = () => (
   </svg>
 );
 
-const CarnivalMaskSvg: React.FC<{ mask: MaskSpec }> = ({ mask }) => (
-  <svg
-    viewBox="0 0 180 115"
-    width={mask.width}
-    height={Math.round(mask.width * 0.64)}
-    className="drop-shadow-sm"
-    style={{ transform: mask.flip ? 'scaleX(-1)' : undefined }}
-  >
-    {/* Plumas carnavalescas estilizadas */}
-    <path
-      d="M84 44 C70 16, 48 6, 36 14 C48 22, 62 32, 74 48 Z"
-      fill={mask.feather}
-      fillOpacity="0.72"
-    />
-    <path
-      d="M90 42 C88 12, 76 2, 68 8 C74 18, 80 30, 84 45 Z"
-      fill={mask.secondary}
-      fillOpacity="0.8"
-    />
-    <path
-      d="M96 44 C112 16, 134 8, 146 16 C132 24, 118 33, 106 48 Z"
-      fill={mask.gem}
-      fillOpacity="0.72"
-    />
-
-    {/* Corpo principal da máscara veneziana */}
-    <path
-      d="M18 52 C32 34, 62 34, 82 46 C87 49, 93 49, 98 46 C118 34, 148 34, 162 52 C166 58, 162 74, 148 82 C132 90, 112 88, 98 76 C93 72, 87 72, 82 76 C68 88, 48 90, 32 82 C18 74, 14 58, 18 52 Z"
-      fill={mask.primary}
-      stroke={mask.secondary}
-      strokeWidth="3.2"
-    />
-
-    {/* Arabescos dourados */}
-    <path
-      d="M28 58 C42 46, 58 46, 74 54 M152 58 C138 46, 122 46, 106 54"
-      fill="none"
-      stroke={mask.secondary}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeOpacity="0.9"
-    />
-    <path
-      d="M34 74 C48 80, 62 78, 74 70 M146 74 C132 80, 118 78, 106 70"
-      fill="none"
-      stroke="#ffffff"
-      strokeWidth="1.3"
-      strokeLinecap="round"
-      strokeOpacity="0.55"
-    />
-
-    {/* Aberturas dos olhos */}
-    <ellipse cx="58" cy="61" rx="16" ry="9" fill="#0f172a" fillOpacity="0.55" stroke={mask.secondary} strokeWidth="2" />
-    <ellipse cx="122" cy="61" rx="16" ry="9" fill="#0f172a" fillOpacity="0.55" stroke={mask.secondary} strokeWidth="2" />
-
-    {/* Gema central e mini lantejoulas na máscara */}
-    <polygon points="90,41 96,50 90,59 84,50" fill={mask.gem} stroke="#ffffff" strokeWidth="1.4" />
-    <circle cx="34" cy="54" r="2.2" fill={mask.secondary} />
-    <circle cx="146" cy="54" r="2.2" fill={mask.secondary} />
-    <circle cx="90" cy="67" r="2.2" fill="#ffffff" fillOpacity="0.85" />
-  </svg>
-);
-
-const CarnivalStreamerSvg: React.FC<{ color: string; width: number }> = ({ color, width }) => (
-  <svg viewBox="0 0 28 72" width={width} height={Math.round(width * 2.5)} fill="none">
-    <path
-      d="M14 2 C24 10, 4 18, 14 26 C24 34, 4 42, 14 50 C24 58, 6 64, 16 70"
-      stroke={color}
-      strokeWidth="3.2"
-      strokeLinecap="round"
-    />
-  </svg>
-);
-
 /**
- * Camada sutil de decoração sazonal (100% `pointer-events-none` e oculta na impressão SEIOP).
- * Partículas, lantejoulas, confetes e máscaras ficam no background (`z-[1]`), atrás do chat e cards.
+ * Camada de decoração sazonal detalhada (100% `pointer-events-none` e oculta na impressão SEIOP).
+ * Todos os elementos visuais ficam estritamente no background (`z-[1]`), atrás do chat e dos cards.
  */
 export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme }) => {
   if (!theme) return null;
 
-  const isCarnaval = theme.id === 'carnaval';
   const showJuninaBunting = theme.id === 'junina';
-  const animClass =
-    theme.animationStyle === 'fall' ? 'gio-seasonal-fall' : 'gio-seasonal-float';
 
   return (
     <>
@@ -454,7 +491,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
           style={{ background: theme.accentGradient }}
         />
 
-        {/* Bandeirinhas discretas no topo para Festas Juninas */}
         {showJuninaBunting && (
           <svg
             viewBox="0 0 1200 22"
@@ -482,11 +518,108 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
         aria-hidden="true"
         className="nao-imprimir pointer-events-none fixed inset-0 z-[1] overflow-hidden select-none"
       >
-        {isCarnaval ? (
+        {/* ======================== NATAL ======================== */}
+        {theme.id === 'natal' && (
           <>
-            {/* Serpentinas espirais 3D penduradas do topo com estrelinhas e confetes */}
+            <ChristmasTopGarlandSvg />
+            <SequinLayer items={NATAL_SPARKLES} prefix="natal-spark" />
+
+            {NATAL_FALLING_ITEMS.map((item, idx) => (
+              <div
+                key={`natal-item-${idx}`}
+                className="gio-seasonal-fall absolute top-0"
+                style={{
+                  left: item.left,
+                  opacity: item.opacity,
+                  animationDuration: item.duration,
+                  animationDelay: item.delay,
+                }}
+              >
+                {item.kind === 'santa' && <SantaSvg size={item.size} />}
+                {item.kind === 'tree' && <ChristmasTreeSvg size={item.size} />}
+                {item.kind === 'gift' && (
+                  <ChristmasGiftSvg
+                    size={item.size}
+                    boxColor={item.c1 ?? '#dc2626'}
+                    ribbonColor={item.c2 ?? '#facc15'}
+                  />
+                )}
+                {item.kind === 'ornament' && (
+                  <ChristmasOrnamentSvg
+                    size={item.size}
+                    color={item.c1 ?? '#dc2626'}
+                    accent={item.c2 ?? '#fde047'}
+                  />
+                )}
+              </div>
+            ))}
+
+            {NATAL_SNOWFLAKES.map((sf, idx) => (
+              <span
+                key={`snow-${idx}`}
+                className="gio-seasonal-fall absolute top-0"
+                style={{
+                  left: sf.left,
+                  fontSize: sf.size,
+                  color: sf.color,
+                  opacity: sf.opacity,
+                  animationDuration: sf.duration,
+                  animationDelay: sf.delay,
+                  textShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
+                }}
+              >
+                {sf.symbol}
+              </span>
+            ))}
+          </>
+        )}
+
+        {/* ======================== ANO NOVO ======================== */}
+        {theme.id === 'ano_novo' && (
+          <>
+            <NewYearTopStreamersSvg />
+            <SequinLayer items={NEW_YEAR_SEQUINS} prefix="ny-seq" />
+
+            {NEW_YEAR_FIREWORKS.map((fw, idx) => (
+              <div
+                key={`fw-${idx}`}
+                className="gio-carnaval-sequin absolute"
+                style={{
+                  left: fw.left,
+                  top: fw.top,
+                  animationDuration: fw.duration,
+                  animationDelay: fw.delay,
+                }}
+              >
+                <FireworkBurstSvg size={fw.size} color={fw.color} />
+              </div>
+            ))}
+
+            {NEW_YEAR_BALLOONS.map((b, idx) => (
+              <div
+                key={`ny-balloon-${idx}`}
+                className="gio-seasonal-float absolute top-0"
+                style={{
+                  left: b.left,
+                  opacity: b.opacity,
+                  animationDuration: b.duration,
+                  animationDelay: b.delay,
+                }}
+              >
+                <NewYearBalloonSvg size={b.size} color={b.color} highlight={b.highlight} />
+              </div>
+            ))}
+
+            <ConfettiLayer items={NEW_YEAR_CONFETTI} prefix="ny-conf" />
+          </>
+        )}
+
+        {/* ======================== CARNAVAL ======================== */}
+        {theme.id === 'carnaval' && (
+          <>
             <CarnivalTopStreamersSvg />
-            {/* Máscaras carnavalescas venezianas caindo suavemente junto aos confetes e serpentinas */}
+            <SequinLayer items={CARNAVAL_SEQUINS} prefix="carn-seq" />
+
             {CARNAVAL_MASKS.map((mask, idx) => (
               <div
                 key={`mask-${idx}`}
@@ -502,30 +635,6 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
               </div>
             ))}
 
-            {/* Lantejoulas cintilantes espalhadas no background */}
-            {CARNAVAL_SEQUINS.map((seq, idx) => (
-              <span
-                key={`sequin-${idx}`}
-                className="gio-carnaval-sequin absolute rounded-full"
-                style={{
-                  left: seq.left,
-                  top: seq.top,
-                  width: `${seq.size}px`,
-                  height: `${seq.size}px`,
-                  background: `radial-gradient(circle at 32% 32%, #ffffff 0%, ${seq.accent} 34%, ${seq.color} 78%, rgba(0,0,0,0.22) 100%)`,
-                  boxShadow: `0 0 8px ${seq.color}88, inset 0 0 2px rgba(255,255,255,0.9)`,
-                  animationDuration: seq.duration,
-                  animationDelay: seq.delay,
-                }}
-              >
-                {/* Micro furo central característico de lantejoula */}
-                <span
-                  className="absolute left-1/2 top-1/2 h-[2.5px] w-[2.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-900/35"
-                />
-              </span>
-            ))}
-
-            {/* Serpentinas encaracoladas caindo suavemente */}
             {CARNAVAL_STREAMERS.map((st, idx) => (
               <span
                 key={`streamer-${idx}`}
@@ -537,61 +646,89 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
                   animationDelay: st.delay,
                 }}
               >
-                <CarnivalStreamerSvg color={st.color} width={st.width} />
+                <StreamerSvg color={st.color} width={st.width} />
               </span>
             ))}
 
-            {/* Confetes coloridos com giro 3D */}
-            {CARNAVAL_CONFETTI.map((conf, idx) => (
-              <span
-                key={`confetti-${idx}`}
-                className="gio-carnaval-confetti absolute top-0"
-                style={{
-                  left: conf.left,
-                  width: `${conf.width}px`,
-                  height: `${conf.height}px`,
-                  backgroundColor: conf.color,
-                  opacity: conf.opacity,
-                  borderRadius:
-                    conf.shape === 'circle'
-                      ? '9999px'
-                      : conf.shape === 'strip'
-                        ? '2px'
-                        : '1.5px',
-                  clipPath:
-                    conf.shape === 'diamond'
-                      ? 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
-                      : undefined,
-                  boxShadow: `0 1px 4px ${conf.color}55`,
-                  animationDuration: conf.duration,
-                  animationDelay: conf.delay,
-                }}
-              />
-            ))}
+            <ConfettiLayer items={CARNAVAL_CONFETTI} prefix="carn-conf" />
           </>
-        ) : (
-          /* Partículas leves para demais feriados (Natal, Ano Novo, Páscoa, Festas Juninas, 7 de Setembro) */
-          PARTICLES.map((p, idx) => {
-            const symbol = theme.particleSymbols[p.symbolIdx % theme.particleSymbols.length];
-            const color = theme.particleColors[p.colorIdx % theme.particleColors.length];
-            return (
-              <span
-                key={idx}
-                className={`${animClass} absolute top-0`}
+        )}
+
+        {/* ======================== PÁSCOA ======================== */}
+        {theme.id === 'pascoa' && (
+          <>
+            <EasterTopGarlandSvg />
+
+            {EASTER_FALLING_ITEMS.map((item, idx) => (
+              <div
+                key={`easter-item-${idx}`}
+                className="gio-seasonal-fall absolute top-0"
                 style={{
-                  left: p.left,
-                  fontSize: p.size,
-                  color,
-                  opacity: p.opacity,
-                  animationDuration: p.duration,
-                  animationDelay: p.delay,
-                  textShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
+                  left: item.left,
+                  opacity: item.opacity,
+                  animationDuration: item.duration,
+                  animationDelay: item.delay,
                 }}
               >
-                {symbol}
-              </span>
-            );
-          })
+                {item.kind === 'egg' ? (
+                  <EasterEggSvg
+                    size={item.size}
+                    base={item.c1}
+                    stripe={item.c2}
+                    dot={item.c3 ?? '#ffffff'}
+                  />
+                ) : (
+                  <EasterBunnySvg size={item.size} earInner={item.c1} bowColor={item.c2} />
+                )}
+              </div>
+            ))}
+
+            <ConfettiLayer items={EASTER_CONFETTI} prefix="easter-conf" />
+          </>
+        )}
+
+        {/* ======================== FESTAS JUNINAS ======================== */}
+        {theme.id === 'junina' && (
+          <>
+            {JUNINA_BALLOONS.map((b, idx) => (
+              <div
+                key={`junina-balloon-${idx}`}
+                className="gio-seasonal-float absolute top-0"
+                style={{
+                  left: b.left,
+                  opacity: b.opacity,
+                  animationDuration: b.duration,
+                  animationDelay: b.delay,
+                }}
+              >
+                <JuninaBalloonSvg size={b.size} c1={b.c1} c2={b.c2} c3={b.c3} />
+              </div>
+            ))}
+
+            <ConfettiLayer items={JUNINA_CONFETTI} prefix="junina-conf" />
+          </>
+        )}
+
+        {/* ======================== INDEPENDÊNCIA ======================== */}
+        {theme.id === 'independencia' && (
+          <>
+            {INDEPENDENCIA_FLAGS.map((flag, idx) => (
+              <div
+                key={`ind-flag-${idx}`}
+                className="gio-seasonal-fall absolute top-0"
+                style={{
+                  left: flag.left,
+                  opacity: flag.opacity,
+                  animationDuration: flag.duration,
+                  animationDelay: flag.delay,
+                }}
+              >
+                <BrazilRibbonSvg size={flag.size} />
+              </div>
+            ))}
+
+            <ConfettiLayer items={INDEPENDENCIA_CONFETTI} prefix="ind-conf" />
+          </>
         )}
       </div>
     </>
