@@ -23,7 +23,7 @@ export const SeasonalLogoBadge: React.FC<{
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute left-[78.3%] z-10 -translate-x-1/2 select-none drop-shadow-xs"
+      className="pointer-events-none absolute left-[82%] z-10 -translate-x-1/2 origin-bottom rotate-[14deg] select-none drop-shadow-xs"
       style={{
         bottom: LOGO_BADGE_BOTTOM_BY_THEME[themeId],
         display: 'inline-flex',
