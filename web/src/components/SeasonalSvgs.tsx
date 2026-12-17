@@ -78,6 +78,99 @@ export const StreamerSvg: React.FC<{ color: string; width: number }> = ({ color,
   </svg>
 );
 
+export const CarnivalPassistaSvg: React.FC<{
+  size: number;
+  featherPrimary: string;
+  featherSecondary: string;
+  costumeColor: string;
+}> = ({ size, featherPrimary, featherSecondary, costumeColor }) => (
+  <svg viewBox="0 0 88 96" width={size} height={Math.round(size * 1.09)} className="drop-shadow-xs">
+    {/* Costeiro de plumas em leque atrás da passista */}
+    <path d="M44 46 C24 22, 8 24, 10 38 C16 44, 30 46, 44 48 Z" fill={featherPrimary} fillOpacity="0.82" />
+    <path d="M44 46 C64 22, 80 24, 78 38 C72 44, 58 46, 44 48 Z" fill={featherPrimary} fillOpacity="0.82" />
+    <path d="M44 44 C26 10, 16 8, 22 24 C28 32, 36 40, 44 46 Z" fill={featherSecondary} fillOpacity="0.88" />
+    <path d="M44 44 C62 10, 72 8, 66 24 C60 32, 52 40, 44 46 Z" fill={featherSecondary} fillOpacity="0.88" />
+    <path d="M44 42 C38 8, 50 8, 44 42 Z" fill="#facc15" fillOpacity="0.92" />
+
+    {/* Coroa / esplendor dourado na cabeça */}
+    <path d="M36 27 L40 18 L44 24 L48 18 L52 27 Z" fill="#facc15" />
+    <circle cx="44" cy="24" r="2" fill="#ec4899" />
+
+    {/* Cabeça e pescoço */}
+    <circle cx="44" cy="33" r="6.5" fill="#9a5b32" />
+    {/* Braços abertos em pose de samba */}
+    <path
+      d="M44 43 C34 41, 24 35, 18 28 M44 43 C54 41, 64 35, 70 28"
+      fill="none"
+      stroke="#9a5b32"
+      strokeWidth="3.8"
+      strokeLinecap="round"
+    />
+    {/* Biquíni / fantasia brilhante */}
+    <path d="M38 42 L50 42 L47 52 L41 52 Z" fill={costumeColor} stroke="#facc15" strokeWidth="1.2" />
+    <path d="M37 54 L51 54 L44 63 Z" fill={costumeColor} stroke="#facc15" strokeWidth="1.2" />
+    {/* Pernas em passo de samba */}
+    <path
+      d="M41 61 C37 72, 33 80, 29 88 M47 61 C51 70, 56 76, 52 88"
+      fill="none"
+      stroke="#9a5b32"
+      strokeWidth="4"
+      strokeLinecap="round"
+    />
+    {/* Sandálias douradas */}
+    <circle cx="29" cy="89" r="2.6" fill="#facc15" />
+    <circle cx="52" cy="89" r="2.6" fill="#facc15" />
+  </svg>
+);
+
+export const CarnivalSambistaSvg: React.FC<{
+  size: number;
+  accentColor: string;
+  pantsColor: string;
+}> = ({ size, accentColor, pantsColor }) => (
+  <svg viewBox="0 0 84 96" width={size} height={Math.round(size * 1.14)} className="drop-shadow-xs">
+    {/* Chapéu Panamá branco com fita colorida */}
+    <ellipse cx="40" cy="24" rx="18" ry="4.5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
+    <path d="M29 23 C30 13, 35 11, 40 12 C45 11, 50 13, 51 23 Z" fill="#f8fafc" />
+    <path d="M29 20 Q 40 23, 51 20 L 51 23 Q 40 26, 29 23 Z" fill={accentColor} />
+
+    {/* Cabeça */}
+    <circle cx="40" cy="31" r="6.5" fill="#8d5524" />
+
+    {/* Camisa festiva listrada */}
+    <path d="M31 39 C31 37, 49 37, 49 39 L51 59 L29 59 Z" fill="#ffffff" />
+    <path d="M31 44 H49 M30 49 H50 M30 54 H50" stroke={accentColor} strokeWidth="2.4" />
+
+    {/* Braços: esquerdo na cintura/ritmo, direito erguendo pandeiro */}
+    <path
+      d="M31 41 C23 45, 20 51, 26 55 M49 41 C57 38, 62 33, 66 28"
+      fill="none"
+      stroke="#8d5524"
+      strokeWidth="3.8"
+      strokeLinecap="round"
+    />
+
+    {/* Pandeiro dourado na mão direita */}
+    <circle cx="70" cy="24" r="9" fill="#fef3c7" stroke="#f59e0b" strokeWidth="3" />
+    <circle cx="70" cy="15.5" r="1.8" fill="#fde047" />
+    <circle cx="78.5" cy="24" r="1.8" fill="#fde047" />
+    <circle cx="70" cy="32.5" r="1.8" fill="#fde047" />
+    <circle cx="61.5" cy="24" r="1.8" fill="#fde047" />
+
+    {/* Calça social branca/colorida em passo de samba */}
+    <path
+      d="M35 59 C33 70, 29 79, 25 88 M45 59 C49 69, 55 76, 53 88"
+      fill="none"
+      stroke={pantsColor}
+      strokeWidth="6"
+      strokeLinecap="round"
+    />
+    {/* Sapatos bicolor */}
+    <ellipse cx="24" cy="89" rx="4.5" ry="2.6" fill="#0f172a" />
+    <ellipse cx="54" cy="89" rx="4.5" ry="2.6" fill="#0f172a" />
+  </svg>
+);
+
 /* ============================================================================
  * NATAL SVGs — Papai Noel, Pinheiro, Bola de Natal, Presente, Guirlanda Topo
  * ========================================================================== */
