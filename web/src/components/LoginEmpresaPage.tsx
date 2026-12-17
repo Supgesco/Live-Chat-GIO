@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { chatApi, extractApiError, saveAuthToken } from '@/api/chatApi';
 import { SeasonalModeMenu } from '@/components/SeasonalModeMenu';
+import { SeasonalLogoBadge } from '@/components/SeasonalSvgs';
 import type { SeasonalMode, SeasonalThemeConfig } from '@/constants/seasonalThemes';
 import type {
   CompanyFirstAccessTokenResponse,
@@ -598,16 +599,23 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
                 {/* Logo GIO EMP centralizada */}
                 <div className="mb-5 mt-1 flex items-end justify-center gap-1.5">
-                  <img
-                    src="/assets/LogoGioEmpresas.svg?v=3"
-                    alt="GIO Empresas"
-                    className="block h-11 w-auto object-contain dark:hidden sm:h-12"
-                  />
-                  <img
-                    src="/assets/LogoGioEmpresasBranca.svg?v=3"
-                    alt="GIO Empresas"
-                    className="hidden h-11 w-auto object-contain dark:block sm:h-12"
-                  />
+                  <div className="relative inline-flex shrink-0">
+                    <img
+                      src="/assets/LogoGioEmpresas.svg?v=3"
+                      alt="GIO Empresas"
+                      className="block h-11 w-auto object-contain dark:hidden sm:h-12"
+                    />
+                    <img
+                      src="/assets/LogoGioEmpresasBranca.svg?v=3"
+                      alt="GIO Empresas"
+                      className="hidden h-11 w-auto object-contain dark:block sm:h-12"
+                    />
+                    {activeSeasonalTheme && (
+                      <span className="pointer-events-none absolute -top-3 right-0.5 z-10">
+                        <SeasonalLogoBadge themeId={activeSeasonalTheme.id} size={26} />
+                      </span>
+                    )}
+                  </div>
                   <span
                     aria-hidden="true"
                     className="relative select-none text-[1.75rem] font-extrabold leading-none tracking-[0.02em] text-[#0b3d91] dark:text-white sm:text-[1.86rem]"

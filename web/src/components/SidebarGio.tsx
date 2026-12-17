@@ -1,5 +1,7 @@
 import React from 'react';
 import { BotaoTema } from '@/components/BotaoTema';
+import { SeasonalLogoBadge } from '@/components/SeasonalSvgs';
+import type { SeasonalThemeConfig } from '@/constants/seasonalThemes';
 import type {
   ActiveView,
   FilterSectorKey,
@@ -22,6 +24,7 @@ interface SidebarGioProps {
   onCloseMobile: () => void;
   darkMode: boolean;
   onSetDarkMode: (dark: boolean) => void;
+  activeSeasonalTheme?: SeasonalThemeConfig | null;
   onLogout?: () => void;
 }
 
@@ -58,6 +61,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
   onCloseMobile,
   darkMode,
   onSetDarkMode,
+  activeSeasonalTheme = null,
   onLogout,
 }) => {
   const isEmpresa = access?.profile === 'empresa';
@@ -116,16 +120,23 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
               }}
               className="flex min-w-0 flex-1 items-end gap-1 px-2 text-left cursor-pointer"
             >
-              <img
-                src="/assets/LogoGioEmpresas.svg?v=3"
-                alt="GIO Empresas"
-                className="block h-10 w-auto object-contain dark:hidden"
-              />
-              <img
-                src="/assets/LogoGioEmpresasBranca.svg?v=3"
-                alt="GIO Empresas"
-                className="hidden h-10 w-auto object-contain dark:block"
-              />
+              <div className="relative inline-flex shrink-0">
+                <img
+                  src="/assets/LogoGioEmpresas.svg?v=3"
+                  alt="GIO Empresas"
+                  className="block h-10 w-auto object-contain dark:hidden"
+                />
+                <img
+                  src="/assets/LogoGioEmpresasBranca.svg?v=3"
+                  alt="GIO Empresas"
+                  className="hidden h-10 w-auto object-contain dark:block"
+                />
+                {activeSeasonalTheme && (
+                  <span className="pointer-events-none absolute -top-2.5 right-0.5 z-10">
+                    <SeasonalLogoBadge themeId={activeSeasonalTheme.id} size={23} />
+                  </span>
+                )}
+              </div>
               {/* "EMP" no padrão exato de fonte, tamanho e alinhamento do GIO CONV / GIO FIN */}
               <span
                 aria-hidden="true"

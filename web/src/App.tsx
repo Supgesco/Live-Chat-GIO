@@ -719,6 +719,7 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         darkMode={darkMode}
         onSetDarkMode={setDarkMode}
+        activeSeasonalTheme={activeSeasonalTheme}
         onLogout={handleCompanyLogout}
       />
 

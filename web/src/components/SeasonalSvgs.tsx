@@ -1,4 +1,128 @@
 import React from 'react';
+import type { SeasonalThemeId } from '@/constants/seasonalThemes';
+
+/* ============================================================================
+ * MINI DECORAÇÃO NA LOGO (encaixada sobre o "O" do GIO conforme a época festiva)
+ * ========================================================================== */
+
+export const SeasonalLogoBadge: React.FC<{
+  themeId: SeasonalThemeId | null | undefined;
+  size?: number;
+}> = ({ themeId, size = 24 }) => {
+  if (!themeId) return null;
+
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none select-none drop-shadow-xs"
+      style={{ width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      {/* NATAL — Mini gorro de Papai Noel inclinado (estilo referência) */}
+      {themeId === 'natal' && (
+        <svg viewBox="0 0 36 32" width={size} height={Math.round(size * 0.89)}>
+          <path
+            d="M4 21 C8 6, 22 2, 31 14 C25 14, 24 18, 25 22 Z"
+            fill="#dc2626"
+          />
+          <path
+            d="M8 18 C11 9, 19 6, 26 12"
+            fill="none"
+            stroke="#f87171"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeOpacity="0.65"
+          />
+          <rect
+            x="2"
+            y="19"
+            width="25"
+            height="6.5"
+            rx="3.2"
+            fill="#ffffff"
+            stroke="#e2e8f0"
+            strokeWidth="0.8"
+            transform="rotate(14 14 22)"
+          />
+          <circle cx="31.5" cy="15.5" r="3.6" fill="#ffffff" stroke="#e2e8f0" strokeWidth="0.7" />
+        </svg>
+      )}
+
+      {/* ANO NOVO — Mini chapeuzinho de festa dourado com estrelinha */}
+      {themeId === 'ano_novo' && (
+        <svg viewBox="0 0 34 34" width={size} height={size}>
+          <g transform="rotate(16 17 20)">
+            <polygon points="17,5 28,28 6,28" fill="#fbbf24" stroke="#b45309" strokeWidth="1" />
+            <line x1="11" y1="18" x2="23" y2="18" stroke="#fef9c3" strokeWidth="2" />
+            <line x1="8.5" y1="24" x2="25.5" y2="24" stroke="#f59e0b" strokeWidth="2" />
+            <polygon
+              points="17,1 18.6,4.5 22.4,4.5 19.3,6.8 20.5,10.5 17,8.2 13.5,10.5 14.7,6.8 11.6,4.5 15.4,4.5"
+              fill="#fef08a"
+              stroke="#d97706"
+              strokeWidth="0.6"
+            />
+          </g>
+        </svg>
+      )}
+
+      {/* CARNAVAL — Mini máscara veneziana roxa/dourada com pluminhas */}
+      {themeId === 'carnaval' && (
+        <svg viewBox="0 0 40 30" width={Math.round(size * 1.15)} height={Math.round(size * 0.86)}>
+          <g transform="rotate(10 20 18)">
+            <path d="M19 14 C14 5, 8 4, 7 8 C11 10, 14 12, 17 15 Z" fill="#0ea5e9" />
+            <path d="M20 13 C19 4, 22 2, 24 6 C23 9, 22 11, 21 14 Z" fill="#fbbf24" />
+            <path d="M21 14 C26 5, 32 5, 33 9 C29 11, 26 12, 23 15 Z" fill="#ec4899" />
+            <path
+              d="M5 17 C10 12, 16 13, 19 15 C20 16, 20 16, 21 15 C24 13, 30 12, 35 17 C36 20, 33 24, 28 25 C24 26, 21 24, 20 22 C19 24, 16 26, 12 25 C7 24, 4 20, 5 17 Z"
+              fill="#6d28d9"
+              stroke="#fde047"
+              strokeWidth="1.4"
+            />
+            <ellipse cx="13.5" cy="19.5" rx="3.8" ry="2.2" fill="#0f172a" stroke="#fde047" strokeWidth="0.8" />
+            <ellipse cx="26.5" cy="19.5" rx="3.8" ry="2.2" fill="#0f172a" stroke="#fde047" strokeWidth="0.8" />
+            <circle cx="20" cy="15.5" r="2.2" fill="#ec4899" stroke="#fde047" strokeWidth="0.8" />
+          </g>
+        </svg>
+      )}
+
+      {/* PÁSCOA — Mini orelhinhas de coelho pastel */}
+      {themeId === 'pascoa' && (
+        <svg viewBox="0 0 34 34" width={size} height={size}>
+          <g transform="rotate(12 17 24)">
+            <ellipse cx="11.5" cy="16" rx="4.5" ry="12" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.1" transform="rotate(-14 11.5 16)" />
+            <ellipse cx="11.5" cy="16.5" rx="2.2" ry="7.8" fill="#f9a8d4" transform="rotate(-14 11.5 16.5)" />
+            <ellipse cx="22.5" cy="16" rx="4.5" ry="12" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.1" transform="rotate(14 22.5 16)" />
+            <ellipse cx="22.5" cy="16.5" rx="2.2" ry="7.8" fill="#f9a8d4" transform="rotate(14 22.5 16.5)" />
+          </g>
+        </svg>
+      )}
+
+      {/* FESTAS JUNINAS — Mini chapéu de palha com fita vermelha */}
+      {themeId === 'junina' && (
+        <svg viewBox="0 0 40 28" width={Math.round(size * 1.15)} height={Math.round(size * 0.8)}>
+          <g transform="rotate(14 20 18)">
+            <ellipse cx="20" cy="20" rx="18" ry="5.5" fill="#f59e0b" />
+            <ellipse cx="20" cy="19.5" rx="16" ry="4" fill="#fbbf24" />
+            <path d="M11 19 C12 7, 15 5, 20 5 C25 5, 28 7, 29 19 Z" fill="#f59e0b" />
+            <path d="M11 16 Q 20 18.5, 29 16 L 29 19 Q 20 21.5, 11 19 Z" fill="#ef4444" />
+            <circle cx="26.5" cy="17.5" r="1.8" fill="#fef08a" />
+          </g>
+        </svg>
+      )}
+
+      {/* INDEPENDÊNCIA — Mini bandeirinha do Brasil estilizada */}
+      {themeId === 'independencia' && (
+        <svg viewBox="0 0 36 28" width={Math.round(size * 1.05)} height={Math.round(size * 0.82)}>
+          <g transform="rotate(12 18 14)">
+            <rect x="3" y="4" width="30" height="20" rx="3.5" fill="#16a34a" stroke="#fde047" strokeWidth="1.2" />
+            <polygon points="18,7 30,14 18,21 6,14" fill="#facc15" />
+            <circle cx="18" cy="14" r="4.5" fill="#1d4ed8" />
+            <path d="M14 13.5 Q 18 12, 22 14.5" fill="none" stroke="#ffffff" strokeWidth="1" />
+          </g>
+        </svg>
+      )}
+    </span>
+  );
+};
 
 /* ============================================================================
  * CARNAVAL SVGs
