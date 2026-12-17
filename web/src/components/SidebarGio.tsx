@@ -132,9 +132,7 @@ export const SidebarGio: React.FC<SidebarGioProps> = ({
                   className="hidden h-10 w-auto object-contain dark:block"
                 />
                 {activeSeasonalTheme && (
-                  <span className="pointer-events-none absolute -top-2.5 right-0.5 z-10">
-                    <SeasonalLogoBadge themeId={activeSeasonalTheme.id} size={23} />
-                  </span>
+                  <SeasonalLogoBadge themeId={activeSeasonalTheme.id} size={23} />
                 )}
               </div>
               {/* "EMP" no padrão exato de fonte, tamanho e alinhamento do GIO CONV / GIO FIN */}

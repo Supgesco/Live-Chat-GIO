@@ -611,9 +611,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                       className="hidden h-11 w-auto object-contain dark:block sm:h-12"
                     />
                     {activeSeasonalTheme && (
-                      <span className="pointer-events-none absolute -top-3 right-0.5 z-10">
-                        <SeasonalLogoBadge themeId={activeSeasonalTheme.id} size={26} />
-                      </span>
+                      <SeasonalLogoBadge themeId={activeSeasonalTheme.id} size={26} />
                     )}
                   </div>
                   <span
