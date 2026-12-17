@@ -37,6 +37,36 @@ class CompanyAuthController extends Controller
     public const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
     public const PASSWORD_POLICY_MESSAGE = 'A senha deve conter ao menos 8 caracteres, 1 letra maiúscula, 1 letra minúscula, 1 número e 1 caractere especial (ex.: @, ., !, *).';
 
+    /** @var list<string> Domínios de e-mail pessoal não permitidos para cadastro corporativo oficial */
+    private const PERSONAL_EMAIL_DOMAINS = [
+        'gmail.com',
+        'googlemail.com',
+        'hotmail.com',
+        'hotmail.com.br',
+        'outlook.com',
+        'outlook.com.br',
+        'live.com',
+        'live.com.br',
+        'msn.com',
+        'yahoo.com',
+        'yahoo.com.br',
+        'ymail.com',
+        'icloud.com',
+        'me.com',
+        'mac.com',
+        'uol.com.br',
+        'bol.com.br',
+        'terra.com.br',
+        'ig.com.br',
+        'globo.com',
+        'globomail.com',
+        'r7.com',
+        'zipmail.com.br',
+        'proton.me',
+        'protonmail.com',
+        'aol.com',
+    ];
+
     public function __construct(
         protected GioIntegrationService $gioService,
         protected GioAccessService $accessService,
@@ -145,6 +175,12 @@ class CompanyAuthController extends Controller
         if (is_array($testCompanyMatch)) {
             $gioCompany = $testCompanyMatch;
         } else {
+            if ($this->isPersonalEmailDomain($email)) {
+                return response()->json([
+                    'message' => 'Informe um e-mail corporativo cadastrado no GIO (e-mails pessoais não são aceitos).',
+                ], 422);
+            }
+
             $dbStatus = $this->gioService->checkDatabaseStatus();
             if (!$dbStatus['connected']) {
                 return response()->json([
@@ -156,6 +192,19 @@ class CompanyAuthController extends Controller
             if ($gioCompany === null) {
                 return response()->json([
                     'message' => 'CNPJ não localizado no cadastro oficial de empresas da SEIOP. Solicite o credenciamento junto à SUBFISCO.',
+                ], 422);
+            }
+
+            $registeredEmail = mb_strtolower(trim((string) ($gioCompany['registered_email'] ?? '')));
+            if ($registeredEmail === '') {
+                return response()->json([
+                    'message' => 'Esta empresa ainda não possui um e-mail corporativo cadastrado no GIO vinculado a este CNPJ. Solicite a atualização cadastral junto à SUBFISCO.',
+                ], 422);
+            }
+
+            if ($email !== $registeredEmail) {
+                return response()->json([
+                    'message' => 'O e-mail corporativo informado não corresponde ao e-mail cadastrado no GIO para este CNPJ.',
                 ], 422);
             }
         }
@@ -730,6 +779,16 @@ class CompanyAuthController extends Controller
         }
 
         return $corporateEmail;
+    }
+
+    protected function isPersonalEmailDomain(string $email): bool
+    {
+        $parts = explode('@', mb_strtolower(trim($email)), 2);
+        if (count($parts) !== 2) {
+            return false;
+        }
+
+        return in_array(trim($parts[1]), self::PERSONAL_EMAIL_DOMAINS, true);
     }
 
     /**

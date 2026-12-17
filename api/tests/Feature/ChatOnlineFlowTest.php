@@ -12,6 +12,7 @@ use App\Models\Conversation;
 use App\Models\EmailQueueItem;
 use App\Models\Message;
 use App\Models\MessageAttachment;
+use App\Services\GioIntegrationService;
 use App\Services\ZimbraSoapMailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -1366,6 +1367,35 @@ class ChatOnlineFlowTest extends TestCase
     {
         Mail::fake();
 
+        $this->app->instance(GioIntegrationService::class, new class extends GioIntegrationService {
+            public function checkDatabaseStatus(): array
+            {
+                return [
+                    'connected' => true,
+                    'driver' => 'pgsql',
+                    'host' => '10.11.130.195',
+                    'database' => 'db_sgo_homo',
+                    'ping_ms' => 1.0,
+                    'message' => 'OK',
+                ];
+            }
+
+            public function findCompanyByCnpj(string $cnpjDigits): ?array
+            {
+                if ($cnpjDigits === '19304206000133') {
+                    return [
+                        'id_empresa' => 75,
+                        'nome_empresa' => 'MARENGE ENGENHARIA CONSTRUCOES E SERVICOS LTDA',
+                        'cnpj' => '19.304.206/0001-33',
+                        'cnpj_digits' => '19304206000133',
+                        'registered_email' => 'contato@marenge.test',
+                    ];
+                }
+
+                return null;
+            }
+        });
+
         // Cria conversas de duas empresas diferentes para validar isolamento total da sessão de login
         $convMareng = Conversation::create([
             'type' => 'obra',
@@ -1401,6 +1431,19 @@ class ChatOnlineFlowTest extends TestCase
             'cnpj' => '00.000.000/0001-99',
             'email' => 'inexistente@empresa.test',
         ])->assertStatus(422);
+
+        // 2b. E-mail pessoal (@gmail.com) é rejeitado (422)
+        $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'usuario.pessoal@gmail.com',
+        ])->assertStatus(422);
+
+        // 2c. E-mail corporativo divergente do cadastrado no GIO para o CNPJ é rejeitado (422)
+        $this->postJson('/api/v1/auth/company/first-access/request-token', [
+            'cnpj' => '19.304.206/0001-33',
+            'email' => 'outro@marenge.test',
+        ])->assertStatus(422);
+
         Mail::assertNothingSent();
 
         // 3. Etapa 1: CNPJ real da MARENGE (id_empresa = 75) envia código de 6 dígitos por giosuporte@obras.rj.gov.br

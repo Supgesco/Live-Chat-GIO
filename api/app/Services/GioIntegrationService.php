@@ -1084,9 +1084,10 @@ class GioIntegrationService
     }
 
     /**
-     * Localiza uma empresa cadastrada no GIO a partir dos 14 dígitos do CNPJ (somente leitura).
+     * Localiza uma empresa cadastrada no GIO a partir dos 14 dígitos do CNPJ (somente leitura),
+     * incluindo o e-mail corporativo vinculado em `empresa.id_usuario -> users.email` quando houver.
      *
-     * @return array{id_empresa: int, nome_empresa: string, cnpj: string, cnpj_digits: string}|null
+     * @return array{id_empresa: int, nome_empresa: string, cnpj: string, cnpj_digits: string, registered_email: string|null}|null
      */
     public function findCompanyByCnpj(string $cnpjDigits): ?array
     {
@@ -1101,20 +1102,29 @@ class GioIntegrationService
 
         try {
             $row = DB::connection('gio')
-                ->table('empresa')
-                ->whereRaw("regexp_replace(coalesce(cnpj, ''), '\\D', '', 'g') = ?", [$digits])
-                ->select('id_empresa', 'nome_empresa', 'cnpj')
+                ->table('empresa as e')
+                ->leftJoin('users as u', 'u.id', '=', 'e.id_usuario')
+                ->whereRaw("regexp_replace(coalesce(e.cnpj, ''), '\\D', '', 'g') = ?", [$digits])
+                ->select([
+                    'e.id_empresa',
+                    'e.nome_empresa',
+                    'e.cnpj',
+                    'u.email as registered_email',
+                ])
                 ->first();
 
             if (!$row) {
                 return null;
             }
 
+            $registeredEmail = mb_strtolower(trim((string) ($row->registered_email ?? '')));
+
             return [
                 'id_empresa' => (int) $row->id_empresa,
                 'nome_empresa' => trim((string) $row->nome_empresa),
                 'cnpj' => self::formatCnpj($row->cnpj),
                 'cnpj_digits' => $digits,
+                'registered_email' => $registeredEmail !== '' ? $registeredEmail : null,
             ];
         } catch (Exception $e) {
             Log::warning("Falha ao buscar empresa por CNPJ {$digits} no GIO: " . $e->getMessage());
