@@ -203,10 +203,14 @@ const NEW_YEAR_BALLOONS = [
 ];
 
 const NEW_YEAR_FIREWORKS = [
-  { left: '12%', top: '24%', size: 58, color: '#fbbf24', duration: '3.6s', delay: '0s' },
-  { left: '34%', top: '72%', size: 50, color: '#38bdf8', duration: '4.2s', delay: '-1.5s' },
-  { left: '66%', top: '22%', size: 62, color: '#fde047', duration: '3.8s', delay: '-0.9s' },
-  { left: '84%', top: '68%', size: 54, color: '#f59e0b', duration: '4.0s', delay: '-2.2s' },
+  { left: '7%', top: '18%', size: 68, color: '#fbbf24', duration: '3.4s', delay: '0s' },
+  { left: '21%', top: '62%', size: 56, color: '#38bdf8', duration: '4.1s', delay: '-1.4s' },
+  { left: '36%', top: '28%', size: 62, color: '#fde047', duration: '3.7s', delay: '-2.3s' },
+  { left: '50%', top: '74%', size: 58, color: '#f8fafc', duration: '4.3s', delay: '-0.8s' },
+  { left: '65%', top: '20%', size: 70, color: '#f59e0b', duration: '3.6s', delay: '-1.9s' },
+  { left: '78%', top: '56%', size: 60, color: '#38bdf8', duration: '3.9s', delay: '-0.4s' },
+  { left: '88%', top: '26%', size: 64, color: '#fde047', duration: '3.5s', delay: '-2.7s' },
+  { left: '92%', top: '76%', size: 54, color: '#fbbf24', duration: '4.0s', delay: '-1.1s' },
 ];
 
 const NEW_YEAR_SEQUINS: SequinSpec[] = [
