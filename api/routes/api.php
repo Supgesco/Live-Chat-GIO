@@ -12,6 +12,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/first-access/request-token', [CompanyAuthController::class, 'requestFirstAccessToken'])
             ->middleware('throttle:6,1,company_first_access_request')
             ->name('api.auth.company.first-access.request-token');
+        Route::post('/first-access/verify-token', [CompanyAuthController::class, 'verifyFirstAccessToken'])
+            ->middleware('throttle:10,1,company_first_access_verify')
+            ->name('api.auth.company.first-access.verify-token');
         Route::post('/first-access/complete', [CompanyAuthController::class, 'register'])
             ->middleware('throttle:10,1,company_first_access_complete')
             ->name('api.auth.company.first-access.complete');

@@ -446,6 +446,18 @@ export interface CompanyFirstAccessTokenResponse {
   dev_token?: string;
 }
 
+export interface CompanyFirstAccessVerifyResponse {
+  verified: boolean;
+  activation_ticket: string;
+  expires_in_minutes: number;
+  email: string;
+  empresa: {
+    id_empresa: number;
+    nome_empresa: string;
+    cnpj: string;
+  };
+}
+
 export interface CompanyPasswordResetTokenResponse {
   sent: boolean;
   sender: string;

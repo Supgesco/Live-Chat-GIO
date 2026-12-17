@@ -5,6 +5,7 @@ import { SeasonalLogoBadge } from '@/components/SeasonalSvgs';
 import type { SeasonalMode, SeasonalThemeConfig } from '@/constants/seasonalThemes';
 import type {
   CompanyFirstAccessTokenResponse,
+  CompanyFirstAccessVerifyResponse,
   CompanyLoginResponse,
   CompanyPasswordResetTokenResponse,
   CompanyPasswordResetVerifyResponse,
@@ -116,8 +117,8 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
 
-  // Campos de primeiro acesso (fluxo em 2 etapas com código enviado por giosuporte@obras.rj.gov.br)
-  const [regStep, setRegStep] = useState<'request' | 'verify'>('request');
+  // Campos de primeiro acesso (fluxo em 3 etapas: Validar e-mail -> Validar token -> Criar senha)
+  const [regStep, setRegStep] = useState<'request' | 'verify' | 'password'>('request');
   const [regCnpj, setRegCnpj] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regToken, setRegToken] = useState('');
@@ -125,6 +126,8 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [tokenMeta, setTokenMeta] = useState<CompanyFirstAccessTokenResponse | null>(null);
+  const [regVerifiedMeta, setRegVerifiedMeta] =
+    useState<CompanyFirstAccessVerifyResponse | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -187,6 +190,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       setRegStep('request');
       setRegToken('');
       setTokenMeta(null);
+      setRegVerifiedMeta(null);
       setForgotStep('request');
       setForgotToken('');
       setForgotTokenMeta(null);
@@ -300,7 +304,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
   const regPasswordCheck = evaluatePasswordPolicy(regPassword);
 
-  const handleCompleteFirstAccessSubmit = async (e: React.FormEvent) => {
+  const handleVerifyFirstAccessTokenSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
 
@@ -309,6 +313,41 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
 
     if (tokenDigits.length !== 6) {
       setErrorMsg('Informe o código de validação de 6 dígitos recebido no e-mail.');
+      triggerShake();
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await chatApi.companyVerifyFirstAccessToken({
+        cnpj: digits,
+        email: regEmail.trim(),
+        token: tokenDigits,
+      });
+      setRegVerifiedMeta(res);
+      setRegPassword('');
+      setRegPasswordConfirm('');
+      setRegStep('password');
+      setInfoMsg('Código validado! Agora crie sua senha corporativa.');
+    } catch (err) {
+      setErrorMsg(extractApiError(err, 'Código de validação inválido ou expirado.'));
+      triggerShake();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCompleteFirstAccessSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    const digits = regCnpj.replace(/\D/g, '');
+    const ticket = regVerifiedMeta?.activation_ticket ?? '';
+
+    if (!ticket) {
+      setErrorMsg('Sessão de validação expirada. Valide o código novamente.');
+      setRegStep('verify');
       triggerShake();
       return;
     }
@@ -329,14 +368,14 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
       const result = await chatApi.companyCompleteFirstAccess({
         cnpj: digits,
         email: regEmail.trim(),
-        token: tokenDigits,
+        activation_ticket: ticket,
         password: regPassword,
         password_confirmation: regPasswordConfirm,
       });
       saveAuthToken(result.token, true);
       onAuthenticated(result);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Não foi possível validar o código e ativar o acesso.'));
+      setErrorMsg(extractApiError(err, 'Não foi possível criar a senha e ativar o acesso.'));
       triggerShake();
     } finally {
       setLoading(false);
@@ -812,10 +851,10 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                   </form>
                 ) : mode === 'register' ? (
                   <div className="space-y-3.5">
-                    {/* Indicador das 2 etapas do primeiro acesso */}
-                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-800/60">
+                    {/* Indicador das 3 etapas: 1. Validar e-mail -> 2. Validar token -> 3. Criar senha */}
+                    <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-1.5 text-[10.5px] font-bold dark:border-slate-800 dark:bg-slate-800/60">
                       <div
-                        className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 transition ${
+                        className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition ${
                           regStep === 'request'
                             ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
                             : 'text-emerald-600 dark:text-emerald-400'
@@ -823,20 +862,36 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                       >
                         <i
                           className={`bi ${
-                            regStep === 'verify' ? 'bi-check-circle-fill' : 'bi-1-circle-fill'
+                            regStep === 'request' ? 'bi-1-circle-fill' : 'bi-check-circle-fill'
                           }`}
                         />
-                        <span>Validar e-mail</span>
+                        <span className="truncate">Validar e-mail</span>
                       </div>
                       <div
-                        className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 transition ${
+                        className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition ${
                           regStep === 'verify'
+                            ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
+                            : regStep === 'password'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        <i
+                          className={`bi ${
+                            regStep === 'password' ? 'bi-check-circle-fill' : 'bi-2-circle-fill'
+                          }`}
+                        />
+                        <span className="truncate">Validar token</span>
+                      </div>
+                      <div
+                        className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition ${
+                          regStep === 'password'
                             ? 'bg-white text-[#005a92] shadow-2xs dark:bg-gray-900 dark:text-sky-300'
                             : 'text-slate-400 dark:text-slate-500'
                         }`}
                       >
-                        <i className="bi bi-2-circle-fill" />
-                        <span>Código e senha</span>
+                        <i className="bi bi-3-circle-fill" />
+                        <span className="truncate">Criar senha</span>
                       </div>
                     </div>
 
@@ -944,10 +999,10 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           </button>
                         </div>
                       </form>
-                    ) : (
+                    ) : regStep === 'verify' ? (
                       <form
                         className="space-y-3.5 animate-troca-setor"
-                        onSubmit={handleCompleteFirstAccessSubmit}
+                        onSubmit={handleVerifyFirstAccessTokenSubmit}
                         noValidate
                       >
                         {/* Resumo da empresa validada + e-mail remetente giosuporte@obras.rj.gov.br */}
@@ -965,6 +1020,7 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                               type="button"
                               onClick={() => {
                                 setRegStep('request');
+                                setRegVerifiedMeta(null);
                                 setErrorMsg(null);
                                 setInfoMsg(null);
                               }}
@@ -977,14 +1033,14 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                             {infoMsg ||
                               `Código enviado por ${
                                 tokenMeta?.sender ?? 'giosuporte@obras.rj.gov.br'
-                              } para ${tokenMeta?.email ?? regEmail}.`}{' '}
+                              } para ${tokenMeta?.delivered_to ?? tokenMeta?.email ?? regEmail}.`}{' '}
                             <span className="font-semibold">
                               (Validade: {tokenMeta?.expires_in_minutes ?? 15} min)
                             </span>
                           </p>
                         </div>
 
-                        {/* Aviso exclusivo de homologação quando MAIL_MAILER=log (nunca exibido com SMTP/produção) */}
+                        {/* Aviso exclusivo de homologação quando MAIL_MAILER=log (nunca exibido com Zimbra/SMTP/produção) */}
                         {tokenMeta?.dev_token && (
                           <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
                             <div className="min-w-0">
@@ -1054,6 +1110,56 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                             disabled={loading}
                             className="gio-input text-center font-mono text-base font-extrabold tracking-[0.38em]"
                           />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                        >
+                          {loading ? (
+                            <>
+                              <i className="bi bi-arrow-repeat animate-spin" />
+                              <span>Validando token…</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-shield-check text-sm" />
+                              <span>Validar token</span>
+                            </>
+                          )}
+                        </button>
+
+                        <div className="pt-1 text-center">
+                          <button
+                            type="button"
+                            onClick={() => switchMode('login')}
+                            className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                          >
+                            Voltar para o login
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <form
+                        className="space-y-3.5 animate-troca-setor"
+                        onSubmit={handleCompleteFirstAccessSubmit}
+                        noValidate
+                      >
+                        {/* Confirmação do token validado */}
+                        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/75 p-3 text-[11.5px] text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200">
+                          <i className="bi bi-patch-check-fill mt-0.5 shrink-0 text-sm text-emerald-600 dark:text-emerald-400" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                              {regVerifiedMeta?.empresa.nome_empresa ?? tokenMeta?.empresa.nome_empresa}
+                            </p>
+                            <p className="font-mono text-[10.5px] text-emerald-800 dark:text-emerald-300">
+                              CNPJ: {regVerifiedMeta?.empresa.cnpj ?? regCnpj}
+                            </p>
+                            <p className="mt-1 leading-snug text-emerald-900/90 dark:text-emerald-200/90">
+                              Token validado com sucesso! Defina agora sua senha corporativa de acesso.
+                            </p>
+                          </div>
                         </div>
 
                         {/* Criar senha + Confirmar */}
@@ -1178,12 +1284,12 @@ export const LoginEmpresaPage: React.FC<LoginEmpresaPageProps> = ({
                           {loading ? (
                             <>
                               <i className="bi bi-arrow-repeat animate-spin" />
-                              <span>Validando código…</span>
+                              <span>Ativando acesso…</span>
                             </>
                           ) : (
                             <>
-                              <i className="bi bi-shield-check text-sm" />
-                              <span>Validar código e ativar acesso</span>
+                              <i className="bi bi-key-fill text-sm" />
+                              <span>Criar senha e entrar</span>
                             </>
                           )}
                         </button>

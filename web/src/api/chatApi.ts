@@ -194,10 +194,23 @@ export const chatApi = {
     return data;
   },
 
-  async companyCompleteFirstAccess(payload: {
+  async companyVerifyFirstAccessToken(payload: {
     cnpj: string;
     email: string;
     token: string;
+  }): Promise<import('@/types').CompanyFirstAccessVerifyResponse> {
+    const { data } = await http.post<import('@/types').CompanyFirstAccessVerifyResponse>(
+      '/auth/company/first-access/verify-token',
+      payload
+    );
+    return data;
+  },
+
+  async companyCompleteFirstAccess(payload: {
+    cnpj: string;
+    email: string;
+    token?: string;
+    activation_ticket?: string;
     password: string;
     password_confirmation: string;
   }): Promise<CompanyLoginResponse> {
