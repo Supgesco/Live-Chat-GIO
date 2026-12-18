@@ -328,11 +328,11 @@
   top: 0;
   z-index: 30;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 0.5rem;
-  min-height: 70px;
-  padding: 0.85rem 0.75rem 0.65rem;
+  min-height: 82px;
+  padding: 1.85rem 0.75rem 0.6rem;
   background: linear-gradient(135deg, #005a92 0%, #003d6b 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 4px 20px rgba(0, 61, 107, 0.32);
@@ -342,14 +342,14 @@
 @media (min-width: 640px) {
   .gio-topbar {
     gap: 1rem;
-    min-height: 82px;
-    padding: 1.05rem 1.25rem 0.75rem;
+    min-height: 96px;
+    padding: 2.35rem 1.25rem 0.7rem;
   }
 }
 
 @media (min-width: 1024px) {
   .gio-topbar {
-    padding: 1.05rem 1.5rem 0.75rem;
+    padding: 2.35rem 1.5rem 0.7rem;
   }
 }
 
