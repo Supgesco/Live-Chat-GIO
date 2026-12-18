@@ -43,9 +43,9 @@ export const SeasonalLogoBadge: React.FC<{
           </linearGradient>
         </defs>
 
-        {/* Domo vermelho do gorro saindo do arco do "O" e caindo levemente para a direita */}
+        {/* Domo vermelho do gorro acima da borda externa do "O", levemente caído para a direita */}
         <path
-          d="M 192 7 C 202 -24, 238 -25, 255 -2 C 260 5, 261 14, 257 22 C 246 21, 224 14, 192 7 Z"
+          d="M 192 -1 C 204 -32, 242 -33, 260 -9 C 266 -1, 267 8, 262 16 C 251 14, 228 7, 192 -1 Z"
           fill="url(#gio-santa-hat-red)"
           stroke="#9f1239"
           strokeWidth="2.2"
@@ -53,7 +53,7 @@ export const SeasonalLogoBadge: React.FC<{
         />
         {/* Brilho suave no topo esquerdo */}
         <path
-          d="M 203 -4 C 213 -16, 231 -17, 244 -7"
+          d="M 204 -12 C 215 -24, 234 -25, 248 -14"
           fill="none"
           stroke="#fecdd3"
           strokeWidth="4.2"
@@ -62,7 +62,7 @@ export const SeasonalLogoBadge: React.FC<{
         />
         {/* Dobra sutil próxima ao pompom */}
         <path
-          d="M 232 -2 C 241 2, 248 8, 252 15"
+          d="M 236 -9 C 246 -5, 253 1, 257 9"
           fill="none"
           stroke="#881337"
           strokeWidth="3.2"
@@ -70,42 +70,42 @@ export const SeasonalLogoBadge: React.FC<{
           strokeOpacity="0.38"
         />
 
-        {/* Contorno suave da aba para alto contraste no modo claro */}
+        {/* Contorno suave da aba para alto contraste no modo claro (raio 58: acima da linha central do "O") */}
         <path
-          d="M 190.3 8.8 A 50 50 0 0 1 244.7 37.7"
+          d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
           fill="none"
           stroke="#94a3b8"
-          strokeWidth="19"
+          strokeWidth="17.5"
           strokeLinecap="round"
           strokeOpacity="0.58"
         />
-        {/* Aba branca circular exatamente sobre a linha do "O" */}
+        {/* Aba branca circular apoiada sobre a borda externa superior direita do "O" */}
         <path
-          d="M 190.3 8.8 A 50 50 0 0 1 244.7 37.7"
+          d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
           fill="none"
           stroke="url(#gio-santa-hat-fur)"
-          strokeWidth="15.8"
+          strokeWidth="14.5"
           strokeLinecap="round"
         />
         <path
-          d="M 190.3 8.8 A 50 50 0 0 1 244.7 37.7"
+          d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
           fill="none"
           stroke="#ffffff"
-          strokeWidth="7.5"
+          strokeWidth="6.8"
           strokeLinecap="round"
           strokeOpacity="0.92"
         />
 
         {/* Pompom branco redondo na ponta direita */}
         <circle
-          cx="259"
-          cy="19"
-          r="10.5"
+          cx="265"
+          cy="13"
+          r="10.2"
           fill="url(#gio-santa-hat-fur)"
           stroke="#94a3b8"
           strokeWidth="2.2"
         />
-        <circle cx="256" cy="15.8" r="3.6" fill="#ffffff" fillOpacity="0.95" />
+        <circle cx="262" cy="10" r="3.4" fill="#ffffff" fillOpacity="0.95" />
       </svg>
     );
   }
