@@ -20,14 +20,100 @@ export const SeasonalLogoBadge: React.FC<{
 }> = ({ themeId, size = 24 }) => {
   if (!themeId) return null;
 
-  const isNatal = themeId === 'natal';
+  // NATAL: usa o mesmo viewBox="0 0 254 116" do LogoGioEmpresas.svg (centro do "O" em 199, 58; raio 50)
+  // para que a aba branca circule com precisão matemática a linha superior direita da letra "O"
+  if (themeId === 'natal') {
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 254 116"
+        className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible select-none drop-shadow-[0_1.5px_2.5px_rgba(15,23,42,0.34)]"
+      >
+        <defs>
+          <radialGradient id="gio-santa-hat-red" cx="34%" cy="26%" r="74%">
+            <stop offset="0%" stopColor="#fb7185" />
+            <stop offset="38%" stopColor="#e11d48" />
+            <stop offset="82%" stopColor="#be123c" />
+            <stop offset="100%" stopColor="#881337" />
+          </radialGradient>
+          <linearGradient id="gio-santa-hat-fur" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="55%" stopColor="#e2e8f0" />
+            <stop offset="100%" stopColor="#cbd5e1" />
+          </linearGradient>
+        </defs>
+
+        {/* Domo vermelho do gorro saindo do arco do "O" e caindo levemente para a direita */}
+        <path
+          d="M 192 7 C 202 -24, 238 -25, 255 -2 C 260 5, 261 14, 257 22 C 246 21, 224 14, 192 7 Z"
+          fill="url(#gio-santa-hat-red)"
+          stroke="#9f1239"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        {/* Brilho suave no topo esquerdo */}
+        <path
+          d="M 203 -4 C 213 -16, 231 -17, 244 -7"
+          fill="none"
+          stroke="#fecdd3"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+          strokeOpacity="0.65"
+        />
+        {/* Dobra sutil próxima ao pompom */}
+        <path
+          d="M 232 -2 C 241 2, 248 8, 252 15"
+          fill="none"
+          stroke="#881337"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeOpacity="0.38"
+        />
+
+        {/* Contorno suave da aba para alto contraste no modo claro */}
+        <path
+          d="M 190.3 8.8 A 50 50 0 0 1 244.7 37.7"
+          fill="none"
+          stroke="#94a3b8"
+          strokeWidth="19"
+          strokeLinecap="round"
+          strokeOpacity="0.58"
+        />
+        {/* Aba branca circular exatamente sobre a linha do "O" */}
+        <path
+          d="M 190.3 8.8 A 50 50 0 0 1 244.7 37.7"
+          fill="none"
+          stroke="url(#gio-santa-hat-fur)"
+          strokeWidth="15.8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 190.3 8.8 A 50 50 0 0 1 244.7 37.7"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="7.5"
+          strokeLinecap="round"
+          strokeOpacity="0.92"
+        />
+
+        {/* Pompom branco redondo na ponta direita */}
+        <circle
+          cx="259"
+          cy="19"
+          r="10.5"
+          fill="url(#gio-santa-hat-fur)"
+          stroke="#94a3b8"
+          strokeWidth="2.2"
+        />
+        <circle cx="256" cy="15.8" r="3.6" fill="#ffffff" fillOpacity="0.95" />
+      </svg>
+    );
+  }
 
   return (
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute z-10 -translate-x-1/2 origin-bottom select-none drop-shadow-[0_1.5px_2.5px_rgba(15,23,42,0.34)] ${
-        isNatal ? 'left-[86%] -rotate-[2deg]' : 'left-[82%] rotate-[14deg]'
-      }`}
+      className="pointer-events-none absolute left-[82%] z-10 -translate-x-1/2 origin-bottom rotate-[14deg] select-none drop-shadow-[0_1.5px_2.5px_rgba(15,23,42,0.34)]"
       style={{
         bottom: LOGO_BADGE_BOTTOM_BY_THEME[themeId],
         display: 'inline-flex',
@@ -36,87 +122,6 @@ export const SeasonalLogoBadge: React.FC<{
         lineHeight: 0,
       }}
     >
-      {/* NATAL — Mini gorro de Papai Noel com aba curva abraçando o arco superior direito do "O" */}
-      {themeId === 'natal' && (
-        <svg viewBox="0 0 44 36" width={Math.round(size * 1.18)} height={Math.round(size * 0.96)}>
-          <defs>
-            <radialGradient id="gio-santa-hat-red" cx="35%" cy="28%" r="72%">
-              <stop offset="0%" stopColor="#fb7185" />
-              <stop offset="38%" stopColor="#e11d48" />
-              <stop offset="82%" stopColor="#be123c" />
-              <stop offset="100%" stopColor="#881337" />
-            </radialGradient>
-            <linearGradient id="gio-santa-hat-fur" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="55%" stopColor="#e2e8f0" />
-              <stop offset="100%" stopColor="#cbd5e1" />
-            </linearGradient>
-          </defs>
-
-          {/* Domo vermelho fofo caindo para a direita */}
-          <path
-            d="M8 17 C11 5, 25 2, 34 12 C37 15, 38 18, 37 22 C31 19, 24 17, 17 17 C13 17, 10 17.5, 8 17 Z"
-            fill="url(#gio-santa-hat-red)"
-            stroke="#9f1239"
-            strokeWidth="0.8"
-          />
-          {/* Brilho suave no topo esquerdo do gorro */}
-          <path
-            d="M12 13 C15 7, 22 5.5, 28 8.5"
-            fill="none"
-            stroke="#fecdd3"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeOpacity="0.65"
-          />
-          {/* Vinco/dobra sutil próxima ao pompom */}
-          <path
-            d="M24 12 C28 13.5, 31 16, 33 19"
-            fill="none"
-            stroke="#881337"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeOpacity="0.4"
-          />
-
-          {/* Contorno suave externo da aba para alto contraste no modo claro */}
-          <path
-            d="M6.5 19.5 C14.5 16.5, 25.5 20.5, 32.5 29"
-            fill="none"
-            stroke="#94a3b8"
-            strokeWidth="7.8"
-            strokeLinecap="round"
-            strokeOpacity="0.55"
-          />
-          {/* Aba branca curva abraçando o arco superior direito do "O" */}
-          <path
-            d="M6.5 19.5 C14.5 16.5, 25.5 20.5, 32.5 29"
-            fill="none"
-            stroke="url(#gio-santa-hat-fur)"
-            strokeWidth="6.4"
-            strokeLinecap="round"
-          />
-          <path
-            d="M6.5 19.5 C14.5 16.5, 25.5 20.5, 32.5 29"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeOpacity="0.92"
-          />
-
-          {/* Pompom branco redondo com contorno suave para destaque no modo claro */}
-          <circle
-            cx="37.5"
-            cy="20.5"
-            r="4.4"
-            fill="url(#gio-santa-hat-fur)"
-            stroke="#94a3b8"
-            strokeWidth="0.9"
-          />
-          <circle cx="36.3" cy="19.2" r="1.5" fill="#ffffff" fillOpacity="0.95" />
-        </svg>
-      )}
 
       {/* ANO NOVO — Mini chapeuzinho de festa dourado com estrelinha centrado sobre o "O" */}
       {themeId === 'ano_novo' && (
