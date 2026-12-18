@@ -423,29 +423,41 @@ export const SeasonalDecorations: React.FC<SeasonalDecorationsProps> = ({ theme 
 
   return (
     <>
-      {/* Bandeirinhas discretas no topo apenas para Festas Juninas */}
+      {/* Bandeirinhas juninas no topo da tela apenas para Festas Juninas */}
       {theme.id === 'junina' && (
         <div
           aria-hidden="true"
-          className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-5 overflow-hidden select-none"
+          className="nao-imprimir pointer-events-none fixed inset-x-0 top-0 z-[45] h-10 overflow-hidden select-none"
         >
-          <svg
-            viewBox="0 0 1200 22"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 top-0 h-4 w-full opacity-80"
-          >
-            {Array.from({ length: 40 }).map((_, idx) => {
-              const x = idx * 30;
-              const fill = BUNTING_COLORS_JUNINA[idx % BUNTING_COLORS_JUNINA.length];
-              return (
-                <polygon
-                  key={idx}
-                  points={`${x},0 ${x + 30},0 ${x + 15},18`}
-                  fill={fill}
-                  fillOpacity="0.72"
+          <svg className="h-full w-full opacity-90" aria-hidden="true">
+            <defs>
+              <pattern id="gio-junina-top" width="216" height="40" patternUnits="userSpaceOnUse">
+                {/* Cordão junino levemente curvado */}
+                <path
+                  d="M0 3 Q 54 8, 108 3 T 216 3"
+                  fill="none"
+                  stroke="#fef08a"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.85"
                 />
-              );
-            })}
+                {BUNTING_COLORS_JUNINA.map((fill, idx) => {
+                  const x = idx * 36;
+                  const topY = 4 + (idx % 3 === 1 ? 2 : 0);
+                  return (
+                    <polygon
+                      key={idx}
+                      points={`${x + 2},${topY} ${x + 34},${topY} ${x + 32},${topY + 29} ${x + 18},${topY + 21} ${x + 4},${topY + 29}`}
+                      fill={fill}
+                      fillOpacity="0.86"
+                      stroke="#ffffff"
+                      strokeWidth="0.9"
+                      strokeOpacity="0.45"
+                    />
+                  );
+                })}
+              </pattern>
+            </defs>
+            <rect width="100%" height="40" fill="url(#gio-junina-top)" />
           </svg>
         </div>
       )}
