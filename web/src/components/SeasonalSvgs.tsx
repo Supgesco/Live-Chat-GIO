@@ -6,7 +6,7 @@ import type { SeasonalThemeId } from '@/constants/seasonalThemes';
  * ========================================================================== */
 
 const LOGO_BADGE_BOTTOM_BY_THEME: Record<SeasonalThemeId, string> = {
-  natal: '81%',
+  natal: '71%',
   ano_novo: '92%',
   carnaval: '90%',
   pascoa: '93%',
@@ -26,7 +26,7 @@ export const SeasonalLogoBadge: React.FC<{
     <span
       aria-hidden="true"
       className={`pointer-events-none absolute z-10 -translate-x-1/2 origin-bottom select-none drop-shadow-xs ${
-        isNatal ? 'left-[84.5%] rotate-[4deg]' : 'left-[82%] rotate-[14deg]'
+        isNatal ? 'left-[86%] -rotate-[2deg]' : 'left-[82%] rotate-[14deg]'
       }`}
       style={{
         bottom: LOGO_BADGE_BOTTOM_BY_THEME[themeId],
