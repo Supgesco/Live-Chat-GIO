@@ -6,7 +6,7 @@ import type { SeasonalThemeId } from '@/constants/seasonalThemes';
  * ========================================================================== */
 
 const LOGO_BADGE_BOTTOM_BY_THEME: Record<SeasonalThemeId, string> = {
-  natal: '88%',
+  natal: '81%',
   ano_novo: '92%',
   carnaval: '90%',
   pascoa: '93%',
@@ -20,10 +20,14 @@ export const SeasonalLogoBadge: React.FC<{
 }> = ({ themeId, size = 24 }) => {
   if (!themeId) return null;
 
+  const isNatal = themeId === 'natal';
+
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute left-[82%] z-10 -translate-x-1/2 origin-bottom rotate-[14deg] select-none drop-shadow-xs"
+      className={`pointer-events-none absolute z-10 -translate-x-1/2 origin-bottom select-none drop-shadow-xs ${
+        isNatal ? 'left-[84.5%] rotate-[4deg]' : 'left-[82%] rotate-[14deg]'
+      }`}
       style={{
         bottom: LOGO_BADGE_BOTTOM_BY_THEME[themeId],
         display: 'inline-flex',
@@ -32,33 +36,67 @@ export const SeasonalLogoBadge: React.FC<{
         lineHeight: 0,
       }}
     >
-      {/* NATAL — Mini gorro de Papai Noel apoiado no topo do "O" */}
+      {/* NATAL — Mini gorro de Papai Noel com aba curva abraçando o arco superior direito do "O" */}
       {themeId === 'natal' && (
-        <svg viewBox="0 0 36 30" width={Math.round(size * 1.08)} height={Math.round(size * 0.9)}>
+        <svg viewBox="0 0 44 36" width={Math.round(size * 1.18)} height={Math.round(size * 0.96)}>
+          <defs>
+            <radialGradient id="gio-santa-hat-red" cx="35%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#fb7185" />
+              <stop offset="38%" stopColor="#e11d48" />
+              <stop offset="82%" stopColor="#be123c" />
+              <stop offset="100%" stopColor="#881337" />
+            </radialGradient>
+            <linearGradient id="gio-santa-hat-fur" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="70%" stopColor="#f1f5f9" />
+              <stop offset="100%" stopColor="#cbd5e1" />
+            </linearGradient>
+          </defs>
+
+          {/* Domo vermelho fofo caindo para a direita */}
           <path
-            d="M6 21 C9 6, 22 2, 31 14 C25 14, 24 18, 25 22 Z"
-            fill="#dc2626"
+            d="M8 17 C11 5, 25 2, 34 12 C37 15, 38 18, 37 22 C31 19, 24 17, 17 17 C13 17, 10 17.5, 8 17 Z"
+            fill="url(#gio-santa-hat-red)"
           />
+          {/* Brilho suave no topo esquerdo do gorro */}
           <path
-            d="M10 18 C13 9, 20 6, 26 12"
+            d="M12 13 C15 7, 22 5.5, 28 8.5"
             fill="none"
-            stroke="#f87171"
-            strokeWidth="1.6"
+            stroke="#fecdd3"
+            strokeWidth="1.8"
             strokeLinecap="round"
             strokeOpacity="0.65"
           />
-          <rect
-            x="4"
-            y="19"
-            width="24"
-            height="6.2"
-            rx="3.1"
-            fill="#ffffff"
-            stroke="#e2e8f0"
-            strokeWidth="0.8"
-            transform="rotate(8 16 22)"
+          {/* Vinco/dobra sutil próxima ao pompom */}
+          <path
+            d="M24 12 C28 13.5, 31 16, 33 19"
+            fill="none"
+            stroke="#881337"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeOpacity="0.4"
           />
-          <circle cx="31.5" cy="15.5" r="3.5" fill="#ffffff" stroke="#e2e8f0" strokeWidth="0.7" />
+
+          {/* Aba branca curva abraçando o arco superior direito do "O" */}
+          <path
+            d="M6.5 19.5 C14.5 16.5, 25.5 20.5, 32.5 29"
+            fill="none"
+            stroke="url(#gio-santa-hat-fur)"
+            strokeWidth="6.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M6.5 19.5 C14.5 16.5, 25.5 20.5, 32.5 29"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeOpacity="0.85"
+          />
+
+          {/* Pompom branco redondo na ponta direita */}
+          <circle cx="37.5" cy="20.5" r="4.4" fill="url(#gio-santa-hat-fur)" />
+          <circle cx="36.3" cy="19.2" r="1.5" fill="#ffffff" fillOpacity="0.9" />
         </svg>
       )}
 
