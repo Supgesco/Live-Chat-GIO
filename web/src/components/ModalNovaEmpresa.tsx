@@ -8,6 +8,7 @@ import type {
   GioProject,
   PreselectedCompanyPayload,
 } from '@/types';
+import { combineSeiAndContract, splitSeiAndContract } from '@/utils/contractRef';
 import { containsHtmlMarkup, extractPlainText } from '@/utils/safeHtml';
 
 function normalizeSearch(value: string): string {
@@ -47,6 +48,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
   const [obraId, setObraId] = useState<number | null>(null);
   const [companyName, setCompanyName] = useState('');
   const [cnpj, setCnpj] = useState('');
+  const [numeroContrato, setNumeroContrato] = useState('');
   const [processoSei, setProcessoSei] = useState('');
   const [municipio, setMunicipio] = useState('');
   const [contactPerson, setContactPerson] = useState('');
@@ -114,7 +116,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       setCompanySearch(access.empresa.nome_empresa);
       setCnpj(access.empresa.cnpj);
       setObraId(preselected?.obra_id ?? null);
-      setProcessoSei(preselected?.processo_sei ?? '');
+      const parsed = splitSeiAndContract(preselected?.processo_sei);
+      setNumeroContrato(parsed.contrato ?? '');
+      setProcessoSei(parsed.sei ?? '');
       setMunicipio(preselected?.municipio ?? '');
       if (preselected?.subject) setSubject(preselected.subject);
       setDropdownOpen(false);
@@ -127,7 +131,9 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       setCompanyName(preselected.company_name);
       setCompanySearch(preselected.company_name);
       setCnpj(preselected.cnpj ?? '');
-      setProcessoSei(preselected.processo_sei ?? '');
+      const parsed = splitSeiAndContract(preselected.processo_sei);
+      setNumeroContrato(parsed.contrato ?? '');
+      setProcessoSei(parsed.sei ?? '');
       setMunicipio(preselected.municipio ?? '');
       if (preselected.subject) setSubject(preselected.subject);
       setDropdownOpen(false);
@@ -137,6 +143,7 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       setCompanyName('');
       setCompanySearch('');
       setCnpj('');
+      setNumeroContrato('');
       setProcessoSei('');
       setMunicipio('');
       setCompanyProjects([]);
@@ -219,7 +226,8 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     setCompanyName(emp.nome_empresa);
     setCompanySearch(emp.nome_empresa);
     setCnpj(emp.cnpj);
-    setProcessoSei(emp.ultimo_sei ?? emp.ultimo_contrato ?? '');
+    setNumeroContrato(emp.ultimo_contrato ?? '');
+    setProcessoSei(emp.ultimo_sei ?? '');
     setMunicipio(emp.municipios[0] ?? '');
     setCompanyError(null);
     setDropdownOpen(false);
@@ -234,11 +242,8 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
     const proj = companyProjects.find((p) => p.id_obra === id);
     if (!proj) return;
     setObraId(proj.id_obra);
-    setProcessoSei(
-      proj.processo_sei
-        ? `${proj.processo_sei}${proj.numero_contrato ? ` (${proj.numero_contrato})` : ''}`
-        : proj.numero_contrato ?? ''
-    );
+    setNumeroContrato(proj.numero_contrato ?? '');
+    setProcessoSei(proj.processo_sei ?? '');
     if (proj.municipio) setMunicipio(proj.municipio);
   };
 
@@ -281,7 +286,8 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
       if (obraId) fd.append('obra_id', String(obraId));
       fd.append('company_name', finalName);
       if (cnpj.trim()) fd.append('cnpj', cnpj.trim());
-      if (processoSei.trim()) fd.append('processo_sei', processoSei.trim());
+      const combinedRef = combineSeiAndContract(processoSei, numeroContrato);
+      if (combinedRef) fd.append('processo_sei', combinedRef);
       if (municipio.trim()) fd.append('municipio', municipio.trim());
       if (isEmpresaProfile && contactPerson.trim()) {
         fd.append('contact_person', contactPerson.trim());
@@ -469,39 +475,52 @@ export const ModalNovaEmpresa: React.FC<ModalNovaEmpresaProps> = ({
                     label: `[${p.numero_contrato || `Obra #${p.id_obra}`}] ${
                       p.municipio ? `${p.municipio} — ` : ''
                     }${p.titulo}`,
-                    helper: p.processo_sei ? `Nº automático: ${p.processo_sei}` : undefined,
+                    helper: p.processo_sei ? `Processo SEI: ${p.processo_sei}` : undefined,
                   })),
                 ]}
               />
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {!isEmpresaProfile && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  CNPJ
-                </label>
-                <input
-                  type="text"
-                  value={cnpj}
-                  onChange={(e) => setCnpj(e.target.value)}
-                  placeholder="00.000.000/0001-00"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
-                />
-              </div>
-            )}
-
-            <div className={isEmpresaProfile ? 'sm:col-span-2' : ''}>
+          {!isEmpresaProfile && (
+            <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Contrato / Número Automático
+                CNPJ
+              </label>
+              <input
+                type="text"
+                value={cnpj}
+                onChange={(e) => setCnpj(e.target.value)}
+                placeholder="00.000.000/0001-00"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Número do Contrato
+              </label>
+              <input
+                type="text"
+                value={numeroContrato}
+                onChange={(e) => setNumeroContrato(e.target.value)}
+                placeholder="Ex: 012/2025"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Processo SEI
               </label>
               <input
                 type="text"
                 value={processoSei}
                 onChange={(e) => setProcessoSei(e.target.value)}
-                placeholder="Ex: 012/2025 ou Nº automático"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
+                placeholder="Ex: SEI-330001/001275/2024"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 placeholder-slate-400 focus:border-[#005a92] focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-sky-500 dark:focus:bg-gray-800 dark:focus:text-slate-100"
               />
             </div>
           </div>

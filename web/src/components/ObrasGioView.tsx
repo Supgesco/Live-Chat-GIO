@@ -130,9 +130,19 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                     {p.municipio || '—'}
                   </span>
                   <span className="font-mono">
+                    <strong className="font-sans font-semibold text-slate-600 dark:text-slate-300">
+                      Contrato:
+                    </strong>{' '}
                     {p.numero_contrato || `Obra #${p.id_obra}`}
-                    {p.processo_sei ? ` · ${p.processo_sei}` : ''}
                   </span>
+                  {p.processo_sei && (
+                    <span className="font-mono">
+                      <strong className="font-sans font-semibold text-slate-600 dark:text-slate-300">
+                        SEI:
+                      </strong>{' '}
+                      {p.processo_sei}
+                    </span>
+                  )}
                 </div>
 
                 {((!isEmpresa && p.portal_obra_url) || p.active_conversation_id) && (
@@ -177,7 +187,8 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                 {!isEmpresa && <th className="px-3.5 py-3">Empresa Contratada</th>}
                 <th className="px-3.5 py-3">Objeto / Obra</th>
                 <th className="px-3.5 py-3">Município</th>
-                <th className="px-3.5 py-3">Contrato / Nº Automático</th>
+                <th className="px-3.5 py-3">Nº Contrato</th>
+                <th className="px-3.5 py-3">Processo SEI</th>
                 <th className="px-3.5 py-3">Fase</th>
                 <th className="px-3.5 py-3 text-right">Ações</th>
               </tr>
@@ -185,14 +196,14 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
             <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
               {loading ? (
                 <tr>
-                  <td colSpan={isEmpresa ? 5 : 6} className="py-10 text-center text-slate-400">
+                  <td colSpan={isEmpresa ? 6 : 7} className="py-10 text-center text-slate-400">
                     <i className="bi bi-arrow-repeat mr-2 animate-spin" />
                     Consultando obras no banco do GIO…
                   </td>
                 </tr>
               ) : projects.length === 0 ? (
                 <tr>
-                  <td colSpan={isEmpresa ? 5 : 6} className="py-10 text-center text-slate-400">
+                  <td colSpan={isEmpresa ? 6 : 7} className="py-10 text-center text-slate-400">
                     Nenhuma obra encontrada para o filtro informado.
                   </td>
                 </tr>
@@ -218,11 +229,11 @@ export const ObrasGioView: React.FC<ObrasGioViewProps> = ({ access, onOpenConver
                     <td className="whitespace-nowrap px-3.5 py-3 align-top text-slate-600 dark:text-slate-300">
                       {p.municipio || '—'}
                     </td>
-                    <td className="whitespace-nowrap px-3.5 py-3 align-top font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      <div>{p.numero_contrato || `Obra #${p.id_obra}`}</div>
-                      {p.processo_sei && (
-                        <div className="text-[10px] text-slate-400">{p.processo_sei}</div>
-                      )}
+                    <td className="whitespace-nowrap px-3.5 py-3 align-top font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                      {p.numero_contrato || `Obra #${p.id_obra}`}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 align-top font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {p.processo_sei || '—'}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 align-top">
                       <span

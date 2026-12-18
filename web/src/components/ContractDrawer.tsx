@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import { getSectorStyle } from '@/constants/sectors';
 import type { Conversation, GioAccessContext } from '@/types';
+import { splitSeiAndContract } from '@/utils/contractRef';
 
 interface ContractDrawerProps {
   access?: GioAccessContext | null;
@@ -98,16 +99,33 @@ export const ContractDrawer: React.FC<ContractDrawerProps> = ({
           </div>
         )}
 
-        {conversation.processo_sei && (
-          <div className="border-t border-slate-100 pt-2 dark:border-gray-700">
-            <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-              Contrato / Número Automático
-            </span>
-            <p className="mt-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-              {conversation.processo_sei}
-            </p>
-          </div>
-        )}
+        {(() => {
+          const { sei, contrato } = splitSeiAndContract(conversation.processo_sei);
+          return (
+            <>
+              {contrato && (
+                <div className="flex items-center justify-between border-t border-slate-100 pt-2 dark:border-gray-700">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Número do Contrato
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {contrato}
+                  </span>
+                </div>
+              )}
+              {sei && (
+                <div className="border-t border-slate-100 pt-2 dark:border-gray-700">
+                  <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                    Processo SEI
+                  </span>
+                  <p className="mt-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {sei}
+                  </p>
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         {isClosed && conclusionStyle && (
           <div className="border-t border-slate-100 pt-2 dark:border-gray-700">

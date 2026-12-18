@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { extractApiError } from '@/api/chatApi';
 import { SelectGio, type SelectOption } from '@/components/SelectGio';
 import type { Conversation } from '@/types';
+import { splitSeiAndContract } from '@/utils/contractRef';
 
 interface ModalAgendarVistoriaProps {
   open: boolean;
@@ -90,8 +91,12 @@ export const ModalAgendarVistoria: React.FC<ModalAgendarVistoriaProps> = ({
       `• Data e Horário: ${formatDateBr(data)} às ${horario}`,
       `• Local: ${local.trim()}`,
     ];
-    if (conversation.processo_sei) {
-      lines.push(`• Contrato / Nº Automático: ${conversation.processo_sei}`);
+    const { sei, contrato } = splitSeiAndContract(conversation.processo_sei);
+    if (contrato) {
+      lines.push(`• Número do Contrato: ${contrato}`);
+    }
+    if (sei) {
+      lines.push(`• Processo SEI: ${sei}`);
     }
     if (observacoes.trim()) {
       lines.push(`• Orientações: ${observacoes.trim()}`);

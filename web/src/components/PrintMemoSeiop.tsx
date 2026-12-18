@@ -1,6 +1,7 @@
 import React from 'react';
 import { getConclusionStatusStyle } from '@/constants/conclusionStatuses';
 import type { ChatMessage, Conversation } from '@/types';
+import { splitSeiAndContract } from '@/utils/contractRef';
 import { containsHtmlMarkup, sanitizeChatHtml } from '@/utils/safeHtml';
 
 interface PrintMemoSeiopProps {
@@ -53,9 +54,19 @@ export const PrintMemoSeiop: React.FC<PrintMemoSeiopProps> = ({ conversation, me
         <p>
           <strong>Setor Atual Responsável:</strong> {conversation.current_sector.toUpperCase()}
         </p>
-        <p>
-          <strong>Contrato / Número Automático:</strong> {conversation.processo_sei || 'Não informado'}
-        </p>
+        {(() => {
+          const { sei, contrato } = splitSeiAndContract(conversation.processo_sei);
+          return (
+            <>
+              <p>
+                <strong>Número do Contrato:</strong> {contrato || 'Não informado'}
+              </p>
+              <p>
+                <strong>Processo SEI:</strong> {sei || 'Não informado'}
+              </p>
+            </>
+          );
+        })()}
         <p>
           <strong>Representante / Assunto:</strong> {conversation.subtitle || 'Não informado'}
         </p>
