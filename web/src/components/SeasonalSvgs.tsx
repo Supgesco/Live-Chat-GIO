@@ -2,195 +2,267 @@ import React from 'react';
 import type { SeasonalThemeId } from '@/constants/seasonalThemes';
 
 /* ============================================================================
- * MINI DECORAÇÃO NA LOGO (centralizada exatamente acima do "O" do GIO: x=78.3%)
+ * MINI DECORAÇÃO NA LOGO — Todos os temas no mesmo viewBox="0 0 254 116" do
+ * LogoGioEmpresas.svg (centro do "O" em 199, 58; borda externa em raio 54.4;
+ * apoio em raio 58, acima da linha central do "O", levemente caído à direita).
  * ========================================================================== */
-
-const LOGO_BADGE_BOTTOM_BY_THEME: Record<SeasonalThemeId, string> = {
-  natal: '71%',
-  ano_novo: '92%',
-  carnaval: '90%',
-  pascoa: '93%',
-  junina: '89%',
-  independencia: '96%',
-};
 
 export const SeasonalLogoBadge: React.FC<{
   themeId: SeasonalThemeId | null | undefined;
   size?: number;
-}> = ({ themeId, size = 24 }) => {
+}> = ({ themeId }) => {
   if (!themeId) return null;
 
-  // NATAL: usa o mesmo viewBox="0 0 254 116" do LogoGioEmpresas.svg (centro do "O" em 199, 58; raio 50)
-  // para que a aba branca circule com precisão matemática a linha superior direita da letra "O"
-  if (themeId === 'natal') {
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 254 116"
-        className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible select-none drop-shadow-[0_1.5px_2.5px_rgba(15,23,42,0.34)]"
-      >
-        <defs>
-          <radialGradient id="gio-santa-hat-red" cx="34%" cy="26%" r="74%">
-            <stop offset="0%" stopColor="#fb7185" />
-            <stop offset="38%" stopColor="#e11d48" />
-            <stop offset="82%" stopColor="#be123c" />
-            <stop offset="100%" stopColor="#881337" />
-          </radialGradient>
-          <linearGradient id="gio-santa-hat-fur" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="55%" stopColor="#e2e8f0" />
-            <stop offset="100%" stopColor="#cbd5e1" />
-          </linearGradient>
-        </defs>
-
-        {/* Domo vermelho do gorro acima da borda externa do "O", levemente caído para a direita */}
-        <path
-          d="M 192 -1 C 204 -32, 242 -33, 260 -9 C 266 -1, 267 8, 262 16 C 251 14, 228 7, 192 -1 Z"
-          fill="url(#gio-santa-hat-red)"
-          stroke="#9f1239"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-        {/* Brilho suave no topo esquerdo */}
-        <path
-          d="M 204 -12 C 215 -24, 234 -25, 248 -14"
-          fill="none"
-          stroke="#fecdd3"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-          strokeOpacity="0.65"
-        />
-        {/* Dobra sutil próxima ao pompom */}
-        <path
-          d="M 236 -9 C 246 -5, 253 1, 257 9"
-          fill="none"
-          stroke="#881337"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeOpacity="0.38"
-        />
-
-        {/* Contorno suave da aba para alto contraste no modo claro (raio 58: acima da linha central do "O") */}
-        <path
-          d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
-          fill="none"
-          stroke="#94a3b8"
-          strokeWidth="17.5"
-          strokeLinecap="round"
-          strokeOpacity="0.58"
-        />
-        {/* Aba branca circular apoiada sobre a borda externa superior direita do "O" */}
-        <path
-          d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
-          fill="none"
-          stroke="url(#gio-santa-hat-fur)"
-          strokeWidth="14.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="6.8"
-          strokeLinecap="round"
-          strokeOpacity="0.92"
-        />
-
-        {/* Pompom branco redondo na ponta direita */}
-        <circle
-          cx="265"
-          cy="13"
-          r="10.2"
-          fill="url(#gio-santa-hat-fur)"
-          stroke="#94a3b8"
-          strokeWidth="2.2"
-        />
-        <circle cx="262" cy="10" r="3.4" fill="#ffffff" fillOpacity="0.95" />
-      </svg>
-    );
-  }
-
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className="pointer-events-none absolute left-[82%] z-10 -translate-x-1/2 origin-bottom rotate-[14deg] select-none drop-shadow-[0_1.5px_2.5px_rgba(15,23,42,0.34)]"
-      style={{
-        bottom: LOGO_BADGE_BOTTOM_BY_THEME[themeId],
-        display: 'inline-flex',
-        alignItems: 'flex-end',
-        justifyContent: 'center',
-        lineHeight: 0,
-      }}
+      viewBox="0 0 254 116"
+      className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible select-none drop-shadow-[0_1.5px_2.5px_rgba(15,23,42,0.34)]"
     >
+      {/* ======================== NATAL ======================== */}
+      {themeId === 'natal' && (
+        <>
+          <defs>
+            <radialGradient id="gio-santa-hat-red" cx="34%" cy="26%" r="74%">
+              <stop offset="0%" stopColor="#fb7185" />
+              <stop offset="38%" stopColor="#e11d48" />
+              <stop offset="82%" stopColor="#be123c" />
+              <stop offset="100%" stopColor="#881337" />
+            </radialGradient>
+            <linearGradient id="gio-santa-hat-fur" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="55%" stopColor="#e2e8f0" />
+              <stop offset="100%" stopColor="#cbd5e1" />
+            </linearGradient>
+          </defs>
 
-      {/* ANO NOVO — Mini chapeuzinho de festa dourado com estrelinha centrado sobre o "O" */}
+          <path
+            d="M 192 -1 C 204 -32, 242 -33, 260 -9 C 266 -1, 267 8, 262 16 C 251 14, 228 7, 192 -1 Z"
+            fill="url(#gio-santa-hat-red)"
+            stroke="#9f1239"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 204 -12 C 215 -24, 234 -25, 248 -14"
+            fill="none"
+            stroke="#fecdd3"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+            strokeOpacity="0.65"
+          />
+          <path
+            d="M 236 -9 C 246 -5, 253 1, 257 9"
+            fill="none"
+            stroke="#881337"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeOpacity="0.38"
+          />
+          <path
+            d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
+            fill="none"
+            stroke="#94a3b8"
+            strokeWidth="17.5"
+            strokeLinecap="round"
+            strokeOpacity="0.58"
+          />
+          <path
+            d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
+            fill="none"
+            stroke="url(#gio-santa-hat-fur)"
+            strokeWidth="14.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 190.9 0.6 A 58 58 0 0 1 250.2 30.8"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="6.8"
+            strokeLinecap="round"
+            strokeOpacity="0.92"
+          />
+          <circle
+            cx="265"
+            cy="13"
+            r="10.2"
+            fill="url(#gio-santa-hat-fur)"
+            stroke="#94a3b8"
+            strokeWidth="2.2"
+          />
+          <circle cx="262" cy="10" r="3.4" fill="#ffffff" fillOpacity="0.95" />
+        </>
+      )}
+
+      {/* ======================== ANO NOVO ======================== */}
       {themeId === 'ano_novo' && (
-        <svg viewBox="0 0 34 32" width={size} height={Math.round(size * 0.94)}>
-          <g transform="rotate(6 17 24)">
-            <polygon points="17,6 28,28 6,28" fill="#fbbf24" stroke="#b45309" strokeWidth="1" />
-            <line x1="11" y1="18.5" x2="23" y2="18.5" stroke="#fef9c3" strokeWidth="2" />
-            <line x1="8.5" y1="24.5" x2="25.5" y2="24.5" stroke="#f59e0b" strokeWidth="2" />
+        <>
+          <defs>
+            <linearGradient id="gio-ny-hat-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fef9c3" />
+              <stop offset="45%" stopColor="#fbbf24" />
+              <stop offset="100%" stopColor="#b45309" />
+            </linearGradient>
+          </defs>
+
+          {/* Chapeuzinho de festa dourado inclinado sobre o arco superior direito do "O" */}
+          <g transform="translate(226, 9) rotate(28)">
+            <path
+              d="M -26 6 L 0 -42 L 26 6 Q 0 14, -26 6 Z"
+              fill="url(#gio-ny-hat-gold)"
+              stroke="#92400e"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <path d="M -17 -10 Q 0 -4, 17 -10" fill="none" stroke="#fef9c3" strokeWidth="4" strokeLinecap="round" />
+            <path d="M -10 -24 Q 0 -19, 10 -24" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" strokeOpacity="0.85" />
+            <path
+              d="M -28 6 Q 0 15, 28 6"
+              fill="none"
+              stroke="#94a3b8"
+              strokeWidth="10"
+              strokeLinecap="round"
+              strokeOpacity="0.55"
+            />
+            <path
+              d="M -28 6 Q 0 15, 28 6"
+              fill="none"
+              stroke="#f8fafc"
+              strokeWidth="7.5"
+              strokeLinecap="round"
+            />
             <polygon
-              points="17,1.5 18.6,5 22.4,5 19.3,7.3 20.5,11 17,8.7 13.5,11 14.7,7.3 11.6,5 15.4,5"
-              fill="#fef08a"
-              stroke="#d97706"
-              strokeWidth="0.6"
+              points="0,-54 3.4,-45.5 12.5,-45.5 5.2,-40 8,-31.5 0,-36.8 -8,-31.5 -5.2,-40 -12.5,-45.5 -3.4,-45.5"
+              fill="#fde047"
+              stroke="#b45309"
+              strokeWidth="1.8"
             />
           </g>
-        </svg>
+        </>
       )}
 
-      {/* CARNAVAL — Mini máscara veneziana roxa/dourada com pluminhas centrada sobre o "O" */}
+      {/* ======================== CARNAVAL ======================== */}
       {themeId === 'carnaval' && (
-        <svg viewBox="0 0 40 28" width={Math.round(size * 1.2)} height={Math.round(size * 0.84)}>
-          <path d="M19 13 C14 4, 8 3, 7 7 C11 9, 14 11, 17 14 Z" fill="#0ea5e9" />
-          <path d="M20 12 C19 3, 21 1, 23 5 C22 8, 21 10, 21 13 Z" fill="#fbbf24" />
-          <path d="M21 13 C26 4, 32 4, 33 8 C29 10, 26 11, 23 14 Z" fill="#ec4899" />
-          <path
-            d="M5 16 C10 11, 16 12, 19 14 C20 15, 20 15, 21 14 C24 12, 30 11, 35 16 C36 19, 33 23, 28 24 C24 25, 21 23, 20 21 C19 23, 16 25, 12 24 C7 23, 4 19, 5 16 Z"
-            fill="#6d28d9"
-            stroke="#fde047"
-            strokeWidth="1.4"
-          />
-          <ellipse cx="13.5" cy="18.5" rx="3.8" ry="2.2" fill="#0f172a" stroke="#fde047" strokeWidth="0.8" />
-          <ellipse cx="26.5" cy="18.5" rx="3.8" ry="2.2" fill="#0f172a" stroke="#fde047" strokeWidth="0.8" />
-          <circle cx="20" cy="14.5" r="2.2" fill="#ec4899" stroke="#fde047" strokeWidth="0.8" />
-        </svg>
-      )}
+        <>
+          <defs>
+            <linearGradient id="gio-carn-logo-purple" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#7e22ce" />
+              <stop offset="55%" stopColor="#4c1d95" />
+              <stop offset="100%" stopColor="#86198f" />
+            </linearGradient>
+          </defs>
 
-      {/* PÁSCOA — Mini orelhinhas de coelho pastel saindo do topo do "O" */}
-      {themeId === 'pascoa' && (
-        <svg viewBox="0 0 34 30" width={size} height={Math.round(size * 0.88)}>
-          <ellipse cx="11.5" cy="15" rx="4.5" ry="12" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.1" transform="rotate(-12 11.5 15)" />
-          <ellipse cx="11.5" cy="15.5" rx="2.2" ry="7.8" fill="#f9a8d4" transform="rotate(-12 11.5 15.5)" />
-          <ellipse cx="22.5" cy="15" rx="4.5" ry="12" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.1" transform="rotate(12 22.5 15)" />
-          <ellipse cx="22.5" cy="15.5" rx="2.2" ry="7.8" fill="#f9a8d4" transform="rotate(12 22.5 15.5)" />
-        </svg>
-      )}
-
-      {/* FESTAS JUNINAS — Mini chapéu de palha com fita vermelha vestindo o topo do "O" */}
-      {themeId === 'junina' && (
-        <svg viewBox="0 0 40 26" width={Math.round(size * 1.2)} height={Math.round(size * 0.78)}>
-          <g transform="rotate(6 20 18)">
-            <ellipse cx="20" cy="19" rx="18" ry="5.2" fill="#f59e0b" />
-            <ellipse cx="20" cy="18.5" rx="16" ry="3.8" fill="#fbbf24" />
-            <path d="M11 18 C12 6, 15 4, 20 4 C25 4, 28 6, 29 18 Z" fill="#f59e0b" />
-            <path d="M11 15 Q 20 17.5, 29 15 L 29 18 Q 20 20.5, 11 18 Z" fill="#ef4444" />
-            <circle cx="26.5" cy="16.5" r="1.8" fill="#fef08a" />
+          {/* Máscara veneziana com plumas apoiada no arco superior direito do "O" */}
+          <g transform="translate(228, 7) rotate(26)">
+            <path d="M -4 -8 C -18 -26, -32 -30, -34 -18 C -24 -14, -14 -10, -4 -5 Z" fill="#0ea5e9" stroke="#0369a1" strokeWidth="1.2" />
+            <path d="M 0 -10 C -6 -30, 6 -36, 10 -24 C 8 -18, 5 -13, 2 -8 Z" fill="#fbbf24" stroke="#b45309" strokeWidth="1.2" />
+            <path d="M 4 -8 C 18 -26, 32 -28, 34 -16 C 24 -13, 14 -9, 4 -5 Z" fill="#ec4899" stroke="#9d174d" strokeWidth="1.2" />
+            <path
+              d="M -34 -3 C -24 -15, -10 -13, -3 -6 C -1 -4, 1 -4, 3 -6 C 10 -13, 24 -15, 34 -3 C 36 3, 31 13, 22 16 C 13 18, 6 14, 3 9 C 1 7, -1 7, -3 9 C -6 14, -13 18, -22 16 C -31 13, -36 3, -34 -3 Z"
+              fill="url(#gio-carn-logo-purple)"
+              stroke="#fde047"
+              strokeWidth="3.2"
+            />
+            <ellipse cx="-14" cy="3" rx="8.5" ry="4.8" fill="#0f172a" stroke="#fde047" strokeWidth="1.8" />
+            <ellipse cx="14" cy="3" rx="8.5" ry="4.8" fill="#0f172a" stroke="#fde047" strokeWidth="1.8" />
+            <ellipse cx="0" cy="-6" rx="5.2" ry="6.6" fill="#ec4899" stroke="#fde047" strokeWidth="2" />
+            <circle cx="-1.5" cy="-8" r="1.5" fill="#ffffff" fillOpacity="0.9" />
           </g>
-        </svg>
+        </>
       )}
 
-      {/* INDEPENDÊNCIA — Mini bandeirinha do Brasil centralizada acima do "O" */}
-      {themeId === 'independencia' && (
-        <svg viewBox="0 0 36 26" width={Math.round(size * 1.05)} height={Math.round(size * 0.76)}>
-          <rect x="3" y="3" width="30" height="20" rx="3.5" fill="#16a34a" stroke="#fde047" strokeWidth="1.2" />
-          <polygon points="18,6 30,13 18,20 6,13" fill="#facc15" />
-          <circle cx="18" cy="13" r="4.5" fill="#1d4ed8" />
-          <path d="M14 12.5 Q 18 11, 22 13.5" fill="none" stroke="#ffffff" strokeWidth="1" />
-        </svg>
+      {/* ======================== PÁSCOA ======================== */}
+      {themeId === 'pascoa' && (
+        <g transform="translate(226, 8) rotate(26)">
+          <ellipse
+            cx="-12"
+            cy="-20"
+            rx="10"
+            ry="25"
+            fill="#ffffff"
+            stroke="#94a3b8"
+            strokeWidth="2.6"
+            transform="rotate(-14 -12 -20)"
+          />
+          <ellipse
+            cx="-12"
+            cy="-19"
+            rx="5"
+            ry="16.5"
+            fill="#f9a8d4"
+            transform="rotate(-14 -12 -19)"
+          />
+          <ellipse
+            cx="12"
+            cy="-20"
+            rx="10"
+            ry="25"
+            fill="#ffffff"
+            stroke="#94a3b8"
+            strokeWidth="2.6"
+            transform="rotate(14 12 -20)"
+          />
+          <ellipse
+            cx="12"
+            cy="-19"
+            rx="5"
+            ry="16.5"
+            fill="#f9a8d4"
+            transform="rotate(14 12 -19)"
+          />
+          <polygon points="0,4 -11,-2 -11,10" fill="#a855f7" stroke="#7e22ce" strokeWidth="1.4" />
+          <polygon points="0,4 11,-2 11,10" fill="#a855f7" stroke="#7e22ce" strokeWidth="1.4" />
+          <circle cx="0" cy="4" r="3.8" fill="#fde047" stroke="#b45309" strokeWidth="1.2" />
+        </g>
       )}
-    </span>
+
+      {/* ======================== FESTAS JUNINAS ======================== */}
+      {themeId === 'junina' && (
+        <g transform="translate(226, 10) rotate(26)">
+          <path
+            d="M -22 2 C -20 -24, -12 -28, 0 -28 C 12 -28, 20 -24, 22 2 Z"
+            fill="#f59e0b"
+            stroke="#b45309"
+            strokeWidth="2.2"
+          />
+          <path d="M -18 -12 Q 0 -17, 18 -12" fill="none" stroke="#b45309" strokeWidth="1.8" strokeDasharray="5 4" />
+          <path d="M -22 -4 Q 0 2, 22 -4 L 22 3 Q 0 9, -22 3 Z" fill="#dc2626" />
+          <path
+            d="M -38 4 Q 0 18, 38 4 Q 0 10, -38 4 Z"
+            fill="#fbbf24"
+            stroke="#b45309"
+            strokeWidth="2.2"
+          />
+          <path
+            d="M -36 5 Q 0 16, 36 5"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+          <circle cx="16" cy="-1" r="4.5" fill="#fef08a" stroke="#b45309" strokeWidth="1.2" />
+        </g>
+      )}
+
+      {/* ======================== INDEPENDÊNCIA ======================== */}
+      {themeId === 'independencia' && (
+        <g transform="translate(228, 4) rotate(24)">
+          <rect
+            x="-26"
+            y="-18"
+            width="52"
+            height="34"
+            rx="6"
+            fill="#16a34a"
+            stroke="#fde047"
+            strokeWidth="2.4"
+          />
+          <polygon points="0,-13 20,-1 0,11 -20,-1" fill="#facc15" />
+          <circle cx="0" cy="-1" r="7.5" fill="#1d4ed8" />
+          <path d="M -6.8 -2 Q 0 -4.5, 6.8 0" fill="none" stroke="#ffffff" strokeWidth="1.8" />
+        </g>
+      )}
+    </svg>
   );
 };
 
